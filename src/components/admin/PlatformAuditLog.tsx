@@ -24,6 +24,8 @@ const ENTITY_LABELS: Record<string, string> = {
   feature_grants: 'Feature grant',
   user_roles: 'Role',
   csir_rules: 'CSIR rule',
+  platform_settings: 'AI model setting',
+  platform_secrets: 'API key',
 };
 const ACTION_VARIANT = { created: 'success', updated: 'info', deleted: 'danger' } as const;
 const NOISE = new Set(['updated_at', 'created_at']);
@@ -72,7 +74,7 @@ export function PlatformAuditLog() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-text-muted uppercase tracking-wide">Change log</h2>
-          <p className="text-xs text-text-muted">Every change to feature switches, grants, roles and CSIR rules. Nobody can edit or delete it.</p>
+          <p className="text-xs text-text-muted">Every change to feature switches, grants, roles, CSIR rules, AI models and API keys. Nobody can edit or delete it.</p>
         </div>
         <label className="text-xs text-text-muted">Show{' '}
           <select value={entity} onChange={e => setEntity(e.target.value)}
