@@ -60,7 +60,8 @@ function New-ApiKey([string]$role, [string]$secret) {
 # Only the current user, SYSTEM and Administrators may read secrets and backups.
 function Protect-Path([string]$path) {
     $inherit = if (Test-Path $path -PathType Container) { '(OI)(CI)' } else { '' }
-    icacls $path /inheritance:r /grant:r "$($env:USERNAME):$($inherit)F" "*S-1-5-18:$($inherit)F" "*S-1-5-32-544:$($inherit)F" | Out-Null
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    icacls $path /inheritance:r /grant:r "*$($me):$($inherit)F" "*S-1-5-18:$($inherit)F" "*S-1-5-32-544:$($inherit)F" | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail "could not restrict access to $path" }
 }
 
@@ -135,6 +136,9 @@ function Install {
             if (-not $ServerName) { $ServerName = $env:COMPUTERNAME }
         }
         $jwt = New-Hex 32
+        # Lock the file while it is still empty, then write the secrets into it.
+        New-Item -ItemType File -Force $EnvFile | Out-Null
+        Protect-Path $EnvFile
         @(
             '# SURYA pilot secrets. Made by surya.ps1. Keep private, never commit, keep a copy with backups.'
             "SERVER_NAME=$ServerName"
@@ -145,9 +149,9 @@ function Install {
             "SERVICE_ROLE_KEY=$(New-ApiKey 'service_role' $jwt)"
             'RAG_URL='
         ) | Set-Content -Encoding ASCII $EnvFile
-        Protect-Path $EnvFile
         Write-Host "Saved $EnvFile"
     }
+    Protect-Path $EnvFile   # also tightens a .env made by an older version of this script
     New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'certs') | Out-Null
 
     Step 'Building the app and starting services (first time: 5-15 minutes)'
