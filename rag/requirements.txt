@@ -4,3 +4,4 @@ pillow>=10
 supabase>=2.7
 fastapi>=0.110
 uvicorn>=0.29
+cryptography>=42

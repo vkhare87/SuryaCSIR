@@ -8,6 +8,7 @@ from parse import parse_pdf
 from pageindex import build_tree, tree_is_empty
 from ocr import make_ocr
 from llm import make_llm
+from platform_settings import LlmSource
 from corpus import build_collection_summaries
 
 
@@ -86,13 +87,24 @@ def brief_client_factory(cfg, db, log=lambda line: print(line, flush=True)):
     return client_for
 
 
+def beat(db, service, llm, **info):
+    """Tell the Control Plane this service is alive. Never stops the worker."""
+    try:
+        db.heartbeat(service, {"model": getattr(llm, "model", "fake"), **info})
+    except Exception as e:
+        print(f"[rag] heartbeat failed: {type(e).__name__}", flush=True)
+
+
 def main():
     cfg = load_config(os.environ)
     ocr = make_ocr(cfg.ocr_backend)
-    llm = make_llm(cfg.llm_backend, cfg.openllm_base_url, cfg.openllm_model,
-                   provider=cfg.llm_provider, api_key=cfg.openllm_api_key)
+    env_llm = make_llm(cfg.llm_backend, cfg.openllm_base_url, cfg.openllm_model,
+                       provider=cfg.llm_provider, api_key=cfg.openllm_api_key)
     from db import SupabaseDB
     db = SupabaseDB(cfg)
+    # The Control Plane may pick another model per use; the env model is the fallback.
+    ingest_source = LlmSource("ingest", env_llm)
+    llm = ingest_source.get(db.c)
     if "--build-collections" in sys.argv:
         n = build_collections(db, llm)
         print(f"[rag] built {n} collection index(es)", flush=True)
@@ -103,8 +115,10 @@ def main():
             raise SystemExit("--briefs needs SUPABASE_JWT_SECRET to answer as each owner")
         from briefs import run_briefs
 
-        n = run_briefs(db, llm, brief_client_factory(cfg, db))
+        brief_llm = LlmSource("ask", env_llm).get(db.c)
+        n = run_briefs(db, brief_llm, brief_client_factory(cfg, db))
         print(f"[rag] posted {n} brief(s)", flush=True)
+        beat(db, "rag-briefs", brief_llm, posted=n)
         return
     if "--reindex-model" in sys.argv:
         model = sys.argv[sys.argv.index("--reindex-model") + 1]
@@ -118,8 +132,10 @@ def main():
         stale = db.requeue_stale_processing()
         if stale:
             print(f"[rag] requeued {stale} stalled document(s)", flush=True)
+        llm = ingest_source.get(db.c)  # picks up a Control Plane change within a minute
         n = run_once(db, ocr, llm)
         print(f"[rag] processed {n} document(s)", flush=True)
+        beat(db, "rag-worker", llm, processed=n, poll_s=cfg.poll_interval_s)
         if n:  # keep collection summaries fresh for the collection-stage pick
             c = build_collections(db, llm)
             print(f"[rag] built {c} collection index(es)", flush=True)

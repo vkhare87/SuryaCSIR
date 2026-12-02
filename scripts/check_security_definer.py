@@ -64,6 +64,11 @@ EXEMPT: dict[str, str] = {
     "pms_set_updated_at": "trigger; sets updated_at on an already-authorized write",
     "calendar_events_set_updated_at": "trigger; same",
     "set_updated_at": "trigger; same",
+    "platform_audit_row": (
+        "trigger on feature_controls / feature_grants / user_roles / csir_rules; appends "
+        "the change to platform_audit_log for a write already gated by those tables' RLS. "
+        "EXECUTE revoked (20261202000001)"
+    ),
     "handle_new_auth_user": (
         "trigger on auth.users INSERT; runs during signup when there is no "
         "caller yet. Grants only 'DefaultUser', the lowest role."

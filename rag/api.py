@@ -20,6 +20,7 @@ from auth import verify_token, scoped_client, close_scoped_client
 from query_service import parse_bearer, handle_query, stream_query, log_query, find_similar
 from llm import make_llm
 from mapping_service import suggest_mapping
+import platform_settings as ps
 
 app = FastAPI(title="Ask SURYA")
 
@@ -44,6 +45,8 @@ _LLM = make_llm(
     provider=os.environ.get("LLM_PROVIDER", ""),
     api_key=os.environ.get("OPENLLM_API_KEY", ""),
 )
+# The model chosen in the Control Plane for questions; _LLM when none is chosen.
+_ASK = ps.LlmSource("ask", _LLM)
 
 
 MAX_QUESTION_CHARS = 2000
@@ -109,7 +112,7 @@ def query(body: QueryIn, authorization: str | None = Header(default=None)):
         history = [t.model_dump() for t in body.history] if body.history else None
         entity = body.context_entity.model_dump() if body.context_entity else None
         try:
-            answer = handle_query(question, client, _LLM, history=history, entity=entity)
+            answer = handle_query(question, client, _ASK.get(client), history=history, entity=entity)
         except LookupError:
             raise HTTPException(status_code=404, detail="record not found")
         except (TimeoutError, urllib.error.URLError):
@@ -131,7 +134,7 @@ def query_stream(body: QueryIn, authorization: str | None = Header(default=None)
     def events():
         started = time.perf_counter()
         try:
-            for kind, value in stream_query(question, client, _LLM, history=history, entity=entity):
+            for kind, value in stream_query(question, client, _ASK.get(client), history=history, entity=entity):
                 if kind == "token":
                     yield f"data: {json.dumps({'token': value})}\n\n"
                 else:
@@ -161,7 +164,7 @@ def similar(body: SimilarIn, authorization: str | None = Header(default=None)):
         raise HTTPException(status_code=400, detail="empty text")
     client = _scoped(authorization, "can_use_ask_surya")
     try:
-        return {"matches": find_similar(text, client, _LLM)}
+        return {"matches": find_similar(text, client, _ASK.get(client))}
     finally:
         close_scoped_client(client)
 
@@ -193,7 +196,77 @@ def map_columns(body: MapColumnsIn, authorization: str | None = Header(default=N
             raise HTTPException(status_code=400, detail="header too long (max 256 chars)")
 
         target_fields = [f.model_dump() for f in body.target_fields]
-        mapping = suggest_mapping(_LLM, body.raw_headers, target_fields)
+        mapping = suggest_mapping(_ASK.get(client), body.raw_headers, target_fields)
         return {"mapping": mapping}
+    finally:
+        close_scoped_client(client)
+
+
+# --- Control Plane: AI model admin (MasterAdmin only) ---
+# Settings themselves are plain rows the SPA writes through RLS. Only two things
+# need this server: encrypting a key (the Fernet key never leaves it) and calling
+# the model to test it.
+
+class KeyIn(BaseModel):
+    provider: Literal[ps.PROVIDER_CHOICES]  # type: ignore[valid-type]
+    api_key: str = Field(min_length=8, max_length=500)
+
+
+class TestIn(BaseModel):
+    use: Literal[ps.USES]  # type: ignore[valid-type]
+
+
+@app.get("/health")
+def health():
+    """Liveness for the Control Plane Health tab. No secrets, no database call."""
+    return {"ok": True, "env_model": getattr(_LLM, "model", "fake")}
+
+
+@app.get("/admin/llm")
+def admin_llm(authorization: str | None = Header(default=None)):
+    client = _scoped(authorization, "caller_is_master_admin")
+    close_scoped_client(client)
+    return {
+        "encryption_ready": ps.encryption_ready(),
+        "providers": {**{k: v for k, v in ps.PROVIDERS.items()}, "custom": {"base_url": "", "model": ""}},
+        "env_model": getattr(_LLM, "model", "fake"),
+    }
+
+
+@app.put("/admin/llm/key")
+def admin_llm_key(body: KeyIn, authorization: str | None = Header(default=None)):
+    client = _scoped(authorization, "caller_is_master_admin")
+    try:
+        if not ps.encryption_ready():
+            raise HTTPException(status_code=503, detail="SURYA_SECRETS_KEY is not set on the server")
+        key = body.api_key.strip()
+        client.rpc("platform_set_secret", {"p_name": f"llm.{body.provider}",
+                                           "p_ciphertext": ps.encrypt(key),
+                                           "p_last4": ps.last4(key)}).execute()
+        return {"provider": body.provider, "last4": ps.last4(key)}
+    finally:
+        close_scoped_client(client)
+
+
+@app.post("/admin/llm/test")
+def admin_llm_test(body: TestIn, authorization: str | None = Header(default=None)):
+    """Calls the saved model for one use with a one-word prompt. Returns only ok,
+    latency and the error type/status, never the provider's response body, so the
+    button cannot be used to read pages from inside the network."""
+    client = _scoped(authorization, "caller_is_master_admin")
+    try:
+        try:
+            llm = ps.llm_from_config(ps.read_config(client, body.use)) or _LLM
+        except Exception as e:
+            return {"ok": False, "error": f"settings unusable ({type(e).__name__})"}
+        started = time.perf_counter()
+        try:
+            ps.ping(llm)
+        except urllib.error.HTTPError as e:
+            return {"ok": False, "model": getattr(llm, "model", ""), "error": f"HTTP {e.code}"}
+        except Exception as e:
+            return {"ok": False, "model": getattr(llm, "model", ""), "error": type(e).__name__}
+        return {"ok": True, "model": getattr(llm, "model", ""),
+                "latency_ms": int((time.perf_counter() - started) * 1000)}
     finally:
         close_scoped_client(client)

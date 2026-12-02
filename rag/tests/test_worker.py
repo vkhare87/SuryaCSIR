@@ -142,3 +142,22 @@ def test_checkpoint_write_failure_does_not_prevent_failed_status():
     )
     process_document(db.claim_pending(), db, NullOCR(), FakeLLM())
     assert db.status["d1"] == "failed"
+
+
+def test_heartbeat_reports_the_model_and_never_raises():
+    from llm import FakeLLM
+    from worker import beat
+
+    class Db:
+        def __init__(self, fail):
+            self.fail, self.sent = fail, None
+
+        def heartbeat(self, service, info):
+            if self.fail:
+                raise ConnectionError("db down")
+            self.sent = (service, info)
+
+    ok = Db(fail=False)
+    beat(ok, "rag-worker", FakeLLM(), processed=3)
+    assert ok.sent == ("rag-worker", {"model": "fake", "processed": 3})
+    beat(Db(fail=True), "rag-worker", FakeLLM())  # must not raise

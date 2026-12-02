@@ -80,6 +80,7 @@ const AskSurya          = lazy(() => import('./pages/AskSurya'));
 const HolidaysAdmin     = lazy(() => import('./pages/admin/HolidaysAdmin'));
 const FeatureControlsAdmin = lazy(() => import('./pages/admin/FeatureControls'));
 const CsirRules         = lazy(() => import('./pages/admin/CsirRules'));
+const ControlPlane      = lazy(() => import('./pages/admin/ControlPlane'));
 const IdentityLinks     = lazy(() => import('./pages/admin/IdentityLinks'));
 const Proposals         = lazy(() => import('./pages/proposals/Proposals'));
 const ProposalWorkspace = lazy(() => import('./pages/proposals/ProposalWorkspace'));
@@ -254,6 +255,7 @@ function App() {
             <Route path="/admin/access-requests" element={<ProtectedRoute accessPath="/admin/access-requests"><AccessRequests /></ProtectedRoute>} />
             <Route path="/admin/features" element={<ProtectedRoute desktopOnly accessPath="/admin/features"><FeatureControlsAdmin /></ProtectedRoute>} />
             <Route path="/admin/rules" element={<ProtectedRoute desktopOnly accessPath="/admin/rules"><CsirRules /></ProtectedRoute>} />
+            <Route path="/admin/platform" element={<ProtectedRoute desktopOnly accessPath="/admin/platform"><ControlPlane /></ProtectedRoute>} />
             <Route path="/data/links" element={<ProtectedRoute desktopOnly accessPath="/data/links"><IdentityLinks /></ProtectedRoute>} />
             {/* Project Proposals — specific routes first */}
             {/* Not desktopOnly: the workspace shows notes-only on a phone. */}

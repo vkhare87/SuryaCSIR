@@ -158,10 +158,12 @@ class OpenLLMClient:
     """Any OpenAI-compatible /chat/completions endpoint: the locally hosted model
     (Ollama, no key) or a hosted API (set OPENLLM_API_KEY for the bearer header)."""
 
-    def __init__(self, base_url: str, model: str, api_key: str = ""):
+    def __init__(self, base_url: str, model: str, api_key: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self.api_key = api_key or os.environ.get("OPENLLM_API_KEY", "")
+        # None = take the env key. "" = no key: a model picked in the Control Plane
+        # must never be sent the env file's key, which belongs to another provider.
+        self.api_key = os.environ.get("OPENLLM_API_KEY", "") if api_key is None else api_key
         # Flipped to False the first time a provider rejects the extra field, so an
         # endpoint that doesn't know reasoning_effort costs one 400, not one per call.
         self._extras_ok = True
@@ -287,7 +289,7 @@ def resolve_endpoint(provider: str = "", base_url: str = "", model: str = ""):
 
 
 def make_llm(backend: str, base_url: str = "", model: str = "",
-             provider: str = "", api_key: str = ""):
+             provider: str = "", api_key: str | None = None):
     if backend == "fake":
         return FakeLLM()
     if backend == "openllm":

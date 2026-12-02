@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Ticket as TicketIcon, CalendarDays, UserCog, UserCheck,
   ScanText, Sparkles, Share2, Microscope, SlidersHorizontal, Inbox, Gauge,
   Lightbulb, Link2, Scale, ClipboardList, TrendingUp, GraduationCap, Compass,
-  ShieldCheck, Wrench, DoorOpen, Layers, FileCheck2, Stamp,
+  ShieldCheck, Wrench, DoorOpen, Layers, FileCheck2, Stamp, ServerCog,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -88,6 +88,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Admin',
     icon: Wrench,
     items: [
+      { path: '/admin/platform',        label: 'Control Plane',    icon: ServerCog,         keywords: ['health', 'audit', 'settings'] },
       { path: '/admin/access-requests', label: 'Access Requests',  icon: UserCheck,         keywords: ['users', 'approvals'] },
       { path: '/admin/features',        label: 'Feature Controls', icon: SlidersHorizontal, keywords: ['flags', 'grants', 'permissions'] },
       { path: '/data',                  label: 'Data Management',  icon: Database,          keywords: ['import', 'csv', 'excel'] },

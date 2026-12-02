@@ -98,6 +98,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | CSIR Rules | `/admin/rules` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
 | IRINS Sync | `/irins-sync` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 | RAG Ingestion | `/admin/rag` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
+| Control Plane | `/admin/platform` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 | Holidays | `/admin/holidays` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 
 ## What changed on 2026-10-20
