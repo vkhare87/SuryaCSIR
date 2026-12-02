@@ -59,21 +59,19 @@ function New-ApiKey([string]$role, [string]$secret) {
 
 # Only the current user, SYSTEM and Administrators may read secrets and backups.
 function Protect-Path([string]$path) {
-    # Rebuild the whole access list: no inherited rules and no leftover explicit
-    # ones (icacls /grant:r only replaces rules for the accounts it names).
-    $dir = Test-Path $path -PathType Container
-    $flags = if ($dir) { 'ContainerInherit,ObjectInherit' } else { 'None' }
-    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    try {
-        $acl = Get-Acl $path
-        $acl.SetAccessRuleProtection($true, $false)
-        foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleAll($rule) }
-        foreach ($sid in @($me, 'S-1-5-18', 'S-1-5-32-544')) {
-            $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
-                (New-Object Security.Principal.SecurityIdentifier $sid), 'FullControl', $flags, 'None', 'Allow')))
-        }
-        Set-Acl -Path $path -AclObject $acl
-    } catch { Fail "could not restrict access to $path ($_)" }
+    # Only me, SYSTEM and Administrators; no inherited rules. icacls /grant:r only
+    # replaces rules for the accounts it names, so any other explicit rule (left on
+    # an older .env) is removed after. Set-Acl is not used: it needs admin rights.
+    $inherit = if (Test-Path $path -PathType Container) { '(OI)(CI)' } else { '' }
+    $keep = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
+    icacls $path /inheritance:r /grant:r "*$($keep[0]):$($inherit)F" "*S-1-5-18:$($inherit)F" "*S-1-5-32-544:$($inherit)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "could not restrict access to $path" }
+    $others = (Get-Acl $path).GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) |
+        ForEach-Object { $_.IdentityReference.Value } | Where-Object { $_ -notin $keep } | Select-Object -Unique
+    foreach ($sid in $others) {
+        icacls $path /remove:g "*$sid" /remove:d "*$sid" | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "could not remove access for $sid on $path" }
+    }
 }
 
 function Read-EnvFile {
