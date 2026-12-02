@@ -95,6 +95,7 @@ export const ACCESS_MAP = {
   '/admin/rules':             MASTER,
   '/irins-sync':              PLATFORM,
   '/admin/rag':               PLATFORM,
+  '/admin/platform':          PLATFORM,
   '/admin/holidays':          PLATFORM,
 } as const satisfies Record<string, Role[]>;
 
@@ -154,6 +155,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/admin/rules':             'CSIR Rules',
   '/irins-sync':              'IRINS Sync',
   '/admin/rag':               'RAG Ingestion',
+  '/admin/platform':          'Control Plane',
   '/admin/holidays':          'Holidays',
 };
 

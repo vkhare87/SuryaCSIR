@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users, Shield, RefreshCw, Trash2, Plus, Database, Activity,
   Briefcase, Microscope, FileText, Wrench, Lightbulb, BookOpen,
@@ -348,8 +349,8 @@ export function MasterAdminView() {
           <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface-hover">
             <Shield size={18} className="text-archive-green" />
             <div>
-              <div className="font-semibold text-text">RLS Policies</div>
-              <div className="text-[11px] text-text-muted">48 policies enforced</div>
+              <div className="font-semibold text-text">Live health &amp; audit</div>
+              <Link to="/admin/platform" className="text-[11px] text-terracotta hover:underline">Open Control Plane</Link>
             </div>
           </div>
           <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface-hover">
