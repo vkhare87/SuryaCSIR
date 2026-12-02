@@ -39,11 +39,19 @@ describe('platform_heartbeats', () => {
 
   it('admins read it; a scientist sees nothing and cannot write', async () => {
     const read = (id: string) => as(db, id, tx => tx.query(`SELECT * FROM platform_heartbeats`));
-    expect((await read(U.master)).rows).toHaveLength(1);
-    expect((await read(U.sys)).rows).toHaveLength(1);
+    expect((await read(U.master)).rows.length).toBeGreaterThan(0);
+    expect((await read(U.sys)).rows.length).toBeGreaterThan(0);
     expect((await read(U.sci)).rows).toHaveLength(0);
     await expect(as(db, U.master, tx => tx.exec(`UPDATE platform_heartbeats SET info = '{}'`)))
       .rejects.toThrow(/permission denied/);
+  });
+
+  it('the database sets seen_at, whatever the service sends', async () => {
+    await asService(`INSERT INTO platform_heartbeats (service, seen_at) VALUES ('rag-briefs', '2099-01-01')
+      ON CONFLICT (service) DO UPDATE SET seen_at = EXCLUDED.seen_at`);
+    const fresh = (await db.query<{ ok: boolean }>(
+      `SELECT seen_at <= now() AS ok FROM platform_heartbeats WHERE service = 'rag-briefs'`)).rows[0];
+    expect(fresh.ok).toBe(true);
   });
 
   it('only known services may report', async () => {

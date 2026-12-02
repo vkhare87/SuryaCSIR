@@ -352,8 +352,8 @@ class SupabaseDB:
             row, on_conflict="user_id,dedupe_key", ignore_duplicates=True).execute()
 
     def heartbeat(self, service, info):
-        self.c.table("platform_heartbeats").upsert(
-            {"service": service, "seen_at": datetime.now(timezone.utc).isoformat(), "info": info}).execute()
+        # seen_at is set by a database trigger (database clock, not ours).
+        self.c.table("platform_heartbeats").upsert({"service": service, "info": info}).execute()
 
     def mark_brief(self, query_id, ran_at, error):
         self.c.table("scheduled_queries").update(

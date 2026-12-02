@@ -24,3 +24,16 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.platform_heartbeats TO service_role
 CREATE POLICY platform_heartbeats_select ON public.platform_heartbeats
     FOR SELECT TO authenticated
     USING (caller_has_role('MasterAdmin') OR caller_has_role('SystemAdmin'));
+
+-- The database clock, not the reporting host's, says when a service was seen,
+-- so a skewed or wrong clock on the worker cannot make a stopped worker look alive.
+CREATE OR REPLACE FUNCTION public.platform_heartbeats_stamp()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    NEW.seen_at := now();
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.platform_heartbeats_stamp() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER platform_heartbeats_stamp BEFORE INSERT OR UPDATE ON public.platform_heartbeats
+    FOR EACH ROW EXECUTE FUNCTION public.platform_heartbeats_stamp();
