@@ -660,6 +660,19 @@ Unmappable headers are omitted. A confirmed mapping is persisted to `import_fiel
 
 **Errors:** `400 raw_headers and target_fields required` · `400 too many headers/fields (max 400)` · `400 header too long (max 256 chars)` · `401` · `403 forbidden`.
 
+## C.5a Control Plane model endpoints (`/health`, `/admin/llm*`)
+
+The model for each use (`ask`, `ingest`) comes from `platform_settings` (`llm.ask`, `llm.ingest`: `{provider, model, base_url}`), read through `platform_llm_config(p_use)` at most once a minute (`rag/platform_settings.py` `LlmSource`). Nothing saved, or a key that cannot be decrypted → the env-file model. A provider's API key is Fernet-encrypted with `SURYA_SECRETS_KEY` (server env only) and stored via `platform_set_secret`; the database holds ciphertext and `last4`, never the key.
+
+| Endpoint | Gate | Body → Response |
+|---|---|---|
+| `GET /health` | none | → `{ok, env_model}` (no DB call, no secrets) |
+| `GET /admin/llm` | `caller_is_master_admin()` | → `{encryption_ready, providers, env_model}` |
+| `PUT /admin/llm/key` | `caller_is_master_admin()` | `{provider: deepseek\|ollama\|custom, api_key: 8–500 chars}` → `{provider, last4}`; `503` without `SURYA_SECRETS_KEY` |
+| `POST /admin/llm/test` | `caller_is_master_admin()` | `{use: ask\|ingest}` → `{ok, model, latency_ms}` or `{ok: false, error}` (error type or `HTTP <code>` only, never the provider's body) |
+
+Model choice and key removal go straight to the database (`platform_settings` under RLS, `platform_clear_secret`); only key *storage* needs this service, because only it holds the encryption key. UI: `src/components/admin/PlatformAiSettings.tsx` (Control Plane → AI models).
+
 ## C.6 Structured analytics catalog (18 functions)
 
 The router may only invoke a function present in `analytics.CATALOG` (`rag/analytics.py`). That membership check is the no-free-form-SQL guarantee; a name outside the catalog falls back to the document route.

@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Cards';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Tabs';
 import { PlatformHealth } from '../../components/admin/PlatformHealth';
 import { PlatformAuditLog } from '../../components/admin/PlatformAuditLog';
+import { PlatformAiSettings } from '../../components/admin/PlatformAiSettings';
 import { NAV_SECTIONS } from '../../constants/navigation';
 
 // Settings pages that already exist; this page links to them instead of copying them.
@@ -36,6 +37,7 @@ export default function ControlPlane() {
       <Tabs defaultValue="settings">
         <TabsList>
           <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="ai">AI models</TabsTrigger>
           <TabsTrigger value="health">Health</TabsTrigger>
           <TabsTrigger value="audit">Change log</TabsTrigger>
         </TabsList>
@@ -55,6 +57,7 @@ export default function ControlPlane() {
             ))}
           </div>
         </TabsContent>
+        <TabsContent value="ai" className="pt-6"><PlatformAiSettings /></TabsContent>
         <TabsContent value="health" className="pt-6"><PlatformHealth /></TabsContent>
         <TabsContent value="audit" className="pt-6"><PlatformAuditLog /></TabsContent>
       </Tabs>

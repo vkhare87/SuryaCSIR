@@ -8,6 +8,7 @@ from parse import parse_pdf
 from pageindex import build_tree, tree_is_empty
 from ocr import make_ocr
 from llm import make_llm
+from platform_settings import LlmSource
 from corpus import build_collection_summaries
 
 
@@ -89,10 +90,13 @@ def brief_client_factory(cfg, db, log=lambda line: print(line, flush=True)):
 def main():
     cfg = load_config(os.environ)
     ocr = make_ocr(cfg.ocr_backend)
-    llm = make_llm(cfg.llm_backend, cfg.openllm_base_url, cfg.openllm_model,
-                   provider=cfg.llm_provider, api_key=cfg.openllm_api_key)
+    env_llm = make_llm(cfg.llm_backend, cfg.openllm_base_url, cfg.openllm_model,
+                       provider=cfg.llm_provider, api_key=cfg.openllm_api_key)
     from db import SupabaseDB
     db = SupabaseDB(cfg)
+    # The Control Plane may pick another model per use; the env model is the fallback.
+    ingest_source = LlmSource("ingest", env_llm)
+    llm = ingest_source.get(db.c)
     if "--build-collections" in sys.argv:
         n = build_collections(db, llm)
         print(f"[rag] built {n} collection index(es)", flush=True)
@@ -103,7 +107,7 @@ def main():
             raise SystemExit("--briefs needs SUPABASE_JWT_SECRET to answer as each owner")
         from briefs import run_briefs
 
-        n = run_briefs(db, llm, brief_client_factory(cfg, db))
+        n = run_briefs(db, LlmSource("ask", env_llm).get(db.c), brief_client_factory(cfg, db))
         print(f"[rag] posted {n} brief(s)", flush=True)
         return
     if "--reindex-model" in sys.argv:
@@ -118,6 +122,7 @@ def main():
         stale = db.requeue_stale_processing()
         if stale:
             print(f"[rag] requeued {stale} stalled document(s)", flush=True)
+        llm = ingest_source.get(db.c)  # picks up a Control Plane change within a minute
         n = run_once(db, ocr, llm)
         print(f"[rag] processed {n} document(s)", flush=True)
         if n:  # keep collection summaries fresh for the collection-stage pick
