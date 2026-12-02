@@ -1,6 +1,6 @@
 # Director Home and Delegation — Implementation Plan
 
-_Proposal, 2026-11-13. Item IDs `DH1`–`DH8`. Indexed from [`../ROADMAP.md`](../ROADMAP.md).
+_Proposal, 2026-11-13. Item IDs `DH1`–`DH8`. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md).
 Delivers roadmap `WP-5 E` (role-first home) for the `Director` role. Builds on
 [`HOD-HOME-PLAN.md`](HOD-HOME-PLAN.md) (`HH1`–`HH8`) and
 [`SCIENTIST-HOME-PLAN.md`](SCIENTIST-HOME-PLAN.md) (`SH1`–`SH6`)._

@@ -32,12 +32,13 @@ session) and [../DESIGN.md](../DESIGN.md) (**read before any visual change**).
 |---|---|
 | [ROADMAP.md](roadmap/ROADMAP.md) | **Start here.** 20 work packages merged from every proposal in the repo, grouped so related items are taken up together. No dates, no committed order |
 | [EXECUTION-PLAN.md](roadmap/EXECUTION-PLAN.md) | **Ordered build checklist (Stages 0–8).** Consolidated, dependency-ordered execution guide of all remaining unfinished work (current as of `2026-11-21`); point new Gemini threads here to execute step by step |
-| [NEXT-STEPS-2026-11-22.md](roadmap/NEXT-STEPS-2026-11-22.md) | Health check and short-term cleanup plan after PR #37 |
 | [ANALYTICS-APP-UX-REVIEW.md](roadmap/ANALYTICS-APP-UX-REVIEW.md) · [UX-ANALYTICS-IMPLEMENTATION-PLAN.md](roadmap/UX-ANALYTICS-IMPLEMENTATION-PLAN.md) · [SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md](roadmap/SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md) | UX review, its implementation plan, and the operating-model overhaul plan |
 | [VISION-ARCHITECTURE.md](roadmap/VISION-ARCHITECTURE.md) | The north star — the institute record spine, four pillars, permanent document |
 | [sources/](roadmap/sources/) | The original proposal briefs the roadmap merges. Hand one of these to an implementation session; the roadmap tells you *which* |
 
 ## `operations/` — running it
+
+**Lab pilot install:** [deploy/pilot/README.md](../deploy/pilot/README.md) — one script, Docker only.
 
 | Doc | Owns |
 |---|---|
@@ -68,6 +69,11 @@ behaviour, read `engineering/`.
 items still open, tracked as WP-0) ·
 [PMS-SENIOR-TRACK-PLAN.md](history/PMS-SENIOR-TRACK-PLAN.md) (shipped 2026-07-26) ·
 [PLAN-visual-overhaul.md](history/PLAN-visual-overhaul.md) · [PLAN-ui-navigation-overhaul.md](history/PLAN-ui-navigation-overhaul.md) (shipped; moved from repo root)
+
+[history/plans/](history/plans/) — the role-home, common-desk, committee, project-lifecycle and build-order
+briefs plus NEXT-STEPS-2026-11-22, moved from `roadmap/` on 2026-12-02 once EXECUTION-PLAN Stages 0–6
+were all ticked. Their few open IDs (CPS/AMS/eHRMS feeds, SMTP digest, Hindi) are tracked in
+[EXECUTION-PLAN.md](roadmap/EXECUTION-PLAN.md) Stage 8 and Deferred.
 
 Also here in spirit: [superpowers/specs/](superpowers/specs/) (dated design specs). Old step-by-step plans and superseded intelligence documents were deleted 2026-11-22; they remain in git history.
 

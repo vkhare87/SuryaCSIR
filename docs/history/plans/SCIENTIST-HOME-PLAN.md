@@ -1,6 +1,6 @@
 # Scientist Home — Implementation Plan
 
-_Proposal, 2026-11-12. Item IDs `SH1`–`SH6`. Indexed from [`../ROADMAP.md`](../ROADMAP.md).
+_Proposal, 2026-11-12. Item IDs `SH1`–`SH6`. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md).
 Delivers roadmap `WP-5 E` (role-first home) and `DESIGN.md` risk `R5` (sentence-first
 greeting) for the Scientist role. Screen agreed with the owner on 2026-11-12._
 

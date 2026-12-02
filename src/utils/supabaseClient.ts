@@ -25,7 +25,9 @@ function resolveCredentials(): { url: string; key: string } | null {
   const envUrl = import.meta.env.VITE_SUPABASE_URL;
   const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-  if (envUrl && envKey) return { url: envUrl, key: envKey };
+  // A path ("/") means Supabase sits behind the same origin as the app (the
+  // self-hosted pilot): one build then works under any server name or IP.
+  if (envUrl && envKey) return { url: envUrl.startsWith('/') ? window.location.origin : envUrl, key: envKey };
 
   // Fallback: localStorage keys set by Setup Wizard. Dev only — in a
   // production bundle this would let any script foothold repoint the whole

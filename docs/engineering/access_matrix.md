@@ -121,7 +121,7 @@ MasterAdmin; the view behind it is row-scoped by RLS, so a division manager sees
 
 | Role | Added | Why |
 |---|---|---|
-| PME (new) | Projects, Proposals, Progress Reports, Project Staff, Partnerships, R&D Monitor, Project Portfolio | Carries a project file from submission to archive — `docs/roadmap/sources/PROJECT-LIFECYCLE-PLAN.md` §4 |
+| PME (new) | Projects, Proposals, Progress Reports, Project Staff, Partnerships, R&D Monitor, Project Portfolio | Carries a project file from submission to archive — `docs/history/plans/PROJECT-LIFECYCLE-PLAN.md` §4 |
 
 A `DRAFT` proposal is no longer readable by Director, division managers or admins: RLS
 (`proposals_can_read`, 20261110000002) limits it to its PI and named co-PIs.

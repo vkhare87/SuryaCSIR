@@ -37,3 +37,8 @@ scripts/licensing_rows.json
 
 # OCR assets copied from node_modules by scripts/copy-ocr-assets.mjs
 public/tesseract/
+
+# Lab pilot (deploy/pilot): generated secrets, certificates, backups
+deploy/pilot/.env
+deploy/pilot/certs/
+deploy/pilot/backups/

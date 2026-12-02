@@ -1,6 +1,6 @@
 # One Build Order
 
-_Written 2026-11-13. Indexed from [`../ROADMAP.md`](../ROADMAP.md). This file adds no new
+_Written 2026-11-13. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md). This file adds no new
 work. It puts the phases of eight plans into one order._
 
 | Plan | IDs |

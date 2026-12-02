@@ -4,7 +4,7 @@ _Current as of 2026-11-21 (post-Project Lifecycle `PL0`–`PL7`, post-Enterprise
 
 This file is the **single ordered execution backlog** for all genuinely unfinished work in SURYA. Items already shipped (`notifications`, `scheduled_queries`, `context_entity`, `update_own_profile`, `staff_workload`, `project_milestones`, `metrics`, `expertise_terms`, `publication_files`, `coi_declarations`, `equipment_usage_log`, `csir_rules`, and `output_authors`/`ip_inventors`) have been excluded so only remaining unbuilt work appears below.
 
-Canonical references: [BUILD-ORDER.md](sources/BUILD-ORDER.md) · [ROADMAP.md](ROADMAP.md) · [TODOS.md](../../TODOS.md) · [ARCHITECTURE-REMEDIATION.md](../history/ARCHITECTURE-REMEDIATION.md) · [FEATURES.md](../engineering/FEATURES.md)
+Canonical references: [BUILD-ORDER.md](../history/plans/BUILD-ORDER.md) · [ROADMAP.md](ROADMAP.md) · [TODOS.md](../../TODOS.md) · [ARCHITECTURE-REMEDIATION.md](../history/ARCHITECTURE-REMEDIATION.md) · [FEATURES.md](../engineering/FEATURES.md)
 
 ---
 
@@ -78,9 +78,9 @@ flowchart LR
 
 *Build the shared engines that every role home screen and committee module sits on.*
 
-- [x] **1.1 (`SH1`, Effort `L` — [SCIENTIST-HOME-PLAN.md](sources/SCIENTIST-HOME-PLAN.md)):** Build `HomeContext`, `src/lib/home/`, and the redesigned Scientist home view.
-- [x] **1.2 (`CD0`, Effort `M` — [COMMON-DESK-PLAN.md](sources/COMMON-DESK-PLAN.md)):** Build the two-half Common Desk shell (primary role workspace + persistent right column).
-- [x] **1.3 (`CM0`, Effort `L` — [COMMITTEE-MODULE-PLAN.md](sources/COMMITTEE-MODULE-PLAN.md)):** Build committee module foundations (terms, seats, stages, schema extensions).
+- [x] **1.1 (`SH1`, Effort `L` — [SCIENTIST-HOME-PLAN.md](../history/plans/SCIENTIST-HOME-PLAN.md)):** Build `HomeContext`, `src/lib/home/`, and the redesigned Scientist home view.
+- [x] **1.2 (`CD0`, Effort `M` — [COMMON-DESK-PLAN.md](../history/plans/COMMON-DESK-PLAN.md)):** Build the two-half Common Desk shell (primary role workspace + persistent right column).
+- [x] **1.3 (`CM0`, Effort `L` — [COMMITTEE-MODULE-PLAN.md](../history/plans/COMMITTEE-MODULE-PLAN.md)):** Build committee module foundations (terms, seats, stages, schema extensions).
 
 **Stage 1 Gate:** Scientist opens the two-half home screen; `HomeContext` and committee term/seat schema pass tests and verification gate.
 
@@ -90,12 +90,12 @@ flowchart LR
 
 *Replace generic KPI count-card dashboards across all six operational roles.*
 
-- [x] **2.1 (`HH1` + `DH1`, Effort `L + L` — [HOD-HOME-PLAN.md](sources/HOD-HOME-PLAN.md), [DIRECTOR-HOME-PLAN.md](sources/DIRECTOR-HOME-PLAN.md)):** Build Head of Department (`HOD` / `DivisionHead`) and `Director` purpose-built home workspaces.
-- [x] **2.2 (`ST1` + `PJ1` + `TS1`, Effort `M + M + M` — [OTHER-ROLES-HOME-PLAN.md](sources/OTHER-ROLES-HOME-PLAN.md)):** Build `Student` (PhD), `ProjectStaff`, and `Technician` home screens.
-- [x] **2.3 (`CD1`, `CD2`, `CD3`, Effort `L` — [COMMON-DESK-PLAN.md](sources/COMMON-DESK-PLAN.md)):** Common Desk Phase A: My Day, My Requests tracker (over existing data), and One Door request entry.
-- [x] **2.4 (`SH2`, Effort `M` — [SCIENTIST-HOME-PLAN.md](sources/SCIENTIST-HOME-PLAN.md)):** Scientist report timers.
-- [x] **2.5 (`CM1`, Effort `L` — [COMMITTEE-MODULE-PLAN.md](sources/COMMITTEE-MODULE-PLAN.md)):** Committee scheduling, rooms, and refreshments — include `rooms.kind` (`room` / `vehicle` / `guest house` for `CD15`).
-  - *Owner input before 2.5:* confirm `rooms.kind` categories ([BUILD-ORDER.md §6](sources/BUILD-ORDER.md#6-what-i-need-from-the-owner-in-the-order-it-blocks)).
+- [x] **2.1 (`HH1` + `DH1`, Effort `L + L` — [HOD-HOME-PLAN.md](../history/plans/HOD-HOME-PLAN.md), [DIRECTOR-HOME-PLAN.md](../history/plans/DIRECTOR-HOME-PLAN.md)):** Build Head of Department (`HOD` / `DivisionHead`) and `Director` purpose-built home workspaces.
+- [x] **2.2 (`ST1` + `PJ1` + `TS1`, Effort `M + M + M` — [OTHER-ROLES-HOME-PLAN.md](../history/plans/OTHER-ROLES-HOME-PLAN.md)):** Build `Student` (PhD), `ProjectStaff`, and `Technician` home screens.
+- [x] **2.3 (`CD1`, `CD2`, `CD3`, Effort `L` — [COMMON-DESK-PLAN.md](../history/plans/COMMON-DESK-PLAN.md)):** Common Desk Phase A: My Day, My Requests tracker (over existing data), and One Door request entry.
+- [x] **2.4 (`SH2`, Effort `M` — [SCIENTIST-HOME-PLAN.md](../history/plans/SCIENTIST-HOME-PLAN.md)):** Scientist report timers.
+- [x] **2.5 (`CM1`, Effort `L` — [COMMITTEE-MODULE-PLAN.md](../history/plans/COMMITTEE-MODULE-PLAN.md)):** Committee scheduling, rooms, and refreshments — include `rooms.kind` (`room` / `vehicle` / `guest house` for `CD15`).
+  - *Owner input before 2.5:* confirm `rooms.kind` categories ([BUILD-ORDER.md §6](../history/plans/BUILD-ORDER.md#6-what-i-need-from-the-owner-in-the-order-it-blocks)).
 
 **Stage 2 Gate:** All six operational roles open purpose-built two-half workspaces with right-column My Day / My Requests / One Door; verification gate green.
 
@@ -122,7 +122,7 @@ flowchart LR
 *Add cryptographic/attested sign-off and authority-bounded delegation.*
 
 - [x] **4.1 (`CM4` + `CM5`, Effort `L–XL + L`):** Build committee minutes/proceedings drafting (`CM4`) and the shared **Signatures engine** (`CM5`: attestation + PDF hash + `/verify` route).
-- [x] **4.2 (`DH2`, Effort `L` — [DIRECTOR-HOME-PLAN.md](sources/DIRECTOR-HOME-PLAN.md)):** Build Director delegation dial (`SELF` / `HEAD_TELL` / `HEAD_FLAGS`), limits, and dated delegation orders issued via `CD4` + `CM5`.
+- [x] **4.2 (`DH2`, Effort `L` — [DIRECTOR-HOME-PLAN.md](../history/plans/DIRECTOR-HOME-PLAN.md)):** Build Director delegation dial (`SELF` / `HEAD_TELL` / `HEAD_FLAGS`), limits, and dated delegation orders issued via `CD4` + `CM5`.
   - *Owner input before 4.2:* CSIR Delegation of Powers text for the non-delegable floor in `csir_rules` (can start with unverified defaults) and decision kinds on the dial.
 - [x] **4.3 (`HH3`, Effort `M`):** Add HoD decision pre-checks and integrated contextual Ask.
 - [x] **4.4 (`DH3`, Effort `L`):** Wire module RPCs to enforce the Director delegation dial (hiring and progress reports first, then remaining modules).
@@ -137,10 +137,10 @@ flowchart LR
 
 *Self-service bookings, leave, official letters, division upward reports, and executive briefings.*
 
-- [x] **5.1 (`TS2`, Effort `L` — [OTHER-ROLES-HOME-PLAN.md](sources/OTHER-ROLES-HOME-PLAN.md)):** Instrument booking calendar & request queue (`Equipment` bookings).
+- [x] **5.1 (`TS2`, Effort `L` — [OTHER-ROLES-HOME-PLAN.md](../history/plans/OTHER-ROLES-HOME-PLAN.md)):** Instrument booking calendar & request queue (`Equipment` bookings).
 - [x] **5.2 (`PJ2` + `PJ3`, Effort `M + L`):** Project staff leave requests/approvals (`PJ2`) and the shared **Letters/Certificates engine** (`PJ3`, reused by `ST4` and `CD12`).
-- [x] **5.3 (`CD8`, `CD9`, `CD14`, `CD16`, Effort `L` — [COMMON-DESK-PLAN.md](sources/COMMON-DESK-PLAN.md)):** Common Desk Phase C: Letters In/Out register (`CD8`), Forms Shelf (`CD9`), Print stylesheets (`CD14`), and Safety incidents/checks (`CD16`).
-- [x] **5.4 (`HH4`, Effort `L` — [HOD-HOME-PLAN.md](sources/HOD-HOME-PLAN.md)):** Division upward reports (auto-drafted from live records).
+- [x] **5.3 (`CD8`, `CD9`, `CD14`, `CD16`, Effort `L` — [COMMON-DESK-PLAN.md](../history/plans/COMMON-DESK-PLAN.md)):** Common Desk Phase C: Letters In/Out register (`CD8`), Forms Shelf (`CD9`), Print stylesheets (`CD14`), and Safety incidents/checks (`CD16`).
+- [x] **5.4 (`HH4`, Effort `L` — [HOD-HOME-PLAN.md](../history/plans/HOD-HOME-PLAN.md)):** Division upward reports (auto-drafted from live records).
 - [x] **5.5 (`DH13` + `DH9`, Effort `L + M–L`):** Director critical briefing & watch list (`DH13`: people/project/committee/upward/decision tags) + 12-month look-ahead & people plan (`DH9`).
 - [x] **5.6 (`CM6`, Effort `M–L`):** Committee action-item assignment & closure tracking.
 - [x] **5.7 (`DH5`, Effort `M`):** Headquarters desk (built as a filtered view over `CD8`).

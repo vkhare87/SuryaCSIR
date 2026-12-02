@@ -1,0 +1,16 @@
+**/node_modules
+**/.venv
+.git
+.env
+.env.*
+dist
+rag
+ingest
+docs
+supabase
+infra
+deploy/*
+!deploy/pilot
+deploy/pilot/.env
+deploy/pilot/certs
+deploy/pilot/backups

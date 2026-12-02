@@ -14,6 +14,9 @@ React 19 · TypeScript · Vite · Tailwind CSS 4 · Supabase · ReCharts · fram
 
 ## Quickstart
 
+**Installing the lab pilot on a server?** Use [deploy/pilot/README.md](deploy/pilot/README.md):
+Docker plus one script, database included. The steps below are for development.
+
 ```bash
 # 1. Clone and install
 git clone <repo-url>
@@ -88,7 +91,7 @@ authoritative about the system.
 | [architecture_addendum.md](docs/engineering/architecture_addendum.md) | Architecture — principles, layers, folder map, security, extension points |
 | [system_design.md](docs/engineering/system_design.md) | Flows, state machines, deployment, failure recovery, scaling |
 | [api_spec.md](docs/engineering/api_spec.md) | All three API surfaces: PostgREST, RPCs, Ask SURYA HTTP |
-| [database_design.md](docs/engineering/database_design.md) | All 65 tables, ER diagrams, indexes, migrations, retention |
+| [database_design.md](docs/engineering/database_design.md) | All tables, ER diagrams, indexes, migrations, retention |
 | [development_guide.md](docs/engineering/development_guide.md) | Setup, branching, testing, commits, PR checklist, debugging |
 | [coding_standards.md](docs/engineering/coding_standards.md) | TypeScript, Python, and SQL conventions |
 
