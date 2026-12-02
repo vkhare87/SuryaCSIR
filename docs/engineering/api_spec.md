@@ -673,6 +673,8 @@ The model for each use (`ask`, `ingest`) comes from `platform_settings` (`llm.as
 
 Model choice and key removal go straight to the database (`platform_settings` under RLS, `platform_clear_secret`); only key *storage* needs this service, because only it holds the encryption key. UI: `src/components/admin/PlatformAiSettings.tsx` (Control Plane → AI models).
 
+**Liveness.** The Health tab calls `GET /health` from the browser (5 s timeout) for Ask SURYA. The worker has no HTTP port, so each loop it upserts `platform_heartbeats` (`rag-worker`: model, documents processed, poll interval; `rag-briefs` after each hourly run) with its service key; admins read it under RLS. A worker row older than three polls (at least 5 min), or a briefs row older than 2 h, shows as a warning.
+
 ## C.6 Structured analytics catalog (18 functions)
 
 The router may only invoke a function present in `analytics.CATALOG` (`rag/analytics.py`). That membership check is the no-free-form-SQL guarantee; a name outside the catalog falls back to the document route.

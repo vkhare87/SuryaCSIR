@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Database, HardDrive, RefreshCw, Shield, Sparkles } from 'lucide-react';
+import { Activity, Cpu, Database, HardDrive, Mail, RefreshCw, Shield, Sparkles } from 'lucide-react';
 import { supabase, getSupabaseUrl } from '../../utils/supabaseClient';
 import { Card, Badge } from '../ui/Cards';
 import { Button } from '../ui/Button';
@@ -17,6 +17,32 @@ interface Health {
   storage: { bucket: string; objects: number; bytes: number }[];
   migrations: { applied: number; latest: string } | null;
   jobs: { job: string; schedule: string; last_status: string | null; last_run: string | null }[] | null;
+}
+
+interface Heartbeat { service: 'rag-worker' | 'rag-briefs'; seen_at: string; info: { model?: string; processed?: number; posted?: number; poll_s?: number } }
+type RagState = { ok: true; model: string; ms: number } | { ok: false; why: string } | null;
+
+// A worker polls every poll_s; three missed polls (at least 5 min) means it stopped.
+// Briefs run hourly from the host scheduler, so allow two hours.
+const STALE_MS = { 'rag-worker': (h: Heartbeat) => Math.max(3 * (h.info.poll_s ?? 60), 300) * 1000, 'rag-briefs': () => 2 * 3600 * 1000 };
+
+async function pingRag(base: string): Promise<RagState> {
+  const started = performance.now();
+  try {
+    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return { ok: false, why: `answered ${res.status}` };
+    const body = (await res.json()) as { env_model?: string };
+    return { ok: true, model: body.env_model ?? '?', ms: Math.round(performance.now() - started) };
+  } catch {
+    return { ok: false, why: 'not reachable' };
+  }
+}
+
+function beatTile(h: Heartbeat | undefined, service: Heartbeat['service']): { value: string; tone: 'ok' | 'warn' } {
+  if (!h) return { value: 'Never reported', tone: 'warn' };
+  const age = Date.now() - new Date(h.seen_at).getTime();
+  const what = service === 'rag-worker' ? `${h.info.processed ?? 0} doc(s) last pass` : `${h.info.posted ?? 0} brief(s) last run`;
+  return { value: `${when(h.seen_at)} · ${h.info.model ?? '?'} · ${what}`, tone: age > STALE_MS[service](h) ? 'warn' : 'ok' };
 }
 
 const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
@@ -48,19 +74,29 @@ export function PlatformHealth() {
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [beats, setBeats] = useState<Heartbeat[]>([]);
+  const [rag, setRag] = useState<RagState>(null);
+  const ragUrl = import.meta.env.VITE_RAG_URL;
 
   const load = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    const { data, error: err } = await supabase.rpc('platform_health');
+    const [{ data, error: err }, hb, ping] = await Promise.all([
+      supabase.rpc('platform_health'),
+      supabase.from('platform_heartbeats').select('service, seen_at, info'),
+      ragUrl ? pingRag(ragUrl) : Promise.resolve(null),
+    ]);
     if (err) setError(friendlyError(err));
     else { setHealth(data as Health); setError(''); }
+    setBeats((hb.data ?? []) as Heartbeat[]);
+    setRag(ping);
     setLoading(false);
-  }, []);
+  }, [ragUrl]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const ragUrl = import.meta.env.VITE_RAG_URL;
+  const worker = beatTile(beats.find(b => b.service === 'rag-worker'), 'rag-worker');
+  const briefs = beatTile(beats.find(b => b.service === 'rag-briefs'), 'rag-briefs');
 
   return (
     <div className="space-y-6">
@@ -73,8 +109,12 @@ export function PlatformHealth() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Tile icon={Database} label="Database" value={databaseHost()} tone={getSupabaseUrl() ? 'ok' : 'warn'} />
-          <Tile icon={Sparkles} label="Ask SURYA service" value={ragUrl ? `Configured (${ragUrl})` : 'Off in this build'} tone={ragUrl ? 'ok' : 'warn'} />
+          <Tile icon={Sparkles} label="Ask SURYA service"
+            value={!ragUrl ? 'Off in this build' : !rag ? 'Checking…' : rag.ok ? `Up · ${rag.model} · ${rag.ms} ms` : `Down (${rag.why})`}
+            tone={rag?.ok ? 'ok' : 'warn'} />
           <Tile icon={Activity} label="App build" value={import.meta.env.PROD ? 'Production' : 'Development'} />
+          <Tile icon={Cpu} label="Document worker" value={worker.value} tone={worker.tone} />
+          <Tile icon={Mail} label="Scheduled briefs" value={briefs.value} tone={briefs.tone} />
         </div>
         <p className="text-xs text-text-muted">
           The database and AI service are fixed when the app is built. To move to another host, the server
