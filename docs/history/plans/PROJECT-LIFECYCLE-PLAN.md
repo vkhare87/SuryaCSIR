@@ -1,7 +1,7 @@
 # Project Lifecycle — Implementation Plan
 
 _Proposal, 2026-11-10, revision 2. Item IDs `PL0`–`PL7`. Indexed from
-[`../ROADMAP.md`](../ROADMAP.md)._
+[`../ROADMAP.md`](../../roadmap/ROADMAP.md)._
 
 **Goal.** One project file that lives from a scientist's first private note to the
 archive. A scientist logs in and starts working without having to think about process;

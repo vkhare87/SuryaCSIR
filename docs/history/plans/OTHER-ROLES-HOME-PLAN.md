@@ -1,7 +1,7 @@
 # Home Screens for PhD Students, Project Staff and Technical Staff — Implementation Plan
 
 _Proposal, 2026-11-13. Item IDs `ST1`–`ST4` (student), `PJ1`–`PJ4` (project staff),
-`TS1`–`TS5` (technical staff). Indexed from [`../ROADMAP.md`](../ROADMAP.md). Delivers
+`TS1`–`TS5` (technical staff). Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md). Delivers
 roadmap `WP-5 E` (role-first home) for `Student`, `ProjectStaff` and `Technician`. Reuses
 the code of [`SCIENTIST-HOME-PLAN.md`](SCIENTIST-HOME-PLAN.md) (`SH1`–`SH6`)._
 

@@ -1,6 +1,6 @@
 # Head of Department Home — Implementation Plan
 
-_Proposal, 2026-11-13. Item IDs `HH1`–`HH8`. Indexed from [`../ROADMAP.md`](../ROADMAP.md).
+_Proposal, 2026-11-13. Item IDs `HH1`–`HH8`. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md).
 Delivers roadmap `WP-5 E` (role-first home) for the `HOD` and `DivisionHead` roles. Builds on
 [`SCIENTIST-HOME-PLAN.md`](SCIENTIST-HOME-PLAN.md) (`SH1`–`SH6`) and reuses its code._
 

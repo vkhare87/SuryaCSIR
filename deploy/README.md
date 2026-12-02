@@ -1,5 +1,9 @@
 # SURYA — Windows Server Deployment
 
+> **Lab pilot?** Use [`deploy/pilot/`](pilot/README.md) instead: one script installs the
+> whole app (database included) on one server with Docker. This page is the larger
+> production layout with cloud Supabase and the Ask SURYA model host.
+
 Everything runs on one Windows server: the SPA (static files behind nginx), the two RAG
 processes (worker + query API) as Windows services, and Ollama serving the LLM locally.
 Database/Auth/Storage stay on cloud Supabase; **the LLM never leaves the premises** and
@@ -17,11 +21,11 @@ both ─────────────────────────
 
 From a machine with the Supabase CLI linked to the project, run `supabase db push` —
 it applies every unapplied file in `supabase/migrations/` (the 8-file domain
-baseline, 2026-07-12 restructure) in timestamp order and tracks what ran. Do **not**
+baseline, 2026-11-21 checkpoint, plus later additions) in timestamp order and tracks what ran. Do **not**
 paste SQL into the Dashboard SQL Editor — that is how the live project drifted from
 the repo before the restructure. The RAG stack's schema ships in
-`20260712000008_rag_documents.sql`; structured analytics also read HR tables from
-`20260712000003_hr_core.sql`. (The `preflight.py --worker` check in §3.5 verifies
+`20261121000008_rag_documents_views_rpcs_policies.sql`; structured analytics also read
+HR tables from `20261121000003_hr_workforce.sql`. (The `preflight.py --worker` check in §3.5 verifies
 the schema so a missing migration is caught before the services start.)
 
 ## 1. Prerequisite (hard): allow Python native DLLs

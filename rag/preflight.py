@@ -13,8 +13,8 @@ from config import REQUIRED
 
 # Table/column -> baseline migration that ships it (2026-07-12 restructure).
 # Extend when new post-baseline migrations land.
-_RAG_BASELINE = "20260712000008_rag_documents.sql"
-_HR_BASELINE = "20260712000003_hr_core.sql"
+_RAG_BASELINE = "20261121000008_rag_documents_views_rpcs_policies.sql"
+_HR_BASELINE = "20261121000003_hr_workforce.sql"
 
 SCHEMA_PROBES = [
     ("documents", "id, ingest_attempts", _RAG_BASELINE),

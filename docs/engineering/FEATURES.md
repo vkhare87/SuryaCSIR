@@ -525,7 +525,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
     - **Navigation & WCAG (`WP-4` / `WP-6`):** Shared `Breadcrumbs`, `useDialog` Escape/focus-restore hook, and `prefers-reduced-motion` CSS support.
   - **Stage 7 RAG UX, Helpdesk FAQ & Security Hardening:**
     - **Ask SURYA (`E2`, `E3`) & Helpdesk FAQ (`D4b`):** `extractChartData()` renders inline bar breakdowns for structured numeric answers; users can pin/reuse queries in `user_profiles.preferences`; `ResolvedFaqPanel` surfaces matching resolved tickets on `/helpdesk/new`.
-    - **Resilience & 2FA (`Q`, `F6`, `WP-8`):** `OfflineServiceBanner` alerts on offline/disconnected state, `MfaEnrollmentCard` supports TOTP 2FA enrollment, and `infra/nginx.surya.conf` provides production TLS/CSP/rate-limit hardening.
+    - **Resilience & 2FA (`Q`, `F6`, `WP-8`):** `OfflineServiceBanner` alerts on offline/disconnected state, `MfaEnrollmentCard` supports TOTP 2FA enrollment, and `deploy/nginx.conf` (Windows) and `deploy/pilot/nginx.conf` (Docker pilot) provide production TLS/CSP/rate-limit hardening.
 
 ---
 

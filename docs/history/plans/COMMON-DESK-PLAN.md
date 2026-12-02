@@ -1,6 +1,6 @@
 # The Common Desk — Implementation Plan
 
-_Proposal, 2026-11-13. Item IDs `CD0`–`CD17`. Indexed from [`../ROADMAP.md`](../ROADMAP.md).
+_Proposal, 2026-11-13. Item IDs `CD0`–`CD17`. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md).
 Companion to the role home plans: [`SCIENTIST-HOME-PLAN.md`](SCIENTIST-HOME-PLAN.md),
 [`HOD-HOME-PLAN.md`](HOD-HOME-PLAN.md), [`DIRECTOR-HOME-PLAN.md`](DIRECTOR-HOME-PLAN.md),
 [`OTHER-ROLES-HOME-PLAN.md`](OTHER-ROLES-HOME-PLAN.md). Layout decided with the owner on
@@ -114,7 +114,7 @@ through the whitelisted catalog in `rag/` — one more reason to keep them as fu
 
 ## 4. Items and scores
 
-Scored with the method of [`ENTERPRISE-AI-NATIVE-PLAN.md`](ENTERPRISE-AI-NATIVE-PLAN.md) §3:
+Scored with the method of [`ENTERPRISE-AI-NATIVE-PLAN.md`](../../roadmap/sources/ENTERPRISE-AI-NATIVE-PLAN.md) §3:
 V value ×3, U usability ×2, C CSIR compliance ×2, L longevity ×2, F feasibility ×2,
 R readiness ×1; each 1–5; **Score = (3V + 2U + 2C + 2L + 2F + R) ÷ 60 × 100**.
 `Now` ≥ 80 · `Next` 70–79 · `Later` < 70.

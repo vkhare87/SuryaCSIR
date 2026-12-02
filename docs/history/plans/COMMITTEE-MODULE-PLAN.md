@@ -1,6 +1,6 @@
 # Committee Module — Implementation Plan
 
-_Proposal, 2026-11-12. Item IDs `CM0`–`CM8`. Indexed from [`../ROADMAP.md`](../ROADMAP.md)._
+_Proposal, 2026-11-12. Item IDs `CM0`–`CM8`. Indexed from [`../ROADMAP.md`](../../roadmap/ROADMAP.md)._
 
 **Goal.** One module that runs a committee from its constitution order to its closed
 tasks, so that the physical minutes book, and the person who keeps it, are no longer

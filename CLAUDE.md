@@ -17,7 +17,7 @@ Every staff member logs in and sees their role-scoped slice of the institute.
 **User roles** (composite — a user can hold multiple, with one `active_role` driving the current dashboard):
 `Director`, `DivisionHead`, `HOD`, `Scientist`, `Technician`, `HRAdmin`, `FinanceAdmin`, `SystemAdmin`, `MasterAdmin`, `Student`, `ProjectStaff`, `Guest`, `DefaultUser`, `EmpoweredCommittee`, `PME`.
 
-`PME` (project monitoring office) owns the project lifecycle but is **not an admin** — it has its own `caller_is_pme()` and must never be added to `proposals_caller_is_admin()`. Plan: `docs/roadmap/sources/PROJECT-LIFECYCLE-PLAN.md`.
+`PME` (project monitoring office) owns the project lifecycle but is **not an admin** — it has its own `caller_is_pme()` and must never be added to `proposals_caller_is_admin()`. Plan: `docs/history/plans/PROJECT-LIFECYCLE-PLAN.md`.
 
 ---
 
