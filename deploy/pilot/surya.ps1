@@ -57,6 +57,13 @@ function New-ApiKey([string]$role, [string]$secret) {
     "$h.$p." + (ConvertTo-B64Url $hmac.ComputeHash($utf8.GetBytes("$h.$p")))
 }
 
+# Only the current user, SYSTEM and Administrators may read secrets and backups.
+function Protect-Path([string]$path) {
+    $inherit = if (Test-Path $path -PathType Container) { '(OI)(CI)' } else { '' }
+    icacls $path /inheritance:r /grant:r "$($env:USERNAME):$($inherit)F" "*S-1-5-18:$($inherit)F" "*S-1-5-32-544:$($inherit)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "could not restrict access to $path" }
+}
+
 function Read-EnvFile {
     $e = @{}
     Get-Content $EnvFile | Where-Object { $_ -match '^\s*([A-Z_]+)=(.*)$' } | ForEach-Object { $e[$Matches[1]] = $Matches[2] }
@@ -138,6 +145,7 @@ function Install {
             "SERVICE_ROLE_KEY=$(New-ApiKey 'service_role' $jwt)"
             'RAG_URL='
         ) | Set-Content -Encoding ASCII $EnvFile
+        Protect-Path $EnvFile
         Write-Host "Saved $EnvFile"
     }
     New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'certs') | Out-Null
@@ -180,6 +188,7 @@ function Install {
 
 function Backup {
     $dir = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'backups')
+    Protect-Path $dir.FullName
     $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
     Step "Backup $stamp (SURYA is offline for a moment)"
     Dc stop
