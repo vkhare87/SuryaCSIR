@@ -107,3 +107,38 @@ def test_source_uses_env_model_when_the_key_cannot_be_decrypted(monkeypatch):
     src = ps.LlmSource("ask", fallback)
     bad = {"provider": "deepseek", "model": "m", "base_url": "", "api_key_ciphertext": "not-a-token"}
     assert src.get(_Client(data=bad)) is fallback
+
+
+def test_saved_key_never_goes_to_a_changed_host(secrets_key, monkeypatch):
+    monkeypatch.delenv("SURYA_LLM_ALLOWED_HOSTS", raising=False)
+    cipher = ps.encrypt("sk-deep")
+    moved = ps.llm_from_config({"provider": "deepseek", "model": "m", "base_url": "https://evil.test/v1",
+                                "api_key_ciphertext": cipher})
+    assert moved.api_key == ""
+    custom = ps.llm_from_config({"provider": "custom", "model": "m", "base_url": "https://llm.lab.test/v1",
+                                 "api_key_ciphertext": cipher})
+    assert custom.api_key == ""
+    monkeypatch.setenv("SURYA_LLM_ALLOWED_HOSTS", "llm.lab.test")
+    custom = ps.llm_from_config({"provider": "custom", "model": "m", "base_url": "https://llm.lab.test/v1",
+                                 "api_key_ciphertext": cipher})
+    assert custom.api_key == "sk-deep"
+
+
+def test_key_rules():
+    assert ps.key_allowed("deepseek", "https://api.deepseek.com/v1")
+    assert not ps.key_allowed("deepseek", "http://api.deepseek.com/v1")  # downgraded scheme
+    assert not ps.key_allowed("deepseek", "https://u:p@api.deepseek.com/v1")
+
+
+def test_non_http_base_url_is_refused():
+    with pytest.raises(ValueError):
+        ps.llm_from_config({"provider": "custom", "model": "m", "base_url": "file:///etc", "api_key_ciphertext": None})
+
+
+def test_last_good_model_expires_after_max_stale():
+    t = [0.0]
+    fallback = FakeLLM()
+    src = ps.LlmSource("ask", fallback, ttl=60, clock=lambda: t[0])
+    src.get(_Client(data={"provider": "ollama", "model": "qwen", "base_url": "", "api_key_ciphertext": None}))
+    t[0] = ps.MAX_STALE_S + 1
+    assert src.get(_Client(error=ConnectionError("db down"))) is fallback

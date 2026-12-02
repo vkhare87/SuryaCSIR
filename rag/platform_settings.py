@@ -13,14 +13,16 @@ Make a key once with:
 import os
 import threading
 import time
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from llm import PROVIDERS, make_llm
+from llm import PROVIDERS, OpenLLMClient, resolve_endpoint
 
 USES = ("ask", "ingest")
 PROVIDER_CHOICES = (*sorted(PROVIDERS), "custom")
 CACHE_S = 60
+MAX_STALE_S = 600  # after this long without a good read, go back to the env model
 
 
 def _fernet() -> Fernet:
@@ -50,16 +52,37 @@ def last4(plain: str) -> str:
     return plain[-4:]
 
 
+def key_allowed(provider: str, url: str) -> bool:
+    """A saved key may only go to its provider's own host, or to a host the
+    operator listed in SURYA_LLM_ALLOWED_HOSTS. The database row cannot widen
+    this, so changing a base URL in the UI cannot send a stored key elsewhere."""
+    u = urlsplit(url)
+    if u.username or u.password:
+        return False
+    preset = urlsplit(PROVIDERS.get(provider, {}).get("base_url", ""))
+    if preset.hostname and (u.scheme, u.hostname) == (preset.scheme, preset.hostname):
+        return True
+    allowed = {h.strip().lower() for h in os.environ.get("SURYA_LLM_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    return (u.hostname or "").lower() in allowed
+
+
 def llm_from_config(cfg: dict | None):
     """The model a platform_llm_config() row describes, or None when nothing is set.
     A key that cannot be decrypted (rotated SURYA_SECRETS_KEY) raises InvalidToken."""
     if not cfg:
         return None
     provider = (cfg.get("provider") or "").strip().lower()
+    url, model = resolve_endpoint("" if provider == "custom" else provider,
+                                  (cfg.get("base_url") or "").strip(), (cfg.get("model") or "").strip())
+    if urlsplit(url).scheme not in ("http", "https"):
+        raise ValueError("base URL must be http(s)")
     cipher = cfg.get("api_key_ciphertext")
-    return make_llm("openllm", cfg.get("base_url") or "", cfg.get("model") or "",
-                    provider="" if provider == "custom" else provider,
-                    api_key=decrypt(cipher) if cipher else "")
+    key = decrypt(cipher) if cipher else ""
+    if key and not key_allowed(provider, url):
+        print(f"[rag] not sending the {provider} key to {urlsplit(url).hostname}: "
+              "not the provider's host and not in SURYA_LLM_ALLOWED_HOSTS", flush=True)
+        key = ""
+    return OpenLLMClient(url, model, key)
 
 
 def read_config(client, use: str) -> dict | None:
@@ -69,11 +92,12 @@ def read_config(client, use: str) -> dict | None:
 class LlmSource:
     """The model for one use. Reads the database at most once a minute; when
     nothing is set it uses `fallback` (the env-file model). If a read fails it
-    keeps the last good model, so a database blip does not stop answers."""
+    keeps the last good model for up to MAX_STALE_S, so a database blip does
+    not stop answers but a removed key does not live on forever."""
 
     def __init__(self, use: str, fallback, ttl: float = CACHE_S, clock=time.monotonic):
         self.use, self.fallback, self.ttl, self.clock = use, fallback, ttl, clock
-        self._llm, self._at = None, None
+        self._llm, self._at, self._ok_at = None, None, None
         self._lock = threading.Lock()
 
     def get(self, client):
@@ -83,13 +107,15 @@ class LlmSource:
                 return self._llm
             try:
                 self._llm = llm_from_config(read_config(client, self.use)) or self.fallback
+                self._ok_at = now
             except (InvalidToken, RuntimeError, ValueError) as e:
                 print(f"[rag] platform model for '{self.use}' unusable ({type(e).__name__}: {e}); using env model",
                       flush=True)
                 self._llm = self.fallback
-            except Exception as e:  # network / PostgREST error: keep what worked
+            except Exception as e:  # network / PostgREST error: keep what worked, for a while
                 print(f"[rag] could not read platform model for '{self.use}': {type(e).__name__}", flush=True)
-                self._llm = self._llm or self.fallback
+                fresh = self._ok_at is not None and now - self._ok_at < MAX_STALE_S
+                self._llm = self._llm if fresh and self._llm else self.fallback
             self._at = now
             return self._llm
 

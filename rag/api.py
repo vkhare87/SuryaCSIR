@@ -235,10 +235,10 @@ def admin_llm(authorization: str | None = Header(default=None)):
 
 @app.put("/admin/llm/key")
 def admin_llm_key(body: KeyIn, authorization: str | None = Header(default=None)):
-    if not ps.encryption_ready():
-        raise HTTPException(status_code=503, detail="SURYA_SECRETS_KEY is not set on the server")
     client = _scoped(authorization, "caller_is_master_admin")
     try:
+        if not ps.encryption_ready():
+            raise HTTPException(status_code=503, detail="SURYA_SECRETS_KEY is not set on the server")
         key = body.api_key.strip()
         client.rpc("platform_set_secret", {"p_name": f"llm.{body.provider}",
                                            "p_ciphertext": ps.encrypt(key),

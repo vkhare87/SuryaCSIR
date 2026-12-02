@@ -662,7 +662,7 @@ Unmappable headers are omitted. A confirmed mapping is persisted to `import_fiel
 
 ## C.5a Control Plane model endpoints (`/health`, `/admin/llm*`)
 
-The model for each use (`ask`, `ingest`) comes from `platform_settings` (`llm.ask`, `llm.ingest`: `{provider, model, base_url}`), read through `platform_llm_config(p_use)` at most once a minute (`rag/platform_settings.py` `LlmSource`). Nothing saved, or a key that cannot be decrypted → the env-file model. A provider's API key is Fernet-encrypted with `SURYA_SECRETS_KEY` (server env only) and stored via `platform_set_secret`; the database holds ciphertext and `last4`, never the key.
+The model for each use (`ask`, `ingest`) comes from `platform_settings` (`llm.ask`, `llm.ingest`: `{provider, model, base_url}`), read through `platform_llm_config(p_use)` at most once a minute (`rag/platform_settings.py` `LlmSource`). Nothing saved, or a key that cannot be decrypted → the env-file model. A provider's API key is Fernet-encrypted with `SURYA_SECRETS_KEY` (server env only) and stored via `platform_set_secret`; the database holds ciphertext and `last4`, never the key. A decrypted key is sent only to its provider preset's own host (same scheme), or to a host in `SURYA_LLM_ALLOWED_HOSTS` (server env), so editing a base URL in the UI cannot redirect a stored key. Non-http(s) URLs are refused. After a failed settings read the last good model is kept for at most 10 minutes, then the env model is used.
 
 | Endpoint | Gate | Body → Response |
 |---|---|---|

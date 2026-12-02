@@ -170,7 +170,7 @@ export function PlatformAiSettings() {
       <Card className="space-y-4">
         <h2 className="text-base font-semibold text-text-muted uppercase tracking-wide">API keys</h2>
         <p className="text-xs text-text-muted">
-          Keys are encrypted on the server before they are stored. Nobody can read a key back; only its last 4 characters show.
+          Keys are encrypted on the server before they are stored. Nobody can read a key back; only its last 4 characters show. A key is only sent to its provider's own host, or to hosts the server operator allows (SURYA_LLM_ALLOWED_HOSTS).
         </p>
         {PROVIDERS.map(p => {
           const saved = secrets.find(x => x.name === `llm.${p}`);
