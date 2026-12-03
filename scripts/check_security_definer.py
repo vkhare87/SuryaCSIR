@@ -197,6 +197,7 @@ EXEMPT: dict[str, str] = {
         "caller_staff_id() has a row in publication_author_consents for p_file_id "
         "without recursing into publication_author_consents RLS."
     ),
+    "pms_caller_report_seat": "caller-identity resolver: the caller's own seat (Evaluation Committee role or EMPOWERED) on one report's committees. Keyed on auth.uid(); answers only about the caller (20261203000003)",
     "ticket_caller_is_subject": "caller-identity resolver: is the caller the person this confidential ticket is against. Keyed on auth.uid(); answers only about the caller; definer so it can see a ticket tickets_select hides from that caller (20261203000002)",
 }
 

@@ -227,7 +227,8 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_mark_not_assessed` | `p_report_id uuid, p_remark text = NULL` | `void` | PMS admin. Terminal state for `duty_days < 90` |
 | `pms_record_non_submission` | `p_report_id uuid, p_cert_path text` | `void` | PMS admin. Records non-submission certificate |
 | `pms_submit_representation` | `p_report_id uuid, p_grounds text` | `void` | Owner, report `FINALIZED`, within 15 days of `score_communicated_at`, `grounds` ≥ 20 chars → `UNDER_GRIEVANCE_REVIEW` |
-| `pms_resolve_representation` | `p_report_id uuid, p_resolution text, p_revised_score integer = NULL, p_reasons_outstanding text = NULL, p_reasons_below text = NULL, p_suggestions text = NULL` | `void` | Grievance committee member for that cycle → `FINALIZED` |
+| `pms_resolve_representation` | `p_report_id uuid, p_resolution text, p_revised_score integer = NULL, p_reasons_outstanding text = NULL, p_reasons_below text = NULL, p_suggestions text = NULL, p_mala_fide boolean = false, p_mala_fide_reasons text = NULL` | `void` | Grievance committee member for that cycle → `FINALIZED`. A mala-fide finding needs reasons of ≥ 20 characters (`20261203000003`) |
+| `pms_add_representation_observation` | `p_representation_id uuid, p_body text` | `text` (`EC` or `EMPOWERED`) | Evaluation or Empowered Committee member of that report, while the representation is `PENDING`; writes `ec_observation` or `empowered_observation` (≥ 20 characters) |
 | `pms_condone_delay` | `p_report_id uuid, p_condoned_until date, p_reason text` | `void` | Director or admin. `DRAFT` only, date ≤ June 30, reason ≥ 20 chars |
 | `pms_save_awp_activities` | `p_report_id uuid, p_activities jsonb` | `void` | Owner (`DRAFT`). Replaces legacy `pms_awp_activities` rows |
 
@@ -244,7 +245,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_prefill_from_profile` | `p_report_id uuid` | `integer` | Owner (`DRAFT`). Pulls `staff_profile_facts` lines; never overwrites touched rows |
 | `pms_report_item_set` | `p_item_id uuid, p_state text, p_text text = NULL` | `void` | Owner (`DRAFT`). Confirm / edit / remove an item |
 | `pms_report_item_add` | `p_report_id uuid, p_section text, p_text text` | `uuid` | Owner (`DRAFT`). Adds a manual `ADDED` line item |
-| `pms_record_panel_score` | `p_report_id uuid, p_score integer, p_reasons_outstanding text, p_reasons_below text, p_suggestions text, p_pen_picture jsonb, p_integrity text, p_adverse_remarks text, p_critical_assessment text, p_remarks text, p_quorum_present integer, p_signed_scan_path text = NULL` | `void` | Reporting Officer or PMS admin. Records 2026 panel score + all 15 `pms_pen_picture_items` ratings (quorum ≥ half panel) → `EMPOWERED_COMMITTEE_REVIEW` |
+| `pms_record_panel_score` | `p_report_id uuid, p_score integer, p_reasons_outstanding text, p_reasons_below text, p_suggestions text, p_pen_picture jsonb, p_integrity text, p_adverse_remarks text, p_critical_assessment text, p_remarks text, p_quorum_present integer, p_signed_scan_path text = NULL` | `void` | Reporting Officer or PMS admin. Records 2026 panel score + all 15 `pms_pen_picture_items` ratings (quorum ≥ half panel) → `EMPOWERED_COMMITTEE_REVIEW`. The RO may upload the signed sheet to `annexures/<report_id>/panel_scan_*` first and pass its path |
 | `pms_finalize_report_2026` | `p_report_id uuid, p_action text, p_final_score integer, p_reasons text, p_suggestions text, p_general_comments text, p_critical_assessment text, p_quorum_present integer` | `void` | Empowered Committee member or PMS admin. `CONCUR \| UPGRADE \| DOWNGRADE` (quorum = chair + half ordinary members) → `FINALIZED` |
 | `pms_score_history` | `p_staff_id text` | `TABLE(cycle_id, cycle, score, grade, lab_average, normalised, remarks)` | Person, Director, open-cycle Empowered Committee, current RO/RvO |
 
@@ -265,7 +266,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_awp_set_reviewing_officer` | `p_awp_id uuid, p_staff_id text` | `void` | Admin. Allowed while `DRAFT` / `RETURNED` / `WITH_RO` |
 | `pms_awp_for_report` | `p_report_id uuid` | `SETOF pms_awps` | Any authorized report reader; redacts confidential projects server-side via `pms_awp_redact_projects` |
 
-**Read-only PMS helpers:** `pms_is_admin()`, `pms_is_evaluation_committee_member(p_cycle_id)`, `pms_is_grievance_member(p_cycle_id)`, `pms_committee_panel_valid(p_committee_id)`, `pms_empowered_committee_valid(p_cycle_id)`, `pms_deadline(p_cycle_id, p_kind)`, `pms_cycle_locked(p_cycle_id)`, `pms_caller_track()`, `pms_grade(p_score)`, `pms_annexure_b_due(p_cycle_id, p_step)`.
+**Read-only PMS helpers:** `pms_is_admin()`, `pms_is_evaluation_committee_member(p_cycle_id)`, `pms_is_grievance_member(p_cycle_id)`, `pms_committee_panel_valid(p_committee_id)`, `pms_empowered_committee_valid(p_cycle_id)` (3/5/7 members + one chairman who holds the `Director` role), `pms_caller_report_seat(p_report_id text)`, `pms_deadline(p_cycle_id, p_kind)`, `pms_cycle_locked(p_cycle_id)`, `pms_caller_track()`, `pms_grade(p_score)`, `pms_annexure_b_due(p_cycle_id, p_step)`.
 
 ## B.3 Proposals & Sanction Chain
 

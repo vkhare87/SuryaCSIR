@@ -20,6 +20,8 @@ export default function Grievance() {
   const [reasonsOutstanding, setReasonsOutstanding] = useState('');
   const [reasonsBelow, setReasonsBelow] = useState('');
   const [suggestions, setSuggestions] = useState('');
+  const [malaFide, setMalaFide] = useState(false);
+  const [malaFideReasons, setMalaFideReasons] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,6 +52,8 @@ export default function Grievance() {
     setReasonsOutstanding('');
     setReasonsBelow('');
     setSuggestions('');
+    setMalaFide(false);
+    setMalaFideReasons('');
     setError(null);
   };
 
@@ -71,6 +75,10 @@ export default function Grievance() {
       setError('Scores of 75 or below require reasons and suggestions for improvement.');
       return;
     }
+    if (malaFide && malaFideReasons.trim().length < 20) {
+      setError('A mala-fide finding needs reasons of at least 20 characters.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -85,7 +93,8 @@ export default function Grievance() {
               reasonsBelowThreshold: reasonsBelow || undefined,
               suggestionsForImprovement: suggestions || undefined,
             }
-          : undefined
+          : undefined,
+        malaFide ? malaFideReasons.trim() : undefined,
       );
       setSelectedReportId(null);
     } catch (e) {
@@ -140,6 +149,14 @@ export default function Grievance() {
             <div className="p-4 bg-surface border border-border rounded-xl">
               <h3 className="text-sm font-semibold text-text mb-1">Grounds</h3>
               <p className="text-sm text-text-muted">{selected.grounds}</p>
+            </div>
+          )}
+          {selected && (
+            <div className="grid gap-2 text-sm">
+              <p><span className="font-medium text-text">Evaluation Committee observation: </span>
+                <span className="text-text-muted">{selected.ecObservation ?? 'none yet'}</span></p>
+              <p><span className="font-medium text-text">Empowered Committee observation: </span>
+                <span className="text-text-muted">{selected.empoweredObservation ?? 'none yet'}</span></p>
             </div>
           )}
 
@@ -203,6 +220,21 @@ export default function Grievance() {
                 className="w-full px-3 py-2 border border-border rounded-xl text-sm bg-background text-text focus:outline-none focus:border-terracotta resize-none"
               />
             </>
+          )}
+
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" checked={malaFide} onChange={e => setMalaFide(e.target.checked)} className="accent-terracotta" />
+            The representation is mala-fide
+          </label>
+          {malaFide && (
+            <textarea
+              rows={2}
+              aria-label="Reasons for the mala-fide finding"
+              value={malaFideReasons}
+              onChange={e => setMalaFideReasons(e.target.value)}
+              placeholder="Reasons for the mala-fide finding (min 20 characters)…"
+              className="w-full px-3 py-2 border border-border rounded-xl text-sm bg-background text-text focus:outline-none focus:border-terracotta resize-none"
+            />
           )}
 
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
