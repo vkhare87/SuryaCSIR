@@ -37,6 +37,7 @@ and the frame, they carry the implementation detail):
 | [history/plans/COMMON-DESK-PLAN.md](../history/plans/COMMON-DESK-PLAN.md) | The common half of every home page (layout A: top bar and right column): my day, my requests tracker, one door to raise a request, notices and office orders with read receipt, people today, waiting on me, letters in and out, forms shelf, general meetings, substitutes, e-mail digest, no-dues, safety, print, Hindi; four feed functions (`my_day`, `my_requests`, `my_decisions`, notifications); 18 scored items `CD0`–`CD17`, phases A–E |
 | [history/plans/BUILD-ORDER.md](../history/plans/BUILD-ORDER.md) | One build order across the enterprise phases, the committee module, the six role home screens and the common desk: seven waves, five shared engines, two lanes for two sessions, and what each wave needs from the owner. Adds no new work |
 | [sources/LOAD-PERFORMANCE-PLAN.md](sources/LOAD-PERFORMANCE-PLAN.md) | App load time: resolve the user once, load `DataContext` in two waves, lazy-load the signed-out pages; three tasks with measured baseline and targets |
+| [sources/MISSING-FEATURES-PHASE-PLAN.md](sources/MISSING-FEATURES-PHASE-PLAN.md) | Codebase-verified audit & 8-phase recovery/completion plan for all earlier stubbed, hub-isolated (`/depth`, `/desk`), SQL-only, and unbuilt features across Stages 1–8 |
 | [../history/ARCHITECTURE-REMEDIATION.md](../history/ARCHITECTURE-REMEDIATION.md) | The three audit items still open |
 | [../../TODOS.md](../../TODOS.md), [../../CLAUDE.md](../../CLAUDE.md) | Open hardening and deferred debt |
 
@@ -575,3 +576,4 @@ whether a work package is actually moving the system toward anything.
 | 2026-11-10 | `PROJECT-LIFECYCLE-PLAN.md` revision 2: scientist workspace added as `PL1` (title-only start, notes, autosave, versions, readiness); later phases renumbered, now `PL0`–`PL7`. ULIP chain, scanned signatures and read-only co-PIs recorded. |
 | 2026-11-11 | Added `sources/ENTERPRISE-AI-NATIVE-PLAN.md`: 63 scored items for enterprise and AI-native readiness, each mapped to the roadmap item it builds on. No new work package. |
 | 2026-11-12 | Added `sources/COMMITTEE-MODULE-PLAN.md` (`CM0`–`CM8`): committee module from constitution order to closed tasks. Absorbs WP-14 `D5` and the committee half of `N/O`. No new work package. |
+| 2026-11-26 | Added `sources/MISSING-FEATURES-PHASE-PLAN.md`: codebase-verified gap audit and 8-phase completion plan closing earlier SQL-only stubs, `/depth` & `/desk` hub shortcuts, wiring bugs, PMS 2026 edge gaps, and open Stage 7–8 items. |
