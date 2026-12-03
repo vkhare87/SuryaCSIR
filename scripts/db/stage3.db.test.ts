@@ -334,4 +334,15 @@ describe('Phase 1A wiring fixes (20261203000001)', () => {
     expect((await kinds(U.hod2)).map((r) => r.kind)).toEqual(['HOSPITALITY']);
     expect(await kinds(U.guest)).toEqual([]);
   });
+
+  it('decision_answer refuses a question asked to someone else', async () => {
+    const asked = await q<{ id: string }>(
+      U.hod1, `SELECT public.decision_ask('project_report', 'x-1', '${U.sci1}', 'Which period?') AS id`,
+    );
+    const id = asked.rows[0].id;
+    await expect(q(U.sci2, `SELECT public.decision_answer('${id}', 'Not mine')`)).rejects.toThrow(/not found for caller/);
+    await q(U.sci1, `SELECT public.decision_answer('${id}', 'Q3')`);
+    const row = await db.query<{ answered: boolean }>(`SELECT answered_at IS NOT NULL AS answered FROM decision_questions WHERE id = '${id}'`);
+    expect(row.rows[0].answered).toBe(true);
+  });
 });

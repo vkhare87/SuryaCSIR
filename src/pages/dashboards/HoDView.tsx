@@ -235,7 +235,7 @@ export function HoDView() {
                       <p className="text-xs text-text-muted font-mono tabular-nums truncate">
                         {item.kind} · {item.days_waiting}d waiting
                         {item.open_question ? ' · With requester' : ''}
-                        {` · ${pre.summary}`}
+                        {pre.status !== 'NOT_CONNECTED' && ` · ${pre.summary}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
