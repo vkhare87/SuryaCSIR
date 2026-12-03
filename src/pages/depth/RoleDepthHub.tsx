@@ -23,7 +23,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 
 export default function RoleDepthHub() {
   const { user } = useAuth();
-  const { projects, staff, equipment } = useData();
+  const { projects, equipment } = useData();
   const [techs, setTechs] = useState<TechRow[]>([]);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
   const [faults, setFaults] = useState<FaultRow[]>([]);
