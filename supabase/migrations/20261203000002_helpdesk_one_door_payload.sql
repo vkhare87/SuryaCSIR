@@ -125,6 +125,13 @@ BEGIN
     IF public.ticket_caller_is_subject(v_ticket) THEN
         RAISE EXCEPTION 'Ticket not found';
     END IF;
+    -- Reassignment must not hand the ticket to the person it is about.
+    -- (Nested: NEW has these fields only on tickets.)
+    IF TG_TABLE_NAME = 'tickets' THEN
+        IF NEW.is_confidential AND NEW.assigned_to = NEW.against_user_id THEN
+            RAISE EXCEPTION 'A confidential ticket cannot be assigned to the person it is about';
+        END IF;
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -136,12 +143,17 @@ CREATE TRIGGER ticket_responses_block_subject BEFORE INSERT ON public.ticket_res
     FOR EACH ROW EXECUTE FUNCTION public.tickets_block_subject();
 
 -- audit_log copies whole ticket rows; hide them from the subject too.
--- For a response the ticket id is in the row (insert/delete) or in new/old.
+-- A ticket row carries its own subject (top level on insert/delete, under
+-- new on update), so this holds even if the ticket is later deleted. A
+-- response row carries only ticket_id, so it is looked up.
 DROP POLICY IF EXISTS "audit_log_select" ON public.audit_log;
 CREATE POLICY "audit_log_select" ON public.audit_log FOR SELECT TO authenticated USING (
     (public.caller_is_admin() OR public.caller_has_role('Director'))
     AND NOT CASE entity_type
-        WHEN 'ticket' THEN public.ticket_caller_is_subject(entity_id)
+        WHEN 'ticket' THEN COALESCE(
+            COALESCE(changes ->> 'is_confidential', changes -> 'new' ->> 'is_confidential') = 'true'
+            AND COALESCE(changes ->> 'against_user_id', changes -> 'new' ->> 'against_user_id') = (SELECT auth.uid())::text,
+            false)
         WHEN 'ticket_response' THEN public.ticket_caller_is_subject(COALESCE(
             changes ->> 'ticket_id', changes -> 'new' ->> 'ticket_id', changes -> 'old' ->> 'ticket_id')::uuid)
         ELSE false

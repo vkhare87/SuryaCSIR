@@ -84,6 +84,12 @@ describe('the subject cannot act on the ticket or read its audit trail', () => {
     await expect(run(`SELECT public.helpdesk_add_response($1, $2, 'hello')`)).rejects.toThrow(/Ticket not found/);
   });
 
+  it('nobody can reassign it to the person it is about', async () => {
+    await expect(as(db, OTHER_ADMIN, tx => tx.query(
+      `SELECT public.helpdesk_assign_ticket($1, $2, $3)`, [id, ADMIN, OTHER_ADMIN])))
+      .rejects.toThrow(/cannot be assigned to the person it is about/);
+  });
+
   it('another admin can still act on it and sees its audit rows; the subject sees none', async () => {
     await as(db, OTHER_ADMIN, tx => tx.query(`SELECT public.helpdesk_add_response($1, $2, 'noted')`, [id, OTHER_ADMIN]));
     const audit = (user: string) => as(db, user, async tx => (await tx.query(
