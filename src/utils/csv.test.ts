@@ -5,4 +5,7 @@ describe('rowsToCsv', () => {
   it('escapes commas and quotes', () => {
     expect(rowsToCsv(['Name', 'Note'], [['A, B', 'Say "hi"']])).toBe('Name,Note\n"A, B","Say ""hi"""');
   });
+  it('defuses formula text but keeps negative numbers', () => {
+    expect(rowsToCsv(['a', 'b', 'c'], [['=1+1', '@SUM(A1)', -5]])).toBe("a,b,c\n'=1+1,'@SUM(A1),-5");
+  });
 });

@@ -1,7 +1,9 @@
-/** RFC 4180 CSV: quotes any cell holding a comma, quote or newline. */
+/** RFC 4180 CSV: quotes any cell holding a comma, quote or newline.
+ * Text cells starting with = + - @ tab or CR get a leading ' so a spreadsheet does not run them as formulas. */
 export function rowsToCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
   const escape = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
+    let s = String(v ?? '');
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
