@@ -4,6 +4,8 @@
 // CM2/CM3 (agenda_circulate, agenda_receipts, meeting_attendance, quorum, mark_held, adjourn).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { as, migratedDb } from './pgliteHarness';
 
 const u = (n: string) => `8e000000-0000-0000-0000-0000000000${n}`;
@@ -213,6 +215,11 @@ describe('Stage 3 database layer', () => {
     ).rejects.toThrow(/on or after its due date/i);
 
     await q(U.sci1, `SELECT public.home_snooze_tomorrow('task:1', CURRENT_DATE + 5)`);
+    const snoozed = await q<{ back: boolean }>(
+      U.sci1, `SELECT until = public.ist_today() + 1 AS back FROM public.home_snoozes WHERE item_key = 'task:1'`,
+    );
+    expect(snoozed.rows).toEqual([{ back: true }]);
+    expect((await q(U.sci2, `SELECT 1 FROM public.home_snoozes WHERE item_key = 'task:1'`)).rows).toHaveLength(0);
 
     // Report slot seeded in beforeAll is 7 days overdue -> sweep escalates to HoD1
     const sweep = await q(U.dir, `SELECT * FROM public.report_nudge_sweep(CURRENT_DATE)`);
@@ -287,5 +294,60 @@ describe('Stage 3 database layer', () => {
     const held = await db.query<{ stage: string; status: string }>(`SELECT stage, status FROM public.meetings WHERE id = '${nextMeetingId}'`);
     expect(held.rows[0].stage).toBe('HELD');
     expect(held.rows[0].status).toBe('Completed');
+  });
+});
+
+describe('Phase 1A wiring fixes (20261203000001)', () => {
+  it('agenda notifications link to /committees/<committee>/meetings/<meeting>', async () => {
+    const links = await db.query<{ link: string }>(
+      `SELECT DISTINCT link FROM public.notifications WHERE kind = 'AGENDA_CIRCULATED'`,
+    );
+    expect(links.rows.map((r) => r.link)).toEqual([`/committees/${committeeId}/meetings/${meetingId}`]);
+  });
+
+  it('old agenda links are rewritten by the migration', async () => {
+    await db.exec(`
+      INSERT INTO public.notifications (user_id, kind, severity, title, body, link, dedupe_key)
+      VALUES ('${U.sci2}', 'AGENDA_CIRCULATED', 'info', 'Old', '', '/committees/meetings/${meetingId}', 'old-link-test');
+    `);
+    const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261203000001_phase1_wiring_fixes.sql'), 'utf-8');
+    await db.exec(sql.slice(sql.indexOf('UPDATE public.notifications')));
+    const row = await db.query<{ link: string }>(`SELECT link FROM public.notifications WHERE dedupe_key = 'old-link-test'`);
+    expect(row.rows[0].link).toBe(`/committees/${committeeId}/meetings/${meetingId}`);
+  });
+
+  it('REQUESTED room bookings and hospitality reach the Director and the desks, not others', async () => {
+    await db.exec(`
+      INSERT INTO public.rooms (id, name, kind, building, capacity)
+      VALUES ('b0000000-0000-0000-0000-0000000000a1', 'P1 Room', 'room', 'Main', 10);
+      INSERT INTO public.room_bookings (room_id, booked_by, starts_at, ends_at, purpose) VALUES
+        ('b0000000-0000-0000-0000-0000000000a1', '${U.sci1}', now() + interval '1 day', now() + interval '1 day 1 hour', 'Asked'),
+        ('b0000000-0000-0000-0000-0000000000a1', '${U.sci1}', now() + interval '2 day', now() + interval '2 day 1 hour', 'Done');
+      UPDATE public.room_bookings SET status = 'CONFIRMED' WHERE purpose = 'Done';
+      INSERT INTO public.hospitality_requests (meeting_id, requested_by, headcount, items)
+      VALUES ('${meetingId}', '${U.sci1}', 8, 'Tea');
+      INSERT INTO public.module_desks (desk, user_id) VALUES ('rooms', '${U.sci2}'), ('hospitality', '${U.hod2}');
+    `);
+    const kinds = async (uid: string) =>
+      (await q<{ kind: string; title: string }>(uid, `SELECT kind, title FROM public.my_decisions()
+        WHERE kind IN ('ROOM_BOOKING', 'HOSPITALITY')`)).rows;
+
+    const dir = await kinds(U.dir);
+    expect(dir.map((r) => r.kind).sort()).toEqual(['HOSPITALITY', 'ROOM_BOOKING']);
+    expect(dir.find((r) => r.kind === 'ROOM_BOOKING')?.title).toContain('Asked');
+    expect((await kinds(U.sci2)).map((r) => r.kind)).toEqual(['ROOM_BOOKING']);
+    expect((await kinds(U.hod2)).map((r) => r.kind)).toEqual(['HOSPITALITY']);
+    expect(await kinds(U.guest)).toEqual([]);
+  });
+
+  it('decision_answer refuses a question asked to someone else', async () => {
+    const asked = await q<{ id: string }>(
+      U.hod1, `SELECT public.decision_ask('project_report', 'x-1', '${U.sci1}', 'Which period?') AS id`,
+    );
+    const id = asked.rows[0].id;
+    await expect(q(U.sci2, `SELECT public.decision_answer('${id}', 'Not mine')`)).rejects.toThrow(/not found for caller/);
+    await q(U.sci1, `SELECT public.decision_answer('${id}', 'Q3')`);
+    const row = await db.query<{ answered: boolean }>(`SELECT answered_at IS NOT NULL AS answered FROM decision_questions WHERE id = '${id}'`);
+    expect(row.rows[0].answered).toBe(true);
   });
 });

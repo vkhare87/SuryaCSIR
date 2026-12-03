@@ -2,10 +2,15 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock } from 'lucide-react';
 import { useHome } from '../../../contexts/HomeContext';
-import { filterUnclaimed } from '../../../lib/home/claimedKeys';
+import { decisionKey, filterUnclaimed } from '../../../lib/home/claimedKeys';
 
 export function WaitingOnMeBlock() {
-  const { decisions = [], rankedActions, claimedKeys } = useHome();
+  const { decisions: allDecisions = [], rankedActions, claimedKeys } = useHome();
+
+  const decisions = useMemo(
+    () => filterUnclaimed(allDecisions, decisionKey, claimedKeys).visible,
+    [allDecisions, claimedKeys],
+  );
 
   const { visible } = useMemo(
     () => filterUnclaimed(rankedActions, (a) => a.id, claimedKeys),

@@ -140,6 +140,40 @@ export async function decisionAsk(
   return String(data);
 }
 
+export interface OpenQuestion {
+  id: string;
+  subject_type: string;
+  subject_id: string;
+  question: string;
+  asked_at: string;
+}
+
+export async function listOpenQuestionsForMe(userId: string): Promise<OpenQuestion[]> {
+  const sb = requireSb();
+  const { data, error } = await sb
+    .from('decision_questions')
+    .select('id, subject_type, subject_id, question, asked_at')
+    .eq('asked_to', userId)
+    .is('answered_at', null)
+    .order('asked_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as OpenQuestion[];
+}
+
+export async function answerDecisionQuestion(id: string, answer: string): Promise<void> {
+  const sb = requireSb();
+  const { error } = await sb.rpc('decision_answer', { p_id: id, p_answer: answer });
+  if (error) throw error;
+}
+
+/** Item keys the caller snoozed that are still hidden today (home_snoozes.until is the day they return). */
+export async function listSnoozedKeys(todayIso: string): Promise<string[]> {
+  const sb = requireSb();
+  const { data, error } = await sb.from('home_snoozes').select('item_key').gt('until', todayIso);
+  if (error) throw error;
+  return (data ?? []).map((r) => r.item_key as string);
+}
+
 export async function homeSnoozeTomorrow(itemKey: string, dueDate?: string | null): Promise<string> {
   const sb = requireSb();
   const { data, error } = await sb.rpc('home_snooze_tomorrow', {

@@ -12,6 +12,7 @@ import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
 import { divisionGreeting, needsAttention } from '../../lib/home/division';
 import { runDecisionPrecheck } from '../../lib/home/prechecks';
+import { decisionKey } from '../../lib/home/claimedKeys';
 import { friendlyError } from '../../lib/errors';
 import {
   decisionAsk,
@@ -132,9 +133,12 @@ export function HoDView() {
 
   useEffect(() => {
     if (mode === 'division') {
-      registerClaimedKeys(topDecision ? [topDecision.id] : []);
+      registerClaimedKeys([
+        ...(topDecision ? [topDecision.id] : []),
+        ...decisions.slice(0, 6).map(decisionKey),
+      ]);
     }
-  }, [mode, topDecision, registerClaimedKeys]);
+  }, [mode, topDecision, decisions, registerClaimedKeys]);
 
   const onSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -235,7 +239,7 @@ export function HoDView() {
                       <p className="text-xs text-text-muted font-mono tabular-nums truncate">
                         {item.kind} · {item.days_waiting}d waiting
                         {item.open_question ? ' · With requester' : ''}
-                        {` · ${pre.summary}`}
+                        {pre.status !== 'NOT_CONNECTED' && ` · ${pre.summary}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">

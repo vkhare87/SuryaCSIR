@@ -5,7 +5,6 @@ import { Breadcrumbs } from '../../components/ui/Breadcrumbs';
 import { MfaEnrollmentCard } from '../../components/auth/MfaEnrollmentCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { supabase } from '../../utils/supabaseClient';
 import {
   divisionExpertiseMatrix,
   isThreadIdle,
@@ -13,10 +12,18 @@ import {
   rowsToCsv,
 } from '../../lib/home/stage6';
 
-interface TechRow { id: string; title: string; division_code: string; trl: number; status: string }
-interface ThreadRow { id: string; partner_name: string; division_code: string; stage: string; last_contact_on: string }
-interface FaultRow { id: string; equipment_id: string; fault_summary: string; severity: string; status: string }
-interface NoDuesRow { id: string; library_ok: boolean; stores_ok: boolean; accounts_ok: boolean; it_ok: boolean; status: string }
+import {
+  loadDepthHub,
+  reportEquipmentFault,
+  requestNoDues,
+  submitPrivateGrievance,
+  type FaultRow,
+  type NoDuesRow,
+  type TechRow,
+  type ThreadRow,
+} from '../../lib/home/stage6Api';
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 export default function RoleDepthHub() {
   const { user } = useAuth();
@@ -35,17 +42,15 @@ export default function RoleDepthHub() {
   const divMatrix = useMemo(() => divisionExpertiseMatrix(staff), [staff]);
 
   const load = useCallback(async () => {
-    if (!supabase) return;
-    const [tRes, oRes, fRes, nRes] = await Promise.all([
-      supabase.from('technologies').select('id, title, division_code, trl, status').limit(20),
-      supabase.from('outside_threads').select('id, partner_name, division_code, stage, last_contact_on').limit(20),
-      supabase.from('equipment_faults').select('id, equipment_id, fault_summary, severity, status').order('opened_at', { ascending: false }).limit(20),
-      supabase.from('no_dues_clearances').select('id, library_ok, stores_ok, accounts_ok, it_ok, status').limit(10),
-    ]);
-    setTechs((tRes.data ?? []) as TechRow[]);
-    setThreads((oRes.data ?? []) as ThreadRow[]);
-    setFaults((fRes.data ?? []) as FaultRow[]);
-    setNoDues((nRes.data ?? []) as NoDuesRow[]);
+    try {
+      const d = await loadDepthHub();
+      setTechs(d.techs);
+      setThreads(d.threads);
+      setFaults(d.faults);
+      setNoDues(d.noDues);
+    } catch (e) {
+      console.error('Failed to load depth hub', e);
+    }
   }, []);
 
   useEffect(() => {
@@ -139,15 +144,15 @@ export default function RoleDepthHub() {
           <form
             onSubmit={async (e: FormEvent) => {
               e.preventDefault();
-              if (!supabase || !faultEquip || !faultText.trim()) return;
-              await supabase.rpc('equipment_fault_report', {
-                p_equipment_id: faultEquip,
-                p_summary: faultText.trim(),
-                p_severity: 'DOWN',
-              });
-              setFaultText('');
-              setMsg('Fault logged.');
-              await load();
+              if (!faultEquip || !faultText.trim()) return;
+              try {
+                await reportEquipmentFault(faultEquip, faultText.trim());
+                setFaultText('');
+                setMsg('Fault logged.');
+                await load();
+              } catch (err) {
+                setMsg(errText(err));
+              }
             }}
             className="flex gap-2"
           >
@@ -179,10 +184,14 @@ export default function RoleDepthHub() {
             <button
               type="button"
               onClick={async () => {
-                if (!supabase || !user) return;
-                await supabase.rpc('no_dues_request');
-                setMsg('No-Dues clearance started.');
-                await load();
+                if (!user) return;
+                try {
+                  await requestNoDues();
+                  setMsg('No-Dues clearance started.');
+                  await load();
+                } catch (err) {
+                  setMsg(errText(err));
+                }
               }}
               className="px-2.5 py-1 rounded border border-border text-text hover:bg-surface-hover"
             >
@@ -192,14 +201,14 @@ export default function RoleDepthHub() {
           <form
             onSubmit={async (e: FormEvent) => {
               e.preventDefault();
-              if (!supabase || grievSummary.trim().length < 10) return;
-              await supabase.rpc('private_grievance_submit', {
-                p_category: 'Academic',
-                p_summary: grievSummary.trim(),
-                p_against_user_id: null,
-              });
-              setGrievSummary('');
-              setMsg('Private grievance submitted confidentially.');
+              if (grievSummary.trim().length < 10) return;
+              try {
+                await submitPrivateGrievance(grievSummary.trim());
+                setGrievSummary('');
+                setMsg('Private grievance submitted confidentially.');
+              } catch (err) {
+                setMsg(errText(err));
+              }
             }}
             className="flex gap-2"
           >

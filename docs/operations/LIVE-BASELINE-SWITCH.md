@@ -153,8 +153,11 @@ and `20261122000001`–`07` as not applied yet.
 supabase db push --linked --dry-run
 ```
 
-It must list exactly these 14 files, in this order: `20261121000009` …
-`20261121000015`, then `20261122000001` … `20261122000007`. `05` restores the
+It must list exactly these files, in this order: `20261121000009` …
+`20261121000015`, then `20261122000001` … `20261122000007`, then every later
+file in `supabase/migrations/` (as of 2026-12-03: `20261202000001` …
+`20261202000003` for the Master Admin control plane and `20261203000001`
+for the Phase 1 wiring fixes). `05` restores the
 `priority_answer` check that the asker answers the date they saw; `06` restores
 `project_staff_link_user`; `07` adds the patent-renewal and fellowship-end
 alerts and the leaver list.

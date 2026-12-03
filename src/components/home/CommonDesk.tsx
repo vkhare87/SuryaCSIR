@@ -5,6 +5,7 @@ import { MyRequestsBlock } from './common/MyRequestsBlock';
 import { NoticesBlock } from './common/NoticesBlock';
 import { PeopleBlock } from './common/PeopleBlock';
 import { WaitingOnMeBlock } from './common/WaitingOnMeBlock';
+import { QuestionsForMeBlock } from './common/QuestionsForMeBlock';
 import { MyCommitteesBlock } from './common/MyCommitteesBlock';
 
 export function CommonDesk() {
@@ -66,6 +67,7 @@ export function CommonDesk() {
 
       {/* Conditional blocks — absent from DOM when empty */}
       <WaitingOnMeBlock />
+      <QuestionsForMeBlock />
       <MyCommitteesBlock />
     </aside>
   );
