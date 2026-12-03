@@ -79,7 +79,11 @@ export function DocumentPanel({ entityType, entityId, docType, accessTier, title
           {docs.map((d) => (
             <li key={d.id} className="flex items-center gap-2 py-2">
               <FileText size={14} className="text-text-muted" />
-              <span className="flex-1 text-sm truncate" title={d.file_name}>{d.file_name}</span>
+              <span className="flex-1 text-sm truncate" title={d.file_name}>
+                {d.file_name}
+                {d.version != null && <span className="ml-1.5 font-mono text-xs text-text-muted">v{d.version}</span>}
+                {d.supersedes && <span className="ml-1.5 text-xs text-text-muted">replaces an earlier version</span>}
+              </span>
               <Badge variant={d.access_tier === 'confidential' ? 'danger' : 'neutral'}>
                 {TIER_LABELS[d.access_tier] ?? d.access_tier}
               </Badge>

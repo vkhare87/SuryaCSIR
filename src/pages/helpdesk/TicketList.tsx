@@ -30,6 +30,7 @@ import {
   URGENCY_SORT_ORDER, STATUS_SORT_ORDER,
 } from '../../lib/helpdesk/constants';
 import { canViewAllTickets } from '../../lib/helpdesk/permissions';
+import { AGE_BUCKETS, ageBucket, agingCounts, isOpenTicket, type AgeBucket } from '../../lib/helpdesk/aging';
 import type { TicketStatus, TicketCategory, TicketUrgency } from '../../types';
 
 const STATUS_VARIANT: Record<TicketStatus, 'info' | 'warning' | 'success' | 'neutral'> = {
@@ -49,6 +50,8 @@ export default function TicketList() {
   const [urgencyFilter, setUrgencyFilter] = useState<TicketUrgency | 'All'>('All');
   const [categoryFilter, setCategoryFilter] = useState<TicketCategory | 'All'>('All');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>('all');
+  const [ageFilter, setAgeFilter] = useState<AgeBucket | null>(null);
+  const now = useMemo(() => new Date(), []);
   const { filter, clearFilter } = useChartFilter();
 
   const seesAll = user ? canViewAllTickets(user) : false;
@@ -75,6 +78,7 @@ export default function TicketList() {
         if (urgencyFilter !== 'All' && t.urgency !== urgencyFilter) return false;
         if (categoryFilter !== 'All' && t.category !== categoryFilter) return false;
         if (scopeFilter === 'mine' && user && t.submitted_by !== user.id && t.assigned_to !== user.id) return false;
+        if (ageFilter && (!isOpenTicket(t) || ageBucket(t.created_at, now) !== ageFilter)) return false;
         if (term) {
           const inSubject = t.subject.toLowerCase().includes(term);
           const inToken = t.token.toLowerCase().includes(term);
@@ -96,7 +100,9 @@ export default function TicketList() {
       category: (t) => t.category,
       assignee: (t) => t.assigned_to,
     });
-  }, [visibleTickets, searchTerm, statusFilter, urgencyFilter, categoryFilter, scopeFilter, user, filter]);
+  }, [visibleTickets, searchTerm, statusFilter, urgencyFilter, categoryFilter, scopeFilter, ageFilter, now, user, filter]);
+
+  const aging = useMemo(() => agingCounts(visibleTickets, now), [visibleTickets, now]);
 
   const kpis = useMemo(() => ({
     total: visibleTickets.length,
@@ -120,6 +126,7 @@ export default function TicketList() {
     setUrgencyFilter('All');
     setCategoryFilter('All');
     setScopeFilter('all');
+    setAgeFilter(null);
   };
 
   return (
@@ -179,6 +186,21 @@ export default function TicketList() {
           accent="positive"
         />
       </InsightsStrip>
+
+      <div role="group" aria-label="Open tickets by age" className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs uppercase tracking-wide text-text-muted">Open tickets by age</span>
+        {AGE_BUCKETS.map((b) => (
+          <button
+            key={b}
+            type="button"
+            aria-pressed={ageFilter === b}
+            onClick={() => setAgeFilter(ageFilter === b ? null : b)}
+            className={`px-3 py-1 rounded-lg border ${ageFilter === b ? 'border-terracotta text-terracotta' : 'border-border text-text-muted hover:text-text'}`}
+          >
+            {b} <span className="font-mono tabular-nums text-text">{aging[b]}</span>
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative">
