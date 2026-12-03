@@ -88,3 +88,62 @@ CREATE POLICY "tickets_select" ON public.tickets FOR SELECT TO authenticated USI
      OR public.caller_has_role('Director'))
     AND NOT (is_confidential AND against_user_id IS NOT DISTINCT FROM (SELECT auth.uid()))
 );
+
+-- Is the caller the person this confidential ticket is about? Definer so it
+-- can see a ticket that tickets_select hides from that very caller.
+CREATE FUNCTION public.ticket_caller_is_subject(p_ticket_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path = ''
+AS $$
+    SELECT COALESCE((
+        SELECT t.is_confidential AND t.against_user_id = auth.uid()
+          FROM public.tickets t WHERE t.id = p_ticket_id
+    ), false);
+$$;
+REVOKE ALL ON FUNCTION public.ticket_caller_is_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.ticket_caller_is_subject(uuid) TO authenticated, service_role;
+
+-- helpdesk_update_status / _assign_ticket / _add_response are definer and
+-- skip RLS. These triggers stop all three (and any later path) for the
+-- person the ticket is about, with the same message as a missing ticket.
+CREATE FUNCTION public.tickets_block_subject()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path = ''
+AS $$
+DECLARE
+    v_ticket uuid;
+BEGIN
+    IF TG_TABLE_NAME = 'tickets' THEN
+        v_ticket := OLD.id;
+    ELSE
+        v_ticket := NEW.ticket_id;
+    END IF;
+    IF public.ticket_caller_is_subject(v_ticket) THEN
+        RAISE EXCEPTION 'Ticket not found';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tickets_block_subject() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER tickets_block_subject_update BEFORE UPDATE ON public.tickets
+    FOR EACH ROW EXECUTE FUNCTION public.tickets_block_subject();
+CREATE TRIGGER ticket_responses_block_subject BEFORE INSERT ON public.ticket_responses
+    FOR EACH ROW EXECUTE FUNCTION public.tickets_block_subject();
+
+-- audit_log copies whole ticket rows; hide them from the subject too.
+-- For a response the ticket id is in the row (insert/delete) or in new/old.
+DROP POLICY IF EXISTS "audit_log_select" ON public.audit_log;
+CREATE POLICY "audit_log_select" ON public.audit_log FOR SELECT TO authenticated USING (
+    (public.caller_is_admin() OR public.caller_has_role('Director'))
+    AND NOT CASE entity_type
+        WHEN 'ticket' THEN public.ticket_caller_is_subject(entity_id)
+        WHEN 'ticket_response' THEN public.ticket_caller_is_subject(COALESCE(
+            changes ->> 'ticket_id', changes -> 'new' ->> 'ticket_id', changes -> 'old' ->> 'ticket_id')::uuid)
+        ELSE false
+    END
+);

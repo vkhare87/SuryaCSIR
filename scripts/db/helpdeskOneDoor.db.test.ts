@@ -7,14 +7,16 @@ import { as, migratedDb } from './pgliteHarness';
 
 const SUB = '61000000-0000-0000-0000-000000000001';
 const ADMIN = '61000000-0000-0000-0000-000000000002';
+const OTHER_ADMIN = '61000000-0000-0000-0000-000000000003';
 
 let db: PGlite;
 
 beforeAll(async () => {
   db = await migratedDb();
   await db.exec(`
-    INSERT INTO auth.users (id, email) VALUES ('${SUB}', 'sub@t.local'), ('${ADMIN}', 'adm@t.local');
-    INSERT INTO public.user_roles (user_id, role) VALUES ('${ADMIN}', 'SystemAdmin') ON CONFLICT DO NOTHING;
+    INSERT INTO auth.users (id, email) VALUES ('${SUB}', 'sub@t.local'), ('${ADMIN}', 'adm@t.local'), ('${OTHER_ADMIN}', 'adm2@t.local');
+    INSERT INTO public.user_roles (user_id, role) VALUES ('${ADMIN}', 'SystemAdmin'), ('${OTHER_ADMIN}', 'SystemAdmin')
+      ON CONFLICT DO NOTHING;
   `);
 }, 180000);
 
@@ -68,5 +70,27 @@ describe('confidential ticket visibility (CD3)', () => {
   it('the admin still reads a confidential ticket that is not about them', async () => {
     const id = await create('complaint', true, null);
     expect(await visible(ADMIN, id)).toBe(1);
+  });
+});
+
+describe('the subject cannot act on the ticket or read its audit trail', () => {
+  let id: string;
+  beforeAll(async () => { id = await create('complaint', true, ADMIN); });
+
+  it('definer RPCs refuse the subject with "Ticket not found"', async () => {
+    const run = (sql: string) => as(db, ADMIN, tx => tx.query(sql, [id, ADMIN]));
+    await expect(run(`SELECT public.helpdesk_update_status($1, 'InProgress', $2)`)).rejects.toThrow(/Ticket not found/);
+    await expect(run(`SELECT public.helpdesk_assign_ticket($1, $2, $2)`)).rejects.toThrow(/Ticket not found/);
+    await expect(run(`SELECT public.helpdesk_add_response($1, $2, 'hello')`)).rejects.toThrow(/Ticket not found/);
+  });
+
+  it('another admin can still act on it and sees its audit rows; the subject sees none', async () => {
+    await as(db, OTHER_ADMIN, tx => tx.query(`SELECT public.helpdesk_add_response($1, $2, 'noted')`, [id, OTHER_ADMIN]));
+    const audit = (user: string) => as(db, user, async tx => (await tx.query(
+      `SELECT 1 FROM public.audit_log
+        WHERE (entity_type = 'ticket' AND entity_id = $1)
+           OR (entity_type = 'ticket_response' AND changes ->> 'ticket_id' = $1::text)`, [id])).rows.length);
+    expect(await audit(OTHER_ADMIN)).toBeGreaterThanOrEqual(2);
+    expect(await audit(ADMIN)).toBe(0);
   });
 });
