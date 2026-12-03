@@ -532,6 +532,7 @@ export default function ProjectDetail() {
           )}
         </>}
         tabs={tabs}
+        timeline={{ entityType: 'project', entityId: project.ProjectID }}
       />
       {canEdit && (
         <ProjectFormModal isOpen={editOpen} onClose={() => setEditOpen(false)} project={project} />

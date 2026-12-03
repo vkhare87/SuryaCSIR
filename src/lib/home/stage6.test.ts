@@ -4,7 +4,6 @@ import {
   fellowshipMonthsRemaining,
   isThreadIdle,
   portfolioHealthScore,
-  rowsToCsv,
 } from './stage6';
 import type { Project, StaffMember } from '../../types';
 
@@ -27,9 +26,5 @@ describe('Stage 6 helpers (HH6, ST2, C1, B1, F5)', () => {
 
     const staff = [{ Division: 'D1' }, { Division: 'D1' }, { Division: 'D2' }] as StaffMember[];
     expect(divisionExpertiseMatrix(staff)[0]).toEqual({ division: 'D1', count: 2 });
-  });
-
-  it('escapes CSV fields cleanly', () => {
-    expect(rowsToCsv(['Name', 'Note'], [['A, B', 'Say "hi"']])).toBe('Name,Note\n"A, B","Say ""hi"""');
   });
 });

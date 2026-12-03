@@ -47,11 +47,3 @@ export function divisionExpertiseMatrix(staff: StaffMember[]): DivisionExpertise
     .map(([division, count]) => ({ division, count }))
     .sort((a, b) => b.count - a.count);
 }
-
-export function rowsToCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
-  const escape = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
-}

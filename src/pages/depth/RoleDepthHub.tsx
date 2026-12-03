@@ -9,8 +9,8 @@ import {
   divisionExpertiseMatrix,
   isThreadIdle,
   portfolioHealthScore,
-  rowsToCsv,
 } from '../../lib/home/stage6';
+import { rowsToCsv, downloadCsv } from '../../utils/csv';
 
 import {
   loadDepthHub,
@@ -57,19 +57,10 @@ export default function RoleDepthHub() {
     void load();
   }, [load]);
 
-  const downloadCsv = () => {
-    const csv = rowsToCsv(
-      ['Division', 'StaffCount'],
-      divMatrix.map((d) => [d.division, d.count]),
-    );
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `division-strength-${todayIso}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () => downloadCsv(
+    `division-strength-${todayIso}.csv`,
+    rowsToCsv(['Division', 'StaffCount'], divMatrix.map((d) => [d.division, d.count])),
+  );
 
   return (
     <div className="space-y-6 pb-12">
@@ -84,7 +75,7 @@ export default function RoleDepthHub() {
         </div>
         <button
           type="button"
-          onClick={downloadCsv}
+          onClick={exportCsv}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text hover:bg-surface-hover"
         >
           <Download size={13} /> Export CSV

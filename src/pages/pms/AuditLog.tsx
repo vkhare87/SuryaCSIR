@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
+import { Download } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAdmin } from '../../lib/pms/permissions';
 import { supabase } from '../../utils/supabaseClient';
@@ -7,6 +8,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { summarizeDetails } from '../../lib/audit/mappers';
 import type { AuditSource, UnifiedLog } from '../../lib/audit/mappers';
 import { friendlyError } from '../../lib/errors';
+import { rowsToCsv, downloadCsv } from '../../utils/csv';
 
 type Source = 'all' | 'pms' | 'modules';
 
@@ -29,6 +31,32 @@ const ACTION_COLORS: Record<string, string> = {
 };
 
 const PER_PAGE = 25;
+// ponytail: one capped fetch; page the export if the log outgrows it
+const EXPORT_LIMIT = 10_000;
+
+async function fetchLogs(source: Source, limit: number, offset: number): Promise<{ total: number; logs: UnifiedLog[] }> {
+  if (!supabase) return { total: 0, logs: [] };
+  const { data, error } = await supabase.rpc('list_combined_audit_logs', { p_source: source, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  const rows = (data as {
+    source: AuditSource; id: string; action: string; entity_type: string;
+    entity_id: string | null; actor_label: string | null;
+    details: Record<string, unknown> | null; created_at: string; total_count: number;
+  }[]) ?? [];
+  return {
+    total: rows[0] ? Number(rows[0].total_count) : 0,
+    logs: rows.map((r) => ({
+      id: r.id,
+      source: r.source,
+      actorId: r.actor_label ?? '',
+      action: r.action,
+      entityType: r.entity_type,
+      entityId: r.entity_id ?? '',
+      details: r.details ?? {},
+      createdAt: r.created_at,
+    })),
+  };
+}
 
 export default function AuditLog() {
   const { user } = useAuth();
@@ -38,41 +66,22 @@ export default function AuditLog() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const isAdmin = !!user && canAdmin(user);
 
   useEffect(() => {
-    if (!isAdmin || !supabase) return;
+    if (!isAdmin) return;
     let active = true;
-    const db = supabase;
     setIsLoading(true);
     setError(null);
 
     void (async () => {
       try {
-        const { data, error: err } = await db.rpc('list_combined_audit_logs', {
-          p_source: source,
-          p_limit: PER_PAGE,
-          p_offset: page * PER_PAGE,
-        });
+        const { total, logs: rows } = await fetchLogs(source, PER_PAGE, page * PER_PAGE);
         if (!active) return;
-        if (err) throw err;
-        const rows = (data as {
-          source: AuditSource; id: string; action: string; entity_type: string;
-          entity_id: string | null; actor_label: string | null;
-          details: Record<string, unknown> | null; created_at: string; total_count: number;
-        }[]) ?? [];
-        setTotalCount(rows[0] ? Number(rows[0].total_count) : 0);
-        setLogs(rows.map((r) => ({
-          id: r.id,
-          source: r.source,
-          actorId: r.actor_label ?? '',
-          action: r.action,
-          entityType: r.entity_type,
-          entityId: r.entity_id ?? '',
-          details: r.details ?? {},
-          createdAt: r.created_at,
-        })));
+        setTotalCount(total);
+        setLogs(rows);
       } catch (e) {
         if (!active) return;
         setError(friendlyError(e));
@@ -91,12 +100,39 @@ export default function AuditLog() {
     setPage(0);
   }, [source]);
 
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const { logs: all } = await fetchLogs(source, EXPORT_LIMIT, 0);
+      downloadCsv(`surya_audit_${source}_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCsv(
+        ['When', 'Source', 'Action', 'Entity type', 'Entity id', 'Actor', 'Details'],
+        all.map((l) => [l.createdAt, l.source, l.action, l.entityType, l.entityId, l.actorId, JSON.stringify(l.details)]),
+      ));
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   if (!user || !isAdmin) return <Navigate to="/pms" replace />;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-serif font-medium text-text">Audit Log</h1>
-      <p className="text-sm text-text-muted">All state transitions and administrative actions</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-serif font-medium text-text">Audit Log</h1>
+          <p className="text-sm text-text-muted">All state transitions and administrative actions</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void exportCsv()}
+          disabled={exporting || totalCount === 0}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text hover:bg-surface-hover disabled:opacity-50"
+        >
+          <Download size={13} /> {exporting ? 'Exporting…' : 'Export CSV'}
+        </button>
+      </div>
 
       <div className="inline-flex rounded-lg border border-border overflow-hidden text-sm">
         <button
