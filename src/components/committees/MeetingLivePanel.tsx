@@ -273,7 +273,7 @@ export function MeetingLivePanel({ meeting, committee, members, staff, canRun }:
                 try {
                   const newId = await adjournMeeting(meeting.id, nextDate);
                   await refreshSlice('committees');
-                  navigate(`/committees/meetings/${newId}`);
+                  navigate(`/committees/${committee.id}/meetings/${newId}`);
                 } catch (e) {
                   setErr(e instanceof Error ? e.message : 'Failed to adjourn meeting');
                 } finally {
