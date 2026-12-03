@@ -215,6 +215,11 @@ describe('Stage 3 database layer', () => {
     ).rejects.toThrow(/on or after its due date/i);
 
     await q(U.sci1, `SELECT public.home_snooze_tomorrow('task:1', CURRENT_DATE + 5)`);
+    const snoozed = await q<{ back: boolean }>(
+      U.sci1, `SELECT until = public.ist_today() + 1 AS back FROM public.home_snoozes WHERE item_key = 'task:1'`,
+    );
+    expect(snoozed.rows).toEqual([{ back: true }]);
+    expect((await q(U.sci2, `SELECT 1 FROM public.home_snoozes WHERE item_key = 'task:1'`)).rows).toHaveLength(0);
 
     // Report slot seeded in beforeAll is 7 days overdue -> sweep escalates to HoD1
     const sweep = await q(U.dir, `SELECT * FROM public.report_nudge_sweep(CURRENT_DATE)`);

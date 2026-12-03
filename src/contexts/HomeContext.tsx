@@ -21,6 +21,7 @@ import type {
   OnTimeRecord,
   WorkPriority,
 } from '../lib/home/stage3Api';
+import { homeSnoozeTomorrow, listSnoozedKeys } from '../lib/home/stage3Api';
 import type { StaffMember } from '../types';
 import type { ClosureItem, DueSlot, MyChangeStep, ProjectMilestone } from '../types/projectFile';
 
@@ -165,9 +166,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [doneTodayIds, setDoneTodayIds] = useState<Set<string>>(
     () => new Set(userId ? readStorageJson<string[]>(`surya.home.done.${userId}.${todayIso}`, []) : []),
   );
-  const [snoozedIds, setSnoozedIds] = useState<Set<string>>(
-    () => new Set(userId ? readStorageJson<string[]>(`surya.home.snooze.${userId}.${todayIso}`, []) : []),
-  );
+  const [snoozedIds, setSnoozedIds] = useState<Set<string>>(new Set());
   const [commonDeskCollapsed, setCommonDeskCollapsed] = useState<boolean>(
     () => (userId ? readStorageJson<boolean>(`surya.home.deskCollapsed.${userId}`, false) : false),
   );
@@ -184,8 +183,13 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       return;
     }
     setDoneTodayIds(new Set(readStorageJson<string[]>(`surya.home.done.${userId}.${todayIso}`, [])));
-    setSnoozedIds(new Set(readStorageJson<string[]>(`surya.home.snooze.${userId}.${todayIso}`, [])));
+    setSnoozedIds(new Set());
     setCommonDeskCollapsed(readStorageJson<boolean>(`surya.home.deskCollapsed.${userId}`, false));
+    let live = true;
+    listSnoozedKeys(todayIso)
+      .then((keys) => { if (live) setSnoozedIds(new Set(keys)); })
+      .catch((e) => console.error('Failed to load snoozed items', e));
+    return () => { live = false; };
   }, [userId, todayIso]);
 
   // SH1: Match staff strictly by linked user_id (never name or email)
@@ -417,11 +421,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   const snoozeTomorrow = useCallback((action: HomeAction) => {
     if (!userId || !canSnoozeForTomorrow(action, todayIso)) return;
-    setSnoozedIds((prev) => {
-      const next = new Set(prev);
-      next.add(action.id);
-      writeStorageJson(`surya.home.snooze.${userId}.${todayIso}`, [...next]);
-      return next;
+    setSnoozedIds((prev) => new Set(prev).add(action.id));
+    homeSnoozeTomorrow(action.id, action.due ?? null).catch((e) => {
+      console.error('Failed to snooze item', e);
+      setSnoozedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(action.id);
+        return next;
+      });
     });
   }, [userId, todayIso]);
 

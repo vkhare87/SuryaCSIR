@@ -166,6 +166,14 @@ export async function answerDecisionQuestion(id: string, answer: string): Promis
   if (error) throw error;
 }
 
+/** Item keys the caller snoozed that are still hidden today (home_snoozes.until is the day they return). */
+export async function listSnoozedKeys(todayIso: string): Promise<string[]> {
+  const sb = requireSb();
+  const { data, error } = await sb.from('home_snoozes').select('item_key').gt('until', todayIso);
+  if (error) throw error;
+  return (data ?? []).map((r) => r.item_key as string);
+}
+
 export async function homeSnoozeTomorrow(itemKey: string, dueDate?: string | null): Promise<string> {
   const sb = requireSb();
   const { data, error } = await sb.rpc('home_snooze_tomorrow', {
