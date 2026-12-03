@@ -12,6 +12,7 @@ import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
 import { divisionGreeting, needsAttention } from '../../lib/home/division';
 import { runDecisionPrecheck } from '../../lib/home/prechecks';
+import { decisionKey } from '../../lib/home/claimedKeys';
 import { friendlyError } from '../../lib/errors';
 import {
   decisionAsk,
@@ -132,9 +133,12 @@ export function HoDView() {
 
   useEffect(() => {
     if (mode === 'division') {
-      registerClaimedKeys(topDecision ? [topDecision.id] : []);
+      registerClaimedKeys([
+        ...(topDecision ? [topDecision.id] : []),
+        ...decisions.slice(0, 6).map(decisionKey),
+      ]);
     }
-  }, [mode, topDecision, registerClaimedKeys]);
+  }, [mode, topDecision, decisions, registerClaimedKeys]);
 
   const onSearchSubmit = (e: FormEvent) => {
     e.preventDefault();

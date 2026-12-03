@@ -1,3 +1,6 @@
+/** Claim key for a my_decisions() row, shared by the role home and the Common Desk. */
+export const decisionKey = (d: { subject_type: string; subject_id: string }) => `decision:${d.subject_type}:${d.subject_id}`;
+
 export interface UnclaimedResult<T> {
   visible: T[];
   hiddenCount: number;
