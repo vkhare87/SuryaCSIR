@@ -427,7 +427,7 @@ Client wrappers in `src/lib/people/api.ts` and `src/lib/recruitment/drives.ts`:
 
 | Function | Parameters | Returns | Notes |
 |---|---|---|---|
-| `helpdesk_create_ticket` | `p_subject text, p_category text, p_urgency text, p_description text, p_submitted_by uuid` | `uuid` | `p_submitted_by` must equal `auth.uid()`. Mints a token, calls `route_ticket`, writes `Created` event |
+| `helpdesk_create_ticket` | `p_subject text, p_category text, p_urgency text, p_description text, p_submitted_by uuid, p_request_key text DEFAULT NULL, p_is_confidential boolean DEFAULT false, p_against_user_id uuid DEFAULT NULL` | `uuid` | `p_submitted_by` must equal `auth.uid()`. Mints a token, calls `route_ticket`, writes `Created` event. `p_request_key` must be a `request_catalog.key`. `p_against_user_id` needs `p_is_confidential` and cannot be the caller; that person is never the assignee and `tickets_select` hides the ticket from them, admin or not (`20261203000002`) |
 | `helpdesk_assign_ticket` | `p_ticket_id uuid, p_new_handler_id uuid, p_actor_id uuid` | `void` | Assignee or admin; `p_actor_id` must equal `auth.uid()` |
 | `helpdesk_update_status` | `p_ticket_id uuid, p_new_status text, p_actor_id uuid` | `void` | Sets `resolved_at` on `Resolved` |
 | `helpdesk_add_response` | `p_ticket_id uuid, p_author_id uuid, p_message text` | `uuid` | Submitter, assignee, or admin |
