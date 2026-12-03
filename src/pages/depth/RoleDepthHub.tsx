@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Download, Layers, Shield, Wrench } from 'lucide-react';
+import { Layers, Shield, Wrench } from 'lucide-react';
 import { Card } from '../../components/ui/Cards';
 import { Breadcrumbs } from '../../components/ui/Breadcrumbs';
 import { MfaEnrollmentCard } from '../../components/auth/MfaEnrollmentCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import {
-  divisionExpertiseMatrix,
-  isThreadIdle,
-  portfolioHealthScore,
-} from '../../lib/home/stage6';
-import { rowsToCsv, downloadCsv } from '../../utils/csv';
+import { ExpertiseHeatmap } from '../../components/ExpertiseHeatmap';
+import { isThreadIdle, portfolioHealthScore } from '../../lib/home/stage6';
 
 import {
   loadDepthHub,
@@ -39,7 +35,6 @@ export default function RoleDepthHub() {
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const health = useMemo(() => portfolioHealthScore(projects, todayIso), [projects, todayIso]);
-  const divMatrix = useMemo(() => divisionExpertiseMatrix(staff), [staff]);
 
   const load = useCallback(async () => {
     try {
@@ -57,29 +52,16 @@ export default function RoleDepthHub() {
     void load();
   }, [load]);
 
-  const exportCsv = () => downloadCsv(
-    `division-strength-${todayIso}.csv`,
-    rowsToCsv(['Division', 'StaffCount'], divMatrix.map((d) => [d.division, d.count])),
-  );
 
   return (
     <div className="space-y-6 pb-12">
       <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Role Depth & Analytics' }]} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text">Role Depth, Clearances &amp; Portfolio Health</h1>
-          <p className="text-xs text-text-muted">
-            Technologies &amp; outside threads (HH5/HH6), fault logs (TS3), clearances (CD12), private grievances (ST4), and division coverage (B1).
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text hover:bg-surface-hover"
-        >
-          <Download size={13} /> Export CSV
-        </button>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text">Role Depth, Clearances &amp; Portfolio Health</h1>
+        <p className="text-xs text-text-muted">
+          Technologies &amp; outside threads (HH5/HH6), fault logs (TS3), clearances (CD12), private grievances (ST4), and division coverage (B1).
+        </p>
       </div>
 
       {msg && <p className="text-xs text-archive-green">{msg}</p>}
@@ -87,19 +69,11 @@ export default function RoleDepthHub() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="p-4 space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-            <Layers size={13} /> Portfolio Health &amp; Division Coverage (C1 / B1)
+            <Layers size={13} /> Portfolio Health (C1)
           </h2>
           <p className="text-lg font-mono tabular-nums text-text">
             {health}/100 <span className="text-xs font-sans text-text-muted">active portfolio health</span>
           </p>
-          <ul className="space-y-1 text-xs">
-            {divMatrix.slice(0, 6).map((d) => (
-              <li key={d.division} className="flex justify-between font-mono text-text-muted">
-                <span>{d.division}</span>
-                <span className="text-text">{d.count} staff</span>
-              </li>
-            ))}
-          </ul>
         </Card>
 
         <Card className="p-4 space-y-2">
@@ -214,6 +188,8 @@ export default function RoleDepthHub() {
           </form>
         </Card>
       </div>
+
+      <ExpertiseHeatmap />
 
       <MfaEnrollmentCard />
     </div>

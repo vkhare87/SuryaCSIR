@@ -1,5 +1,6 @@
 import type { Project, StaffMember } from '../../types';
 import { parseCost } from '../../utils/parseCost';
+import type { ExpertiseTerm, StaffTag } from '../expertise/api';
 
 export function isThreadIdle(lastContactOn: string, todayIso: string, thresholdDays = 21): boolean {
   const last = Date.parse(lastContactOn);
@@ -32,18 +33,39 @@ export function portfolioHealthScore(projects: Project[], todayIso: string): num
   return Math.round(score / active.length);
 }
 
-export interface DivisionExpertiseRow {
-  division: string;
-  count: number;
+export interface ExpertiseCoverage {
+  terms: string[];
+  rows: { division: string; counts: number[] }[];
 }
 
-export function divisionExpertiseMatrix(staff: StaffMember[]): DivisionExpertiseRow[] {
-  const counts = new Map<string, number>();
-  for (const s of staff) {
-    const div = s.Division || 'Unassigned';
-    counts.set(div, (counts.get(div) ?? 0) + 1);
+/** People per division holding each of the topN most-tagged terms. Confirmed tags only. */
+export function expertiseCoverage(
+  staff: Pick<StaffMember, 'ID' | 'Division'>[],
+  tags: Pick<StaffTag, 'staff_id' | 'term_id' | 'confirmed_at'>[],
+  terms: Pick<ExpertiseTerm, 'id' | 'label'>[],
+  topN = 12,
+): ExpertiseCoverage {
+  const divOf = new Map(staff.map((s) => [s.ID, s.Division || 'Unassigned']));
+  const label = new Map(terms.map((t) => [t.id, t.label]));
+  const confirmed = tags.filter((t) => t.confirmed_at && label.has(t.term_id) && divOf.has(t.staff_id));
+  const total = new Map<string, number>();
+  for (const t of confirmed) total.set(t.term_id, (total.get(t.term_id) ?? 0) + 1);
+  const top = [...total.entries()]
+    .sort((a, b) => b[1] - a[1] || label.get(a[0])!.localeCompare(label.get(b[0])!))
+    .slice(0, topN)
+    .map(([id]) => id);
+  const col = new Map(top.map((id, i) => [id, i]));
+  const byDiv = new Map<string, number[]>();
+  for (const t of confirmed) {
+    const i = col.get(t.term_id);
+    if (i === undefined) continue;
+    const div = divOf.get(t.staff_id)!;
+    const row = byDiv.get(div) ?? Array<number>(top.length).fill(0);
+    row[i]++;
+    byDiv.set(div, row);
   }
-  return Array.from(counts.entries())
-    .map(([division, count]) => ({ division, count }))
-    .sort((a, b) => b.count - a.count);
+  return {
+    terms: top.map((id) => label.get(id)!),
+    rows: [...byDiv.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([division, counts]) => ({ division, counts })),
+  };
 }
