@@ -37,6 +37,8 @@ afterAll(async () => { await db?.close(); });
 describe('committee constitution', () => {
   it('refuses non-authority and two chairs', async () => {
     await expect(constitute(U.a, members('D3-A', 'D3-B'))).rejects.toThrow(/Only the Director/);
+    await expect(q(db, U.dir, `SELECT public.committee_constitute('X', 'Standing', 'institute', 'CHAIR_SECRETARY',
+      CURRENT_DATE + 30, NULL, 'o', '', 1, false, NULL, ${members('D3-A', 'D3-B')})`)).rejects.toThrow(/future/);
     await expect(constitute(U.dir, members('D3-A', 'D3-B', ',{"staff_id":"D3-C","seat":"CHAIRPERSON"}')))
       .rejects.toThrow(/exactly one chairperson/);
   });

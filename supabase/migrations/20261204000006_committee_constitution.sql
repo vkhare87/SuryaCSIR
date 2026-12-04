@@ -67,6 +67,9 @@ BEGIN
     IF NOT COALESCE(public.caller_is_committee_authority(), false) THEN
         RAISE EXCEPTION 'Only the Director or an administrator can constitute a committee';
     END IF;
+    IF p_from_on IS NULL OR p_from_on > public.ist_today() THEN
+        RAISE EXCEPTION 'A term cannot start in the future';
+    END IF;
     PERFORM public.committee_check_leads(p_members);
 
     INSERT INTO public.committees (name, committee_type, mandate, chairperson_id, secretary_id, status, formed_date,
@@ -111,6 +114,9 @@ DECLARE
 BEGIN
     IF NOT COALESCE(public.caller_is_committee_authority(), false) THEN
         RAISE EXCEPTION 'Only the Director or an administrator can reconstitute a committee';
+    END IF;
+    IF p_from_on IS NULL OR p_from_on > public.ist_today() THEN
+        RAISE EXCEPTION 'A term cannot start in the future';
     END IF;
     PERFORM public.committee_check_leads(p_members);
 
@@ -165,15 +171,19 @@ BEGIN
         RAISE EXCEPTION 'Give the reason for the change';
     END IF;
     SELECT id INTO v_term FROM public.committee_terms
-     WHERE committee_id = p_committee_id AND status = 'ACTIVE' ORDER BY term_no DESC LIMIT 1;
+     WHERE committee_id = p_committee_id AND status = 'ACTIVE' ORDER BY term_no DESC LIMIT 1 FOR UPDATE;
     IF v_term IS NULL THEN
         RAISE EXCEPTION 'Committee has no active term';
     END IF;
 
-    -- to_on is inclusive, so end the seat yesterday. ponytail: a seat added and ended on the same day lasts that day.
+    -- to_on is inclusive, so a seat ends yesterday; a seat that began today is removed outright.
+    DELETE FROM public.committee_memberships
+     WHERE term_id = v_term AND to_on IS NULL AND from_on >= public.ist_today()
+       AND id = ANY (COALESCE(p_end_membership_ids, ARRAY[]::uuid[]));
     UPDATE public.committee_memberships
-       SET to_on = GREATEST(from_on, public.ist_today() - 1), ended_reason = btrim(p_reason)
-     WHERE term_id = v_term AND to_on IS NULL AND id = ANY (COALESCE(p_end_membership_ids, ARRAY[]::uuid[]));
+       SET to_on = public.ist_today() - 1, ended_reason = btrim(p_reason)
+     WHERE term_id = v_term AND to_on IS NULL
+       AND id = ANY (COALESCE(p_end_membership_ids, ARRAY[]::uuid[]));
 
     PERFORM public.committee_add_seats(p_committee_id, v_term, p_add, public.ist_today());
 
