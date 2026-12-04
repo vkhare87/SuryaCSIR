@@ -28,6 +28,8 @@ export interface OfficialLetterRow {
   subject: string;
   status: string;
   verification_code: string | null;
+  body_markdown?: string;
+  issued_at?: string | null;
 }
 
 export interface DakLetterRow {

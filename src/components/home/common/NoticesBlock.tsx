@@ -4,6 +4,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useHome } from '../../../contexts/HomeContext';
 import { noticeIssue, noticeMarkRead, type NoticeItem } from '../../../lib/home/stage3Api';
 import { noticeReadCounts } from '../../../lib/desk/deskApi';
+import { downloadLetter } from '../../../lib/pdf/downloadLetter';
 
 function ReadCount({ notice }: { notice: NoticeItem }) {
   const [c, setC] = useState<{ audience: number; read: number; acked: number } | null>(null);
@@ -174,7 +175,13 @@ export function NoticesBlock() {
                       {!n.superseded_by && n.title}
                     </p>
                     <p className="text-[11px] font-mono tabular-nums text-text-muted">
-                      {n.notice_no} · {n.issued_on}
+                      {n.notice_no} · {n.issued_on} ·{' '}
+                      <button type="button" className="underline hover:text-text" onClick={() => {
+                        downloadLetter({
+                          recordNo: n.notice_no, date: n.issued_on, title: `${n.kind.replace('_', ' ')}: ${n.title}`,
+                          body: n.body, verifyCode: null,
+                        }).catch((e2) => setErr(e2 instanceof Error ? e2.message : 'Could not make the PDF'));
+                      }}>PDF</button>
                     </p>
                     {n.issued_by === user?.id && <ReadCount notice={n} />}
                   </div>

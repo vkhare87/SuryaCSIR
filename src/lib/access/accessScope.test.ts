@@ -24,13 +24,13 @@ describe('least-privilege role scope', () => {
     expect(paths('SystemAdmin').sort()).toEqual([
       '/', '/admin/access-requests', '/admin/holidays', '/admin/platform', '/admin/rag', '/ask', '/calendar',
       '/committees', '/data', '/data/links', '/depth', '/desk', '/helpdesk', '/irins-sync',
-      '/me', '/verify', '/work',
+      '/me', '/meetings', '/verify', '/work',
     ]);
   });
 
   it('Student and ProjectStaff get only the basics', () => {
     for (const r of ['Student', 'ProjectStaff'] as Role[]) {
-      expect(paths(r).sort()).toEqual(['/', '/ask', '/calendar', '/depth', '/desk', '/helpdesk', '/verify', '/work']);
+      expect(paths(r).sort()).toEqual(['/', '/ask', '/calendar', '/depth', '/desk', '/helpdesk', '/meetings', '/verify', '/work']);
     }
   });
 

@@ -99,11 +99,8 @@ describe('Stage 6 database layer', () => {
     await q(db, U.tech, `SELECT public.equipment_fault_resolve('${fRes.rows[0].id}')`);
 
     const nd = await q<{ id: string }>(db, U.stu, `SELECT public.no_dues_request() AS id`);
-    for (const desk of ['LIBRARY', 'STORES', 'ACCOUNTS', 'IT']) {
-      await q(db, U.hod1, `SELECT public.no_dues_signoff('${nd.rows[0].id}', '${desk}')`);
-    }
-    const ndRow = await db.query<{ status: string }>(`SELECT status FROM public.no_dues_clearances WHERE id = '${nd.rows[0].id}'`);
-    expect(ndRow.rows[0].status).toBe('CLEARED');
+    // Phase 4 (CD12): an HoD is not the library officer; the full six-desk flow is in noDuesCampusVisitors.db.test.ts.
+    await expect(q(db, U.hod1, `SELECT public.no_dues_signoff('${nd.rows[0].id}', 'LIBRARY')`)).rejects.toThrow(/library desk officer/);
 
     const cr = await q<{ id: string }>(db, U.stu, `SELECT public.campus_request_create('GUEST_ROOM', CURRENT_DATE + 3, 'External examiner stay') AS id`);
     expect(cr.rows[0].id).toBeTruthy();

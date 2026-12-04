@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { FileText, Mail, Microscope, ShieldAlert } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BadgeCheck, FileText, Mail, Microscope, ShieldAlert } from 'lucide-react';
 import { Card } from '../../components/ui/Cards';
 import { DakPanel } from '../../components/desk/DakPanel';
 import { SafetyPanel } from '../../components/desk/SafetyPanel';
 import { FormsShelfPanel } from '../../components/desk/FormsShelfPanel';
+import { downloadLetter } from '../../lib/pdf/downloadLetter';
+import { ServicesPanel } from '../../components/desk/ServicesPanel';
+import { useHome } from '../../contexts/HomeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import {
@@ -24,12 +27,15 @@ import {
   type SafetyIncidentRow,
 } from '../../lib/home/stage5Api';
 
-type Tab = 'shelf' | 'instruments' | 'leave' | 'dak' | 'safety';
+type Tab = 'shelf' | 'instruments' | 'leave' | 'dak' | 'safety' | 'services';
+const TABS: Tab[] = ['shelf', 'instruments', 'leave', 'dak', 'safety', 'services'];
 
 export default function OperationsDesk() {
   const { user, activeRole } = useAuth();
   const { equipment } = useData();
-  const [tab, setTab] = useState<Tab>('shelf');
+  const { todayIso, ownStaff } = useHome();
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (TABS as string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'shelf');
   const [bookings, setBookings] = useState<InstrumentBookingRow[]>([]);
   const [leaves, setLeaves] = useState<ProjectLeaveRow[]>([]);
   const [letters, setLetters] = useState<OfficialLetterRow[]>([]);
@@ -110,6 +116,7 @@ export default function OperationsDesk() {
           ['leave', 'Leave & Letters', FileText],
           ['dak', 'Dak & HQ Desk', Mail],
           ['safety', 'Safety Log', ShieldAlert],
+          ['services', 'No-dues, Campus & Visitors', BadgeCheck],
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
@@ -136,6 +143,7 @@ export default function OperationsDesk() {
             if (key === 'LEAVE_APP' || key === 'LETTER_REQ') setTab('leave');
             else if (key === 'EQUIP_BOOK') setTab('instruments');
             else if (key === 'SAFETY_INC') setTab('safety');
+            else if (key === 'CAMPUS_REQ' || key === 'VISITOR' || key === 'NO_DUES') setTab('services');
           }}
         />
       )}
@@ -271,7 +279,13 @@ export default function OperationsDesk() {
                     <p className="font-mono text-[11px] text-text-muted">{lt.letter_no} · {lt.template_kind} · {lt.status}</p>
                   </div>
                   {lt.verification_code ? (
-                    <Link to={`/verify/${lt.verification_code}`} className="font-mono text-terracotta hover:underline">{lt.verification_code}</Link>
+                    <span className="flex items-center gap-2">
+                      <Link to={`/verify/${lt.verification_code}`} className="font-mono text-terracotta hover:underline">{lt.verification_code}</Link>
+                      <button type="button" disabled={busy} onClick={() => void runAction(() => downloadLetter({
+                        recordNo: lt.letter_no, date: (lt.issued_at ?? '').slice(0, 10), title: `${lt.template_kind.charAt(0)}${lt.template_kind.slice(1).toLowerCase()} letter`,
+                        to: lt.recipient_name, body: lt.body_markdown || lt.subject, verifyCode: lt.verification_code,
+                      }))} className="px-2 py-0.5 rounded border border-border text-text">PDF</button>
+                    </span>
                   ) : canDecide && lt.status === 'REQUESTED' ? (
                     <button type="button" onClick={() => void runAction(async () => { await issueOfficialLetter(lt.id); })} className="px-2 py-0.5 rounded border border-border text-archive-green">Issue &amp; Sign</button>
                   ) : null}
@@ -284,6 +298,16 @@ export default function OperationsDesk() {
 
       {tab === 'dak' && (
         <DakPanel dak={dak} canLog={canDecide} userId={user?.id} divisionCode={user?.divisionCode ?? null} run={runAction} busy={busy} />
+      )}
+
+      {tab === 'services' && (
+        <ServicesPanel
+          userId={user?.id}
+          userName={ownStaff?.Name ?? user?.email ?? ''}
+          myDesks={myDesks}
+          isHod={Boolean(activeRole && ['HOD', 'DivisionHead'].includes(activeRole))}
+          todayIso={todayIso}
+        />
       )}
 
       {tab === 'safety' && (

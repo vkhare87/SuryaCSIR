@@ -748,3 +748,23 @@ Note the field rename at the boundary: the HTTP service returns `text`, while `A
 ### Stage 6 RPCs (`20261121000015_stage6_depth_polishes.sql`)
 - **Tech, Outside, Mentoring & Grievances:** `technology_log_step`, `outside_contact_log`, `supervisor_meeting_log`, `private_grievance_submit`
 - **Faults, Transcripts, Clearances & Rubric:** `equipment_fault_report`, `equipment_fault_resolve`, `meeting_transcript_save`, `no_dues_request`, `no_dues_signoff`, `campus_request_create`, `proposal_rubric_score`
+
+### Phase 4 Common Desk RPCs (`20261205000001`–`20261205000006`)
+
+Desk officers are rows in `module_desks` (`rooms`, `hospitality`, `safety`, `library`, `stores`, `accounts`, `it`, `hostel`, `gate`, `campus`); the internal helper `caller_is_desk_officer(desk)` (EXECUTE revoked) is true for those rows and for admins.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `my_day` | `(p_from date, p_to date)` | `TABLE(at, until, kind, title, place, link, subject_type, subject_id, starts_at)` | Invoker. Adds `GENERAL_MEETING`, `INSTRUMENT`, `ROOM`, `LEAVE`, `PRIORITY_DUE`, all limited to the caller. The client builds a `.ics` file from it (CD1) |
+| `my_requests` | `()` | `TABLE(..., subject_type, subject_id, can_withdraw)` | Invoker. Adds leave, letters, room / instrument bookings, campus requests, no-dues and pushed-back priorities (CD2) |
+| `request_withdraw` | `(p_subject_type, p_subject_id)` | `void` | Requester only, only while undecided; sets `CANCELLED` |
+| `request_remind` | `(p_subject_type, p_subject_id)` | `boolean` | Requester only. One notice per item per day to the holder; false when none is known |
+| `notice_read_counts` | `p_notice_id` | `TABLE(audience, read, acked)` | Issuer, Director, admins. Trigger `notices_fan_out` notifies the audience on issue (CD4) |
+| `dak_letter_log` | `(…, p_due_on date, p_reply_to uuid)` | `uuid` | Dak roles, or the holder of the inward letter for a reply. Yearly `diary_no` `IN/2026/0001`; a reply closes the inward letter (CD8) |
+| `dak_letter_forward` | `(p_id, p_to, p_note)` | `void` | Holder, creator, Director, admins. Writes `correspondence_events`, notifies the new holder |
+| `form_publish` | `(p_key, p_title, p_category, p_description, p_document_id, p_owner_desk)` | `void` | Admin or the form's desk. Old version kept as `<key>@v<n>`, inactive (CD9) |
+| `general_meeting_schedule` / `general_meeting_rsvp` / `general_meeting_cancel` | `(…, p_starts_at, p_ends_at, p_room_id)` / `(p_meeting_id, p_reply)` / `p_meeting_id` | `uuid` / `void` / `void` | Schedule: Director, admins, HoD; books the room through `room_book` (refuses a clash) and notifies the audience. RSVP: audience only. Cancel: organiser or Director; frees the room (CD10) |
+| `safety_incident_report` / `safety_incident_update` | `(…, p_photo_document_id, p_equipment_id)` / `(p_id, p_status, p_mitigation)` | `uuid` / `void` | Report: anyone; photo must be the caller's own file; notifies safety officers and the division HoD; logs an `equipment_faults` row. Update: safety officer; `CLOSED` needs a mitigation (CD16) |
+| `no_dues_request` / `no_dues_signoff` | `()` / `(p_clearance_id, p_desk)` | `uuid` / `void` | One open clearance per person. Each of six desks signs through its own officer; `DIVISION` through the applicant's HoD; never the applicant. Each sign-off is a `signatures` row; the last one's code is the certificate code (CD12) |
+| `campus_request_create` / `campus_request_decide` | `(p_kind, p_needed_on, p_details)` / `(p_id, p_status, p_note)` | `uuid` / `void` | Create: verified staff, no past dates, notifies the campus desk. Decide: campus desk; notifies the requester (CD15) |
+| `visitor_register` / `visitor_move` | `(p_name, p_org, p_purpose, p_expected_on)` / `(p_id, p_to)` | `uuid` / `void` | Register: verified staff as host. `IN` / `OUT`: gate desk, in order; `IN` notifies the host. `CANCELLED`: host, only while expected. No phone or ID stored (CD17) |

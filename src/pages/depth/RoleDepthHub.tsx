@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Layers, Shield, Wrench } from 'lucide-react';
 import { Card } from '../../components/ui/Cards';
 import { Breadcrumbs } from '../../components/ui/Breadcrumbs';
@@ -145,7 +146,7 @@ export default function RoleDepthHub() {
             <Shield size={13} /> No-Dues (CD12) &amp; Private Grievance (ST4)
           </h2>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-text-muted">{noDues.length} clearance record(s)</span>
+            <span className="text-text-muted">{noDues.length} clearance record(s) · <Link to="/desk?tab=services" className="underline hover:text-text">track and sign on the Operations Desk</Link></span>
             <button
               type="button"
               onClick={async () => {
