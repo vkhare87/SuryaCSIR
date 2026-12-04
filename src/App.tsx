@@ -44,6 +44,8 @@ const InstrumentDetail  = lazy(() => import('./pages/InstrumentDetail'));
 const CommitteeList     = lazy(() => import('./pages/committees/CommitteeList'));
 const CommitteeDetail   = lazy(() => import('./pages/committees/CommitteeDetail'));
 const MeetingDetail     = lazy(() => import('./pages/committees/MeetingDetail'));
+const CommitteeTasks    = lazy(() => import('./pages/committees/Tasks'));
+const CommitteeMonitor  = lazy(() => import('./pages/committees/Monitor'));
 const RoomsAdmin        = lazy(() => import('./pages/committees/RoomsAdmin'));
 const VerifySignature   = lazy(() => import('./pages/verify/VerifySignature'));
 const OperationsDesk    = lazy(() => import('./pages/desk/OperationsDesk'));
@@ -209,6 +211,8 @@ function App() {
             <Route path="/rnd-monitor" element={<ProtectedRoute accessPath="/rnd-monitor"><RnDMonitor /></ProtectedRoute>} />
             <Route path="/facilities/:uInsID" element={<ProtectedRoute allowedRoles={VERIFIED}><InstrumentDetail /></ProtectedRoute>} />
             {/* Committee Management — specific routes first (Pitfall 6) */}
+            <Route path="/committees/tasks" element={<ProtectedRoute accessPath="/committees"><CommitteeTasks /></ProtectedRoute>} />
+            <Route path="/committees/monitor" element={<ProtectedRoute accessPath="/committees/monitor"><CommitteeMonitor /></ProtectedRoute>} />
             <Route path="/committees/:id/meetings/:meetId" element={<ProtectedRoute accessPath="/committees"><MeetingDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/meetings" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/actions" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />

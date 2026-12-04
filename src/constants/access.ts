@@ -71,6 +71,7 @@ export const ACCESS_MAP = {
   // steering research (the view behind it is institute-wide).
   '/lessons':                 ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', 'FinanceAdmin', ...PME, ...MASTER] as Role[],
   '/committees':              STAFF,
+  '/committees/monitor':      ['Director', ...PLATFORM] as Role[],
   '/rooms':                   [...PMS_AUTHORS, ...MASTER] as Role[],
   '/desk':                    VERIFIED,
   '/depth':                   VERIFIED,
@@ -132,6 +133,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/portfolio':               'Project Portfolio',
   '/lessons':                 'Lessons Learned',
   '/committees':              'Committees',
+  '/committees/monitor':      'Committee Monitor',
   '/rooms':                   'Rooms & Bookings',
   '/desk':                    'Operations Desk',
   '/depth':                   'Role Depth Hub',

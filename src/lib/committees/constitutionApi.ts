@@ -79,3 +79,20 @@ export async function fetchConstitution(committeeId: string): Promise<{
     externals: (e.data ?? []) as ExternalMemberRow[], events: (ev.data ?? []) as CommitteeEventRow[],
   };
 }
+
+export interface MonitorData {
+  terms: { committee_id: string; cadence_months: number | null }[];
+  seats: { committee_id: string; staff_id: string | null }[];
+  signed: { meeting_id: string; signed_at: string }[];
+}
+
+/** Inputs for the committee monitor: active terms, current seats, and signing dates of minutes. */
+export async function fetchMonitorData(): Promise<MonitorData> {
+  const [t, m, v] = await Promise.all([
+    sb().from('committee_terms').select('committee_id, cadence_months').eq('status', 'ACTIVE'),
+    sb().from('committee_memberships').select('committee_id, staff_id').is('to_on', null),
+    sb().from('minutes_versions').select('meeting_id, signed_at').not('signed_at', 'is', null),
+  ]);
+  for (const r of [t, m, v]) if (r.error) throw r.error;
+  return { terms: (t.data ?? []) as MonitorData['terms'], seats: (m.data ?? []) as MonitorData['seats'], signed: (v.data ?? []) as MonitorData['signed'] };
+}
