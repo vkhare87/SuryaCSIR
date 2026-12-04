@@ -6,6 +6,8 @@
 -- 4. A SIGNED / ISSUED / CONFIRMED body can never change.
 
 ALTER TABLE public.signatures ADD COLUMN IF NOT EXISTS seat text;
+-- The sign policy is copied onto the version at approval, so a later committee edit cannot change it.
+ALTER TABLE public.minutes_versions ADD COLUMN IF NOT EXISTS sign_policy text;
 
 CREATE OR REPLACE FUNCTION public.signature_attest(
     p_subject_type text,
@@ -50,6 +52,7 @@ BEGIN
         END IF;
 
         v_seat := public.committee_seat(v_committee.id);
+        v_committee.sign_policy := COALESCE(v_version.sign_policy, v_committee.sign_policy);
         IF v_committee.sign_policy = 'ALL_PRESENT' THEN
             IF NOT COALESCE(EXISTS (
                 SELECT 1 FROM public.meeting_attendance a
@@ -166,7 +169,8 @@ BEGIN
     END IF;
 
     UPDATE public.minutes_versions
-       SET status = 'APPROVED', approved_by = v_caller, approved_at = now()
+       SET status = 'APPROVED', approved_by = v_caller, approved_at = now(),
+           sign_policy = (SELECT c.sign_policy FROM public.committees c WHERE c.id = v_committee_id)
      WHERE id = p_version_id AND status IN ('DRAFT', 'CIRCULATED');
 
     IF NOT FOUND THEN

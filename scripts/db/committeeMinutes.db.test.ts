@@ -83,12 +83,15 @@ describe('committee minutes guards', () => {
 
   it('needs both chair and secretary, on the same text, once each', async () => {
     const v = await approvedVersion();
+    // A policy change after approval must not change who signs this version.
+    await db.exec(`UPDATE public.committees SET sign_policy = 'ALL_PRESENT' WHERE id = '${committeeId}'`);
     await sign(U.chair, v);
     expect(await status(v)).toBe('APPROVED');
     await expect(sign(U.chair, v)).rejects.toThrow(/already signed/);
     await expect(sign(U.sec, v, 'ffffffff00000000ffffffff00000000')).rejects.toThrow(/differ from the text/);
     await sign(U.sec, v);
     expect(await status(v)).toBe('SIGNED');
+    await db.exec(`UPDATE public.committees SET sign_policy = 'CHAIR_SECRETARY' WHERE id = '${committeeId}'`);
     await expect(db.query(`UPDATE public.minutes_versions SET body_markdown = 'tampered' WHERE id = '${v}'`))
       .rejects.toThrow(/cannot be changed/);
   });
