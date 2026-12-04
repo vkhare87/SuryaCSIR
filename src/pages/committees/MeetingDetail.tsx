@@ -8,7 +8,6 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { supabase } from '../../utils/supabaseClient';
 import { canEditActionItems, canWriteMinutes, canUploadDocuments } from '../../lib/committees/permissions';
 import { AgendaEditor } from '../../components/committees/AgendaEditor';
-import { MinutesEditor } from '../../components/committees/MinutesEditor';
 import { DocumentUploader } from '../../components/committees/DocumentUploader';
 import { ActionItemModal } from '../../components/committees/ActionItemModal';
 import { DeclarationsPanel } from '../../components/committees/DeclarationsPanel';
@@ -298,24 +297,11 @@ export default function MeetingDetail() {
         />
       </Card>
 
-      {/* --- Section 3: Minutes --- */}
-      {committee && user ? (
+      {/* --- Section 3: Minutes recorded before versioning (read-only) --- */}
+      {meeting.summary && (
         <Card className="p-4">
-          <MinutesEditor
-            meeting={meeting}
-            committee={committee}
-            user={user}
-            onUpdate={() => refreshSlice('committees')}
-          />
-        </Card>
-      ) : (
-        <Card className="p-4">
-          <h3 className="text-sm font-medium text-text mb-3">Meeting Minutes</h3>
-          {meeting.summary ? (
-            <p className="text-sm text-text whitespace-pre-wrap">{meeting.summary}</p>
-          ) : (
-            <p className="text-sm text-text-muted italic">No minutes recorded yet.</p>
-          )}
+          <h3 className="text-sm font-medium text-text mb-3">Minutes before versioning</h3>
+          <p className="text-sm text-text whitespace-pre-wrap">{meeting.summary}</p>
         </Card>
       )}
 
