@@ -61,7 +61,7 @@ export function MeetingControls({ meeting, committeeName, items, canRun, isMembe
 
   const downloadNotice = () => run(async () => {
     const [{ pdf }, { NoticePdf }] = await Promise.all([import('@react-pdf/renderer'), import('../../lib/committees/noticePdf')]);
-    const hash = await noticeHash(meeting, items);
+    const hash = await noticeHash(committeeName, meeting, items);
     const when = meeting.starts_at ? new Date(meeting.starts_at).toLocaleString('en-IN') : meeting.meeting_date;
     const url = URL.createObjectURL(await pdf(
       <NoticePdf committee={committeeName} meetingNo={meeting.meeting_no ?? null} title={meeting.title}

@@ -4,13 +4,17 @@ export async function sha256Hex(input: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export interface NoticeMeeting { meeting_no?: number | null; meeting_date: string; venue: string }
+export interface NoticeMeeting {
+  meeting_no?: number | null; meeting_date: string; venue: string;
+  title: string; starts_at?: string | null; ends_at?: string | null;
+}
 export interface NoticeItem { title?: string; description: string }
 
-/** Fingerprint of a notice: meeting no, date, venue and item titles in order. */
-export function noticeHash(meeting: NoticeMeeting, items: NoticeItem[]): Promise<string> {
+/** Fingerprint of everything a notice prints: committee, meeting no, title, times, venue, items in order. */
+export function noticeHash(committee: string, meeting: NoticeMeeting, items: NoticeItem[]): Promise<string> {
   return sha256Hex(JSON.stringify([
-    meeting.meeting_no ?? null, meeting.meeting_date, meeting.venue,
-    items.map((i) => i.title || i.description),
+    committee, meeting.meeting_no ?? null, meeting.title, meeting.meeting_date,
+    meeting.starts_at ?? null, meeting.ends_at ?? null, meeting.venue,
+    items.map((i) => [i.title ?? null, i.description]),
   ]));
 }
