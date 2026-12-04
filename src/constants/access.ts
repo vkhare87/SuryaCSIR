@@ -71,7 +71,7 @@ export const ACCESS_MAP = {
   // steering research (the view behind it is institute-wide).
   '/lessons':                 ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', 'FinanceAdmin', ...PME, ...MASTER] as Role[],
   '/committees':              STAFF,
-  '/committees/monitor':      ['Director', ...PLATFORM] as Role[],
+  '/committees/monitor':      ['Director', ...MASTER] as Role[],
   '/rooms':                   [...PMS_AUTHORS, ...MASTER] as Role[],
   '/desk':                    VERIFIED,
   '/depth':                   VERIFIED,

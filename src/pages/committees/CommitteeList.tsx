@@ -92,7 +92,7 @@ export default function CommitteeList() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => navigate('/committees/tasks')}>Tasks</Button>
-          {showCreate && <Button variant="secondary" onClick={() => navigate('/committees/monitor')}>Monitor</Button>}
+          {user && ['Director', 'MasterAdmin'].includes(user.activeRole) && <Button variant="secondary" onClick={() => navigate('/committees/monitor')}>Monitor</Button>}
           {showCreate && (
             <Button variant="primary" onClick={() => setShowCreateModal(true)}>
               <Plus size={16} className="mr-1.5" />
