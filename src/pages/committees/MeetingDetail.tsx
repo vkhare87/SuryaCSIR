@@ -14,6 +14,7 @@ import { DeclarationsPanel } from '../../components/committees/DeclarationsPanel
 import { MeetingLivePanel } from '../../components/committees/MeetingLivePanel';
 import { MinutesWorkflowPanel } from '../../components/committees/MinutesWorkflowPanel';
 import { MeetingControls } from '../../components/committees/MeetingControls';
+import { ActionProgress } from '../../components/committees/ActionProgress';
 import { ProceedingsEditor } from '../../components/committees/ProceedingsEditor';
 import { stageIndex } from '../../lib/committees/stage';
 import type { ActionItem } from '../../types';
@@ -77,6 +78,7 @@ export default function MeetingDetail() {
   const { committees, committeeMembers, meetings, agendaItems, actionItems, meetingDocs, staff, isLoading, refreshSlice } = useData();
   const { user } = useAuth();
   const [showActionModal, setShowActionModal] = useState(false);
+  const [openAction, setOpenAction] = useState<string | null>(null);
 
   // --- Derived state ---
 
@@ -350,10 +352,8 @@ export default function MeetingDetail() {
         ) : (
           <div className="space-y-3">
             {meetingActionItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border border-border rounded-lg hover:bg-surface-hover transition-colors"
-              >
+              <div key={item.id} className="p-4 border border-border rounded-lg">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-text truncate">{item.task}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
@@ -379,6 +379,15 @@ export default function MeetingDetail() {
                 ) : (
                   <Badge variant={actionStatusVariant(item.status)}>{item.status}</Badge>
                 )}
+                <button type="button" onClick={() => setOpenAction(openAction === item.id ? null : item.id)}
+                  className="shrink-0 text-xs text-terracotta hover:underline">
+                  {openAction === item.id ? 'Hide progress' : 'Progress'}
+                </button>
+              </div>
+              {openAction === item.id && (
+                <ActionProgress action={item} canUpdate={canAgendaEdit || item.assigned_staff_id === myStaffId}
+                  canVerify={canAgendaEdit} onChanged={() => refreshSlice('committees')} />
+              )}
               </div>
             ))}
           </div>

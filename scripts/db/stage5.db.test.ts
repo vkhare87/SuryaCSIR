@@ -126,9 +126,12 @@ describe('Stage 5 database layer', () => {
     );
     expect(w.rows[0].id).toBeTruthy();
 
-    await q(db, U.hod1, `SELECT public.action_item_verify('${actionItemId}')`);
+    // Phase 3: only completed work is verified, by the committee's runners or the Director (not an HoD).
+    await expect(q(db, U.hod1, `SELECT public.action_item_verify('${actionItemId}')`)).rejects.toThrow(/Not authorized/);
+    await db.exec(`UPDATE public.action_items SET status = 'Completed' WHERE id = '${actionItemId}'`);
+    await q(db, U.dir, `SELECT public.action_item_verify('${actionItemId}')`);
     const aiRow = await db.query<{ status: string; verified_at: string | null }>(`SELECT status, verified_at FROM public.action_items WHERE id = '${actionItemId}'`);
-    expect(aiRow.rows[0].status).toBe('Completed');
+    expect(aiRow.rows[0].status).toBe('Verified');
     expect(aiRow.rows[0].verified_at).not.toBeNull();
   });
 });
