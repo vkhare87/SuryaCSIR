@@ -256,6 +256,28 @@ BEGIN
 END;
 $$;
 
+-- Attendance decides who may sign (ALL_PRESENT). Freeze it once minutes are approved,
+-- so the signer set cannot be changed under a version in signing.
+CREATE OR REPLACE FUNCTION public.meeting_attendance_lock()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.minutes_versions mv
+                WHERE mv.meeting_id = COALESCE(NEW.meeting_id, OLD.meeting_id)
+                  AND mv.status IN ('APPROVED', 'SIGNED', 'ISSUED', 'CONFIRMED')) THEN
+        RAISE EXCEPTION 'Attendance is locked once the minutes are approved';
+    END IF;
+    RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_meeting_attendance_lock ON public.meeting_attendance;
+CREATE TRIGGER trg_meeting_attendance_lock
+    BEFORE INSERT OR UPDATE OR DELETE ON public.meeting_attendance
+    FOR EACH ROW EXECUTE FUNCTION public.meeting_attendance_lock();
+
 DROP TRIGGER IF EXISTS trg_minutes_versions_lock ON public.minutes_versions;
 CREATE TRIGGER trg_minutes_versions_lock
     BEFORE UPDATE ON public.minutes_versions

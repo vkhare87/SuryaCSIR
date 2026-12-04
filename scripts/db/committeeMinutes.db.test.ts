@@ -100,6 +100,8 @@ describe('committee minutes guards', () => {
     await sign(U.chair, v);
     await sign(U.sec, v);
     expect(await status(v)).toBe('APPROVED');
+    await expect(db.query(`UPDATE public.meeting_attendance SET status = 'ABSENT' WHERE meeting_id = '${meetingId}' AND staff_id = 'A3-ME'`))
+      .rejects.toThrow(/Attendance is locked/);
     await sign(U.mem, v);
     expect(await status(v)).toBe('SIGNED');
     await db.exec(`UPDATE public.committees SET sign_policy = 'CHAIR_SECRETARY' WHERE id = '${committeeId}'`);
