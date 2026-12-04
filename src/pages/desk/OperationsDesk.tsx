@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Mail, Microscope, Printer, ShieldAlert } from 'lucide-react';
+import { FileText, Mail, Microscope, ShieldAlert } from 'lucide-react';
 import { Card } from '../../components/ui/Cards';
+import { DakPanel } from '../../components/desk/DakPanel';
+import { SafetyPanel } from '../../components/desk/SafetyPanel';
+import { FormsShelfPanel } from '../../components/desk/FormsShelfPanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import {
@@ -9,10 +12,9 @@ import {
   bookInstrument,
   decideInstrumentBooking,
   decideProjectLeave,
+  fetchMyDesks,
   fetchOperationsDeskData,
   issueOfficialLetter,
-  logDakLetter,
-  reportSafetyIncident,
   requestOfficialLetter,
   type DakLetterRow,
   type FormShelfItem,
@@ -34,9 +36,10 @@ export default function OperationsDesk() {
   const [dak, setDak] = useState<DakLetterRow[]>([]);
   const [forms, setForms] = useState<FormShelfItem[]>([]);
   const [safety, setSafety] = useState<SafetyIncidentRow[]>([]);
-  const [hqOnly, setHqOnly] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [myDesks, setMyDesks] = useState<string[]>([]);
+  const isAdmin = Boolean(activeRole && ['MasterAdmin', 'SystemAdmin'].includes(activeRole));
 
   // Forms state
   const [equipId, setEquipId] = useState('');
@@ -49,14 +52,6 @@ export default function OperationsDesk() {
   const [lvReason, setLvReason] = useState('');
   const [ltrKind, setLtrKind] = useState('BONAFIDE');
   const [ltrSubject, setLtrSubject] = useState('');
-  const [dakNo, setDakNo] = useState('');
-  const [dakDir, setDakDir] = useState<'INWARD' | 'OUTWARD'>('INWARD');
-  const [dakParty, setDakParty] = useState('');
-  const [dakSubj, setDakSubj] = useState('');
-  const [dakHq, setDakHq] = useState(false);
-  const [safLoc, setSafLoc] = useState('');
-  const [safSev, setSafSev] = useState<'NEAR_MISS' | 'MINOR' | 'MAJOR'>('NEAR_MISS');
-  const [safDesc, setSafDesc] = useState('');
 
   const canDecide = Boolean(
     activeRole && ['Director', 'HOD', 'DivisionHead', 'MasterAdmin', 'SystemAdmin', 'HRAdmin', 'Technician', 'Scientist'].includes(activeRole),
@@ -80,7 +75,9 @@ export default function OperationsDesk() {
     void load();
   }, [load]);
 
-  const filteredDak = useMemo(() => (hqOnly ? dak.filter((d) => d.is_hq) : dak), [dak, hqOnly]);
+  useEffect(() => {
+    if (user?.id) fetchMyDesks(user.id).then(setMyDesks, () => setMyDesks([]));
+  }, [user?.id]);
 
   const runAction = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -104,13 +101,6 @@ export default function OperationsDesk() {
             Self-service instrument slots, leave &amp; certificates, Dak register, forms shelf, and safety log.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="print:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text hover:bg-surface-hover"
-        >
-          <Printer size={13} /> Print view
-        </button>
       </div>
 
       <nav className="print:hidden flex flex-wrap gap-1.5 border-b border-border pb-2">
@@ -137,34 +127,17 @@ export default function OperationsDesk() {
       {err && <p className="text-xs text-error-crimson">{err}</p>}
 
       {tab === 'shelf' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {forms.map((f) => (
-            <Card key={f.key} className="p-4 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-mono uppercase text-text-muted">{f.category}</p>
-                <p className="text-sm font-medium text-text">{f.title}</p>
-                <p className="text-xs text-text-muted">{f.description}</p>
-              </div>
-              {f.link !== '/desk' ? (
-                <Link to={f.link} className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover shrink-0">
-                  Open
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (f.key === 'LEAVE_APP' || f.key === 'LETTER_REQ') setTab('leave');
-                    else if (f.key === 'EQUIP_BOOK') setTab('instruments');
-                    else if (f.key === 'SAFETY_INC') setTab('safety');
-                  }}
-                  className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover shrink-0"
-                >
-                  Open
-                </button>
-              )}
-            </Card>
-          ))}
-        </div>
+        <FormsShelfPanel
+          forms={forms}
+          isAdmin={isAdmin}
+          run={runAction}
+          busy={busy}
+          onOpen={(key) => {
+            if (key === 'LEAVE_APP' || key === 'LETTER_REQ') setTab('leave');
+            else if (key === 'EQUIP_BOOK') setTab('instruments');
+            else if (key === 'SAFETY_INC') setTab('safety');
+          }}
+        />
       )}
 
       {tab === 'instruments' && (
@@ -310,92 +283,11 @@ export default function OperationsDesk() {
       )}
 
       {tab === 'dak' && (
-        <Card className="p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Dak Register &amp; HQ Desk</h2>
-            <label className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-              <input type="checkbox" checked={hqOnly} onChange={(e) => setHqOnly(e.target.checked)} />
-              CSIR HQ only
-            </label>
-          </div>
-          {canDecide && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runAction(async () => {
-                  await logDakLetter({
-                    dakNo,
-                    direction: dakDir,
-                    fromOrTo: dakParty,
-                    subject: dakSubj,
-                    isHq: dakHq,
-                    divisionCode: user?.divisionCode ?? null,
-                  });
-                  setDakNo('');
-                  setDakParty('');
-                  setDakSubj('');
-                });
-              }}
-              className="grid grid-cols-1 sm:grid-cols-5 gap-2 print:hidden"
-            >
-              <input type="text" value={dakNo} onChange={(e) => setDakNo(e.target.value)} placeholder="Dak No." required className="px-2 py-1 rounded border border-border bg-background text-xs font-mono text-text" />
-              <select value={dakDir} onChange={(e) => setDakDir(e.target.value as 'INWARD' | 'OUTWARD')} className="px-2 py-1 rounded border border-border bg-background text-xs text-text">
-                <option value="INWARD">Inward</option>
-                <option value="OUTWARD">Outward</option>
-              </select>
-              <input type="text" value={dakParty} onChange={(e) => setDakParty(e.target.value)} placeholder="From / To" required className="px-2 py-1 rounded border border-border bg-background text-xs text-text" />
-              <input type="text" value={dakSubj} onChange={(e) => setDakSubj(e.target.value)} placeholder="Subject" required className="px-2 py-1 rounded border border-border bg-background text-xs text-text" />
-              <div className="flex items-center gap-2">
-                <label className="text-[11px] text-text-muted inline-flex items-center gap-1">
-                  <input type="checkbox" checked={dakHq} onChange={(e) => setDakHq(e.target.checked)} /> HQ
-                </label>
-                <button type="submit" disabled={busy} className="px-3 py-1 rounded bg-terracotta text-ivory text-xs font-semibold">Log</button>
-              </div>
-            </form>
-          )}
-          <ul className="divide-y divide-border text-xs">
-            {filteredDak.map((d) => (
-              <li key={d.id} className="py-2 flex items-center justify-between gap-2">
-                <span><span className="font-mono text-text-muted mr-2">{d.dak_no}</span>{d.direction} · {d.from_or_to} — {d.subject}</span>
-                <span className="font-mono text-text-muted">{d.is_hq ? 'HQ · ' : ''}{d.status}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <DakPanel dak={dak} canLog={canDecide} userId={user?.id} divisionCode={user?.divisionCode ?? null} run={runAction} busy={busy} />
       )}
 
       {tab === 'safety' && (
-        <Card className="p-4 space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Safety Incidents &amp; Near-Misses (CD16)</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void runAction(async () => {
-                await reportSafetyIncident(safLoc, safSev, safDesc, user?.divisionCode ?? null);
-                setSafLoc('');
-                setSafDesc('');
-              });
-            }}
-            className="grid grid-cols-1 sm:grid-cols-4 gap-2 print:hidden"
-          >
-            <input type="text" value={safLoc} onChange={(e) => setSafLoc(e.target.value)} placeholder="Lab / Location" required className="px-2 py-1 rounded border border-border bg-background text-xs text-text" />
-            <select value={safSev} onChange={(e) => setSafSev(e.target.value as 'NEAR_MISS' | 'MINOR' | 'MAJOR')} className="px-2 py-1 rounded border border-border bg-background text-xs text-text">
-              <option value="NEAR_MISS">Near miss</option>
-              <option value="MINOR">Minor</option>
-              <option value="MAJOR">Major</option>
-            </select>
-            <input type="text" value={safDesc} onChange={(e) => setSafDesc(e.target.value)} placeholder="Observation…" required className="px-2 py-1 rounded border border-border bg-background text-xs text-text" />
-            <button type="submit" disabled={busy} className="px-3 py-1 rounded bg-terracotta text-ivory text-xs font-semibold">Report</button>
-          </form>
-          <ul className="divide-y divide-border text-xs">
-            {safety.map((s) => (
-              <li key={s.id} className="py-2 flex items-center justify-between gap-2">
-                <span><span className="font-mono text-text-muted mr-2">{s.severity}</span>{s.location}: {s.description}</span>
-                <span className="font-mono text-text-muted">{s.status}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <SafetyPanel safety={safety} isOfficer={isAdmin || myDesks.includes('safety')} divisionCode={user?.divisionCode ?? null} run={runAction} busy={busy} />
       )}
     </div>
   );

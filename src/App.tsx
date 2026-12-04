@@ -49,6 +49,7 @@ const CommitteeMonitor  = lazy(() => import('./pages/committees/Monitor'));
 const RoomsAdmin        = lazy(() => import('./pages/committees/RoomsAdmin'));
 const VerifySignature   = lazy(() => import('./pages/verify/VerifySignature'));
 const OperationsDesk    = lazy(() => import('./pages/desk/OperationsDesk'));
+const GeneralMeetings   = lazy(() => import('./pages/GeneralMeetings'));
 const RoleDepthHub      = lazy(() => import('./pages/depth/RoleDepthHub'));
 const Recruitment       = lazy(() => import('./pages/Recruitment'));
 const DataManagement    = lazy(() => import('./pages/DataManagement'));
@@ -224,6 +225,7 @@ function App() {
             <Route path="/verify/:code" element={<ProtectedRoute accessPath="/verify"><VerifySignature /></ProtectedRoute>} />
             <Route path="/verify" element={<ProtectedRoute accessPath="/verify"><VerifySignature /></ProtectedRoute>} />
             <Route path="/desk" element={<ProtectedRoute accessPath="/desk"><OperationsDesk /></ProtectedRoute>} />
+            <Route path="/meetings" element={<ProtectedRoute accessPath="/meetings"><GeneralMeetings /></ProtectedRoute>} />
             <Route path="/depth" element={<ProtectedRoute accessPath="/depth"><RoleDepthHub /></ProtectedRoute>} />
             {/* Helpdesk — specific routes first (Pitfall 6) */}
             <Route path="/helpdesk/new" element={<ProtectedRoute accessPath="/helpdesk"><TicketForm /></ProtectedRoute>} />

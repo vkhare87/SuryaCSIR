@@ -37,6 +37,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/publication-files', label: 'Publication Files', icon: FileText,        keywords: ['papers', 'clearance'] },
       { path: '/explore',           label: 'Explore Graph',     icon: Share2,          keywords: ['network', 'relations', 'connections'] },
       { path: '/calendar',          label: 'Calendar',          icon: CalendarIcon,    keywords: ['events', 'schedule', 'holidays'] },
+      { path: '/meetings',          label: 'Meetings',          icon: CalendarDays,    keywords: ['general meeting', 'town hall', 'rsvp', 'invite'] },
     ],
   },
   {

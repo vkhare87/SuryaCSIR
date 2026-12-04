@@ -32,7 +32,12 @@ export interface OfficialLetterRow {
 
 export interface DakLetterRow {
   id: string;
-  dak_no: string;
+  dak_no: string | null;
+  diary_no: string | null;
+  due_on: string | null;
+  reply_to: string | null;
+  assigned_to: string | null;
+  created_by: string;
   direction: 'INWARD' | 'OUTWARD';
   from_or_to: string;
   subject: string;
@@ -48,6 +53,8 @@ export interface FormShelfItem {
   category: string;
   description: string;
   link: string;
+  version?: number;
+  documents?: { storage_path: string } | null;
 }
 
 export interface SafetyIncidentRow {
@@ -58,6 +65,9 @@ export interface SafetyIncidentRow {
   description: string;
   status: string;
   reported_at: string;
+  mitigation?: string | null;
+  photo_document_id?: string | null;
+  equipment_id?: string | null;
 }
 
 export interface DivisionReportRow {
@@ -91,7 +101,7 @@ export async function fetchOperationsDeskData() {
     sb.from('project_leave_requests').select('*').order('created_at', { ascending: false }).limit(25),
     sb.from('official_letters').select('*').order('created_at', { ascending: false }).limit(25),
     sb.from('dak_letters').select('*').order('received_or_sent_on', { ascending: false }).limit(25),
-    sb.from('forms_shelf').select('*').eq('active', true).order('category'),
+    sb.from('forms_shelf').select('*, documents(storage_path)').eq('active', true).order('category'),
     sb.from('safety_incidents').select('*').order('reported_at', { ascending: false }).limit(25),
   ]);
   return {
@@ -176,6 +186,9 @@ export async function logDakLetter(params: {
   subject: string;
   isHq?: boolean;
   divisionCode?: string | null;
+  assignedTo?: string | null;
+  dueOn?: string | null;
+  replyTo?: string | null;
 }): Promise<string> {
   const sb = requireSb();
   const { data, error } = await sb.rpc('dak_letter_log', {
@@ -185,7 +198,9 @@ export async function logDakLetter(params: {
     p_subject: params.subject,
     p_is_hq: params.isHq ?? false,
     p_division_code: params.divisionCode ?? null,
-    p_assigned_to: null,
+    p_assigned_to: params.assignedTo ?? null,
+    p_due_on: params.dueOn || null,
+    p_reply_to: params.replyTo ?? null,
   });
   if (error) throw error;
   return String(data);
@@ -196,6 +211,8 @@ export async function reportSafetyIncident(
   severity: 'NEAR_MISS' | 'MINOR' | 'MAJOR',
   description: string,
   divisionCode?: string | null,
+  photoDocumentId?: string | null,
+  equipmentId?: string | null,
 ): Promise<string> {
   const sb = requireSb();
   const { data, error } = await sb.rpc('safety_incident_report', {
@@ -203,6 +220,8 @@ export async function reportSafetyIncident(
     p_severity: severity,
     p_description: description,
     p_division_code: divisionCode ?? null,
+    p_photo_document_id: photoDocumentId ?? null,
+    p_equipment_id: equipmentId || null,
   });
   if (error) throw error;
   return String(data);
@@ -247,4 +266,37 @@ export async function fetchDirectorWatch(): Promise<DirectorWatchRow[]> {
     .order('created_at', { ascending: false })
     .limit(10);
   return (data ?? []) as DirectorWatchRow[];
+}
+
+export async function forwardDakLetter(id: string, toUserId: string, note: string): Promise<void> {
+  const { error } = await requireSb().rpc('dak_letter_forward', { p_id: id, p_to: toUserId, p_note: note });
+  if (error) throw error;
+}
+
+export interface DakEventRow { id: string; action: string; note: string; at: string; to_user: string | null }
+
+export async function fetchDakTrail(dakId: string): Promise<DakEventRow[]> {
+  const { data, error } = await requireSb().from('correspondence_events')
+    .select('id, action, note, at, to_user').eq('dak_id', dakId).order('at');
+  if (error) throw error;
+  return (data ?? []) as DakEventRow[];
+}
+
+export async function updateSafetyIncident(id: string, status: 'MITIGATED' | 'CLOSED', mitigation: string): Promise<void> {
+  const { error } = await requireSb().rpc('safety_incident_update', { p_id: id, p_status: status, p_mitigation: mitigation });
+  if (error) throw error;
+}
+
+export async function publishForm(key: string, title: string, category: string, description: string, documentId: string): Promise<void> {
+  const { error } = await requireSb().rpc('form_publish', {
+    p_key: key, p_title: title, p_category: category, p_description: description, p_document_id: documentId,
+  });
+  if (error) throw error;
+}
+
+/** Desks (module_desks) the user is an officer of. */
+export async function fetchMyDesks(userId: string): Promise<string[]> {
+  const { data, error } = await requireSb().from('module_desks').select('desk').eq('user_id', userId);
+  if (error) throw error;
+  return (data ?? []).map((r: { desk: string }) => r.desk);
 }
