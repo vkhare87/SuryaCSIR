@@ -15,8 +15,8 @@ CREATE POLICY no_dues_read ON public.no_dues_clearances
     USING (
         applicant_user_id = (SELECT auth.uid())
         OR public.has_any_role(ARRAY['Director', 'MasterAdmin', 'SystemAdmin', 'Admin', 'HRAdmin', 'FinanceAdmin', 'HOD', 'DivisionHead'])
-        OR EXISTS (SELECT 1 FROM public.module_desks md
-                    WHERE md.user_id = (SELECT auth.uid()) AND md.desk IN ('library', 'stores', 'accounts', 'it', 'hostel'))
+        OR (status = 'IN_PROGRESS' AND EXISTS (SELECT 1 FROM public.module_desks md
+                    WHERE md.user_id = (SELECT auth.uid()) AND md.desk IN ('library', 'stores', 'accounts', 'it', 'hostel')))
     );
 
 CREATE OR REPLACE FUNCTION public.no_dues_request()
@@ -29,8 +29,8 @@ DECLARE
     v_caller uuid := auth.uid();
     v_id uuid;
 BEGIN
-    IF v_caller IS NULL THEN
-        RAISE EXCEPTION 'Not authenticated';
+    IF v_caller IS NULL OR NOT COALESCE(public.caller_is_verified(), false) THEN
+        RAISE EXCEPTION 'Not authorized';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtext('no_dues:' || v_caller::text));
     IF EXISTS (SELECT 1 FROM public.no_dues_clearances WHERE applicant_user_id = v_caller AND status = 'IN_PROGRESS') THEN
@@ -70,14 +70,15 @@ BEGIN
         RAISE EXCEPTION 'Open clearance not found';
     END IF;
     IF v_desk = 'DIVISION' THEN
-        IF NOT COALESCE(public.caller_is_admin() OR EXISTS (
+        IF NOT COALESCE(EXISTS (
             SELECT 1 FROM public.staff ap
               JOIN public.divisions d ON d."divCode" = ap."Division"
               JOIN public.staff h ON h."ID" = d."divHoDID"
              WHERE ap.user_id = v_row.applicant_user_id AND h.user_id = v_caller), false) THEN
             RAISE EXCEPTION 'Only the applicant''s division head can sign the division desk';
         END IF;
-    ELSIF NOT COALESCE(public.caller_is_desk_officer(lower(v_desk)), false) THEN
+    -- No admin bypass: each desk is signed by its own officer, so one person cannot clear everything.
+    ELSIF NOT EXISTS (SELECT 1 FROM public.module_desks md WHERE md.desk = lower(v_desk) AND md.user_id = v_caller) THEN
         RAISE EXCEPTION 'Only the % desk officer can sign this desk', lower(v_desk);
     END IF;
     IF v_row.applicant_user_id = v_caller THEN
@@ -91,6 +92,7 @@ BEGIN
         RAISE EXCEPTION 'This desk has already signed';
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtext('signatures_chain'));
     SELECT chain_hash INTO v_prev FROM public.signatures ORDER BY signed_at DESC, id DESC LIMIT 1;
     v_prev := COALESCE(v_prev, 'GENESIS');
     v_code := 'SURYA-' || upper(substr(replace(v_sig::text, '-', ''), 1, 10));
