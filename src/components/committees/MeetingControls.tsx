@@ -7,10 +7,13 @@ import {
   fetchTranscript, listRsvps, postponeMeeting, saveTranscript, sendRsvp,
   type RsvpReply, type RsvpRow,
 } from '../../lib/committees/meetingsApi';
-import type { Meeting } from '../../types';
+import { noticeHash } from '../../lib/committees/noticeHash';
+import type { AgendaItem, Meeting } from '../../types';
 
 interface MeetingControlsProps {
   meeting: Meeting;
+  committeeName: string;
+  items: AgendaItem[];
   canRun: boolean;
   isMember: boolean;
   myUserId: string | null;
@@ -19,7 +22,7 @@ interface MeetingControlsProps {
 const REPLIES: RsvpReply[] = ['YES', 'MAYBE', 'NO'];
 const btn = 'px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover disabled:opacity-50';
 
-export function MeetingControls({ meeting, canRun, isMember, myUserId }: MeetingControlsProps) {
+export function MeetingControls({ meeting, committeeName, items, canRun, isMember, myUserId }: MeetingControlsProps) {
   const { refreshSlice } = useData();
   const [rsvps, setRsvps] = useState<RsvpRow[]>([]);
   const [transcript, setTranscript] = useState<string | null>(null);
@@ -56,11 +59,27 @@ export function MeetingControls({ meeting, canRun, isMember, myUserId }: Meeting
   const endTime = meeting.ends_at ? new Date(meeting.ends_at).toTimeString().slice(0, 5) : '12:00';
   const open = at >= 0 && at < stageIndex('HELD');
 
+  const downloadNotice = () => run(async () => {
+    const [{ pdf }, { NoticePdf }] = await Promise.all([import('@react-pdf/renderer'), import('../../lib/committees/noticePdf')]);
+    const hash = await noticeHash(meeting, items);
+    const when = meeting.starts_at ? new Date(meeting.starts_at).toLocaleString('en-IN') : meeting.meeting_date;
+    const url = URL.createObjectURL(await pdf(
+      <NoticePdf committee={committeeName} meetingNo={meeting.meeting_no ?? null} title={meeting.title}
+        when={when} venue={meeting.venue} items={items} hash={hash} />).toBlob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `notice_${meeting.meeting_no ?? meeting.meeting_date}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
   return (
     <Card className="p-4 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         {meeting.meeting_no != null && <Badge variant="neutral">Meeting no. {meeting.meeting_no}</Badge>}
         {at < 0 && meeting.stage && <Badge variant="warning">{meeting.stage}</Badge>}
+        <div className="flex-1" />
+        <button type="button" className={btn} disabled={busy} onClick={downloadNotice}>Download notice</button>
       </div>
       <ol className="flex flex-wrap gap-1" aria-label="Meeting progress">
         {MEETING_STAGES.map((s, i) => (

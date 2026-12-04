@@ -257,7 +257,7 @@ export default function MeetingDetail() {
         ) : null}
       </Card>
 
-      <MeetingControls meeting={meeting} canRun={canAgendaEdit} isMember={isMember} myUserId={user?.id ?? null} />
+      <MeetingControls meeting={meeting} committeeName={committee?.name ?? 'Committee'} items={meetingAgendaItems}canRun={canAgendaEdit} isMember={isMember} myUserId={user?.id ?? null} />
 
       {committee && (
         <DeclarationsPanel meeting={meeting} committee={committee}

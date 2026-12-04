@@ -9,19 +9,13 @@ import {
   fetchMinutesVersions,
   type MinutesVersionRow,
 } from '../../lib/home/stage4Api';
+import { sha256Hex } from '../../lib/committees/noticeHash';
 
 interface MinutesWorkflowPanelProps {
   meetingId: string;
   canRun: boolean;
 }
 
-async function sha256Hex(input: string): Promise<string> {
-  const buf = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', buf);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
 
 export function MinutesWorkflowPanel({ meetingId, canRun }: MinutesWorkflowPanelProps) {
   const [versions, setVersions] = useState<MinutesVersionRow[]>([]);
