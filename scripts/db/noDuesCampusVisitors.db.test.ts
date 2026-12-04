@@ -64,6 +64,8 @@ describe('campus requests (CD15)', () => {
     await expect(q(db, U.app, `SELECT public.campus_request_create('VEHICLE', public.ist_today() - 1, 'x')`)).rejects.toThrow(/past/);
     const id = (await q<{ id: string }>(db, U.app, `SELECT public.campus_request_create('VEHICLE', public.ist_today() + 1, 'Airport') AS id`)).rows[0].id;
     await expect(q(db, U.other, `SELECT public.campus_request_decide('${id}', 'APPROVED')`)).rejects.toThrow(/campus desk/);
+    const own = (await q<{ id: string }>(db, U.campus, `SELECT public.campus_request_create('GUEST_ROOM', public.ist_today() + 2, 'Mine') AS id`)).rows[0].id;
+    await expect(q(db, U.campus, `SELECT public.campus_request_decide('${own}', 'APPROVED')`)).rejects.toThrow(/your own request/);
     await q(db, U.campus, `SELECT public.campus_request_decide('${id}', 'APPROVED', 'Car 2 at 9:00')`);
     const n = await db.query(`SELECT 1 FROM public.notifications WHERE user_id = '${U.app}' AND dedupe_key = 'campus-decided:${id}'`);
     expect(n.rows.length).toBe(1);

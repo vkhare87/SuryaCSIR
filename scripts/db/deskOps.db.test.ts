@@ -107,6 +107,8 @@ describe('safety (CD16)', () => {
     expect((await db.query(`SELECT 1 FROM public.equipment_faults WHERE equipment_id = 'EQ-9'`)).rows.length).toBe(1);
     await expect(q(db, U.sci, `SELECT public.safety_incident_update('${id}', 'CLOSED', 'done')`)).rejects.toThrow(/Only the safety officer/);
     await expect(q(db, U.safe, `SELECT public.safety_incident_update('${id}', 'CLOSED')`)).rejects.toThrow(/Say what was done/);
+    const own = await one<string>(db, U.safe, `SELECT public.safety_incident_report('Lab 3', 'NEAR_MISS', 'Loose cable') AS v`);
+    await expect(q(db, U.safe, `SELECT public.safety_incident_update('${own}', 'CLOSED', 'fixed')`)).rejects.toThrow(/you reported/);
     await q(db, U.safe, `SELECT public.safety_incident_update('${id}', 'CLOSED', 'Neutralised and cleaned')`);
     const st = await db.query<{ status: string }>(`SELECT status FROM public.safety_incidents WHERE id = '${id}'`);
     expect(st.rows[0].status).toBe('CLOSED');

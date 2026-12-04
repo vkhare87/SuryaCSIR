@@ -189,13 +189,16 @@ BEGIN
     IF p_status NOT IN ('APPROVED', 'REJECTED') THEN
         RAISE EXCEPTION 'Status must be APPROVED or REJECTED';
     END IF;
-    UPDATE public.campus_requests
-       SET status = p_status, decided_by = auth.uid(), decided_at = now(), decision_note = COALESCE(btrim(p_note), '')
-     WHERE id = p_id AND status = 'PENDING'
-    RETURNING * INTO v_row;
-    IF NOT FOUND THEN
+    SELECT * INTO v_row FROM public.campus_requests WHERE id = p_id FOR UPDATE;
+    IF NOT FOUND OR v_row.status <> 'PENDING' THEN
         RAISE EXCEPTION 'Pending request not found';
     END IF;
+    IF v_row.requested_by = auth.uid() THEN
+        RAISE EXCEPTION 'You cannot decide your own request';
+    END IF;
+    UPDATE public.campus_requests
+       SET status = p_status, decided_by = auth.uid(), decided_at = now(), decision_note = COALESCE(btrim(p_note), '')
+     WHERE id = p_id;
     INSERT INTO public.notifications (user_id, kind, severity, title, body, link, source, dedupe_key)
     VALUES (v_row.requested_by, 'campus-request', 'info',
             'Campus request ' || lower(p_status) || ': ' || initcap(replace(v_row.kind, '_', ' ')),

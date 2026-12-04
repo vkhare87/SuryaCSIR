@@ -267,6 +267,10 @@ BEGIN
     IF NOT COALESCE(public.caller_is_desk_officer('safety'), false) THEN
         RAISE EXCEPTION 'Only the safety officer can update incidents';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.safety_incidents WHERE id = p_id AND reported_by = auth.uid())
+       AND NOT COALESCE(public.caller_is_admin(), false) THEN
+        RAISE EXCEPTION 'You cannot close an incident you reported';
+    END IF;
     IF p_status NOT IN ('MITIGATED', 'CLOSED') THEN
         RAISE EXCEPTION 'Status must be MITIGATED or CLOSED';
     END IF;
