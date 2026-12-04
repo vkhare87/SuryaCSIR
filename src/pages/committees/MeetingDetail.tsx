@@ -13,6 +13,9 @@ import { ActionItemModal } from '../../components/committees/ActionItemModal';
 import { DeclarationsPanel } from '../../components/committees/DeclarationsPanel';
 import { MeetingLivePanel } from '../../components/committees/MeetingLivePanel';
 import { MinutesWorkflowPanel } from '../../components/committees/MinutesWorkflowPanel';
+import { MeetingControls } from '../../components/committees/MeetingControls';
+import { ProceedingsEditor } from '../../components/committees/ProceedingsEditor';
+import { stageIndex } from '../../lib/committees/stage';
 import type { ActionItem } from '../../types';
 import { useBack } from '../../utils/useBack';
 import {
@@ -116,6 +119,9 @@ export default function MeetingDetail() {
   );
   const canAgendaEdit = !!(user && committee && canWriteMinutes(user, committee, myStaffId));
   const canUpload = !!(user && canUploadDocuments(user));
+  const isMember = !!(myStaffId && committee && (
+    committee.chairperson_id === myStaffId || committee.secretary_id === myStaffId
+    || committeeMembers.some((m) => m.committee_id === committee.id && m.staff_id === myStaffId)));
 
   // --- Helpers ---
 
@@ -251,6 +257,8 @@ export default function MeetingDetail() {
         ) : null}
       </Card>
 
+      <MeetingControls meeting={meeting} canRun={canAgendaEdit} isMember={isMember} myUserId={user?.id ?? null} />
+
       {committee && (
         <DeclarationsPanel meeting={meeting} committee={committee}
           members={committeeMembers.filter(m => m.committee_id === committee.id)} staff={staff} />
@@ -265,6 +273,9 @@ export default function MeetingDetail() {
           canRun={canAgendaEdit}
         />
       )}
+
+      <ProceedingsEditor meetingId={meeting.id} items={meetingAgendaItems} canEdit={canAgendaEdit}
+        locked={stageIndex(meeting.stage) >= stageIndex('MINUTES_SIGNED')} />
 
       <MinutesWorkflowPanel meetingId={meeting.id} canRun={canAgendaEdit} />
 
