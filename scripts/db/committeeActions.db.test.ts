@@ -49,11 +49,15 @@ describe('committee actions', () => {
   it('lets the assignee log progress and finish; only runners verify', async () => {
     const id = await action(10);
     await expect(q(db, U.out, `SELECT public.action_item_update_add('${id}', 'meddling')`)).rejects.toThrow(/Only the person assigned/);
+    await expect(q(db, U.doer, `SELECT public.action_item_update_add('${id}', 'x', gen_random_uuid())`)).rejects.toThrow(/you uploaded/);
     await q(db, U.doer, `SELECT public.action_item_update_add('${id}', 'started')`);
     expect(await statusOf(id)).toBe('InProgress');
     await expect(q(db, U.sec, `SELECT public.action_item_verify('${id}')`)).rejects.toThrow(/Only completed/);
     await q(db, U.doer, `SELECT public.action_item_update_add('${id}', 'done', NULL, true)`);
     await expect(q(db, U.doer, `SELECT public.action_item_verify('${id}')`)).rejects.toThrow(/Not authorized/);
+    await db.exec(`UPDATE public.action_items SET assigned_staff_id = 'E3-SE' WHERE id = '${id}'`);
+    await expect(q(db, U.sec, `SELECT public.action_item_verify('${id}')`)).rejects.toThrow(/person assigned/);
+    await db.exec(`UPDATE public.action_items SET assigned_staff_id = 'E3-DO' WHERE id = '${id}'`);
     await q(db, U.sec, `SELECT public.action_item_verify('${id}')`);
     expect(await statusOf(id)).toBe('Verified');
     const log = await q(db, U.chair, `SELECT note FROM public.action_item_updates WHERE action_id = '${id}'`);

@@ -386,7 +386,7 @@ export default function MeetingDetail() {
               </div>
               {openAction === item.id && (
                 <ActionProgress action={item} canUpdate={canAgendaEdit || item.assigned_staff_id === myStaffId}
-                  canVerify={canAgendaEdit} onChanged={() => refreshSlice('committees')} />
+                  canVerify={canAgendaEdit && item.assigned_staff_id !== myStaffId} onChanged={() => refreshSlice('committees')} />
               )}
               </div>
             ))}

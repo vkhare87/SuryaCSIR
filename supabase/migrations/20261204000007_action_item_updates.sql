@@ -59,6 +59,10 @@ BEGIN
     IF v_action.status IN ('Verified', 'Dropped') THEN
         RAISE EXCEPTION 'This action is closed';
     END IF;
+    IF p_document_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.documents d WHERE d.id = p_document_id AND d.owner_id = auth.uid()) THEN
+        RAISE EXCEPTION 'Evidence must be a document you uploaded';
+    END IF;
 
     INSERT INTO public.action_item_updates (action_id, author_user_id, note, evidence_document_id)
     VALUES (p_action_id, auth.uid(), btrim(p_note), p_document_id)
@@ -96,6 +100,9 @@ BEGIN
     END IF;
     IF v_action.status <> 'Completed' THEN
         RAISE EXCEPTION 'Only completed actions can be verified';
+    END IF;
+    IF v_action.assigned_staff_id = public.caller_staff_id() THEN
+        RAISE EXCEPTION 'An action cannot be verified by the person assigned to it';
     END IF;
     UPDATE public.action_items
        SET status = 'Verified', verified_by = auth.uid(), verified_at = now()
