@@ -246,7 +246,7 @@ export default function ProposalDetail() {
         </Card>
       )}
 
-      <RubricPanel proposalId={proposal.id} />
+      <RubricPanel proposal={proposal} />
 
       <Card className="p-4">
         <h2 className="text-sm font-medium text-text mb-3">Documents</h2>

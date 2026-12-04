@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { listRubricScores, scoreProposal, isRubricScore, RUBRIC_ROLES, type RubricScore } from '../../lib/proposals/rubricApi';
 import { friendlyError } from '../../lib/errors';
+import type { Proposal, ProposalStatus } from '../../types/proposal';
 
 const CRITERIA = [
   { key: 'novelty', label: 'Novelty' },
@@ -12,22 +13,33 @@ const CRITERIA = [
   { key: 'impact', label: 'Impact' },
 ] as const;
 
-const mean = (xs: number[]) => (xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '—');
+const SCORABLE: ProposalStatus[] = ['SUBMITTED', 'UNDER_REVIEW', 'RECOMMENDED'];
 
-export function RubricPanel({ proposalId }: { proposalId: string }) {
+const mean =(xs: number[]) => (xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : '—');
+
+export function RubricPanel({ proposal }: { proposal: Pick<Proposal, 'id' | 'status' | 'piUserId' | 'createdBy' | 'coPIs'> }) {
+  const proposalId = proposal.id;
   const { user } = useAuth();
   const { staff } = useData();
   const [scores, setScores] = useState<RubricScore[]>([]);
   const [form, setForm] = useState({ novelty: '', feasibility: '', impact: '', notes: '' });
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const canScore = !!user && user.roles.some((r) => RUBRIC_ROLES.includes(r));
   const nameOf = useMemo(() => new Map(staff.filter((s) => s.user_id).map((s) => [s.user_id as string, s.Name])), [staff]);
+  // Mirrors proposal_rubric_score; the RPC is the real gate.
+  const canScore = useMemo(() => {
+    if (!user || !user.roles.some((r) => RUBRIC_ROLES.includes(r))) return false;
+    if (!SCORABLE.includes(proposal.status)) return false;
+    const myStaffId = staff.find((s) => s.user_id === user.id)?.ID;
+    return user.id !== proposal.piUserId && user.id !== proposal.createdBy
+      && !(proposal.coPIs ?? []).some((c) => c.staffId === myStaffId);
+  }, [user, staff, proposal]);
 
   const load = useCallback(async () => {
-    try { setScores(await listRubricScores(proposalId)); }
-    catch (e) { console.error('Rubric scores failed', e); setScores([]); }
+    try { setScores(await listRubricScores(proposalId)); setLoadError(''); }
+    catch (e) { setLoadError(friendlyError(e, 'Could not load the scores')); }
   }, [proposalId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -49,12 +61,14 @@ export function RubricPanel({ proposalId }: { proposalId: string }) {
     }
   }
 
-  if (!canScore && scores.length === 0) return null;
+  if (!canScore && scores.length === 0 && !loadError) return null;
 
   return (
     <Card className="p-4 space-y-3">
       <h2 className="text-sm font-medium text-text">Evaluation rubric</h2>
-      {scores.length === 0 ? (
+      {loadError ? (
+        <p role="alert" className="text-sm text-danger">{loadError}</p>
+      ) : scores.length === 0 ? (
         <p className="text-sm text-text-muted">No scores yet.</p>
       ) : (
         <table className="w-full text-sm">

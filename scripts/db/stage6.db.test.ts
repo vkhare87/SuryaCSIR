@@ -111,4 +111,17 @@ describe('Stage 6 database layer', () => {
     const ev = await q<{ id: string }>(db, U.dir, `SELECT public.proposal_rubric_score('${propId}', 9, 8, 9, 'Strong fit') AS id`);
     expect(ev.rows[0].id).toBeTruthy();
   });
+
+  it('C3: the PI cannot score their own proposal, and nobody scores a draft', async () => {
+    await expect(
+      q(db, U.hod1, `SELECT public.proposal_rubric_score('${propId}', 9, 9, 9, '')`),
+    ).rejects.toThrow(/part of/i);
+    const draft = await db.query<{ id: string }>(`
+      INSERT INTO public.proposals (proposal_code, title, pi_user_id, pi_name, division_code, status, created_by)
+      VALUES ('PROP-S6-2', 'Draft', '${U.stu}', 'Stu', 'D1', 'DRAFT', '${U.stu}') RETURNING id
+    `);
+    await expect(
+      q(db, U.dir, `SELECT public.proposal_rubric_score('${draft.rows[0].id}', 5, 5, 5, '')`),
+    ).rejects.toThrow(/under review/i);
+  });
 });
