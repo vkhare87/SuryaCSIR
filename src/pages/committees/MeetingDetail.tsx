@@ -93,6 +93,17 @@ export default function MeetingDetail() {
     [meeting, committees],
   );
 
+  // The held meeting N+1 that may confirm this meeting's minutes.
+  const nextMeeting = useMemo(
+    () => {
+      const no = meeting?.meeting_no;
+      if (!meeting || no == null) return null;
+      return meetings.find((m) => m.committee_id === meeting.committee_id && m.meeting_no === no + 1
+        && stageIndex(m.stage) >= stageIndex('HELD')) ?? null;
+    },
+    [meetings, meeting],
+  );
+
   const meetingAgendaItems = useMemo(
     () =>
       agendaItems
@@ -277,7 +288,9 @@ export default function MeetingDetail() {
       <ProceedingsEditor meetingId={meeting.id} items={meetingAgendaItems} canEdit={canAgendaEdit}
         locked={stageIndex(meeting.stage) >= stageIndex('MINUTES_SIGNED')} />
 
-      <MinutesWorkflowPanel meetingId={meeting.id} canRun={canAgendaEdit} />
+      <MinutesWorkflowPanel meeting={meeting} committeeName={committee?.name ?? 'Committee'} canRun={canAgendaEdit}
+        canApprove={!!(user && (user.roles.includes('Director') || (myStaffId && committee?.chairperson_id === myStaffId)))}
+        isMember={isMember} myUserId={user?.id ?? null} nextMeeting={nextMeeting} />
 
       {/* --- Section 2: Agenda Items --- */}
       <Card className="p-4">
