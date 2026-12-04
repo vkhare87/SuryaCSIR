@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { KanbanBoard } from '../../components/committees/KanbanBoard';
 import { CommitteeFormModal } from '../../components/committees/CommitteeFormModal';
+import { MinutesBookButton } from '../../components/committees/MinutesBookButton';
 import { CommitteeMembersTab, CommitteeTimelineTab } from '../../components/committees/CommitteeConstitutionTabs';
 import { MeetingFormModal } from '../../components/committees/MeetingFormModal';
 import {
@@ -447,6 +448,8 @@ export default function CommitteeDetail() {
             <p className="text-text-muted text-sm">{committee.committee_type === 'AdHoc' ? 'Ad Hoc' : committee.committee_type} Committee</p>
           </div>
         </div>
+        <div className="flex items-start gap-2">
+        <MinutesBookButton committeeId={committee.id} committeeName={committee.name} />
         {showEdit && (
           <button
             onClick={() => setShowEditModal(true)}
@@ -456,6 +459,7 @@ export default function CommitteeDetail() {
             Edit
           </button>
         )}
+        </div>
       </div>
 
       {/* Tab Navigation */}
