@@ -1,8 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, CheckCircle2, Plus } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useHome } from '../../../contexts/HomeContext';
 import { noticeIssue, noticeMarkRead, type NoticeItem } from '../../../lib/home/stage3Api';
+import { noticeReadCounts } from '../../../lib/desk/deskApi';
+
+function ReadCount({ notice }: { notice: NoticeItem }) {
+  const [c, setC] = useState<{ audience: number; read: number; acked: number } | null>(null);
+  useEffect(() => {
+    noticeReadCounts(notice.id).then(setC, () => setC(null));
+  }, [notice.id]);
+  if (!c) return null;
+  return (
+    <p className="text-[11px] font-mono tabular-nums text-text-muted">
+      Read by {c.read} of {c.audience}{notice.must_ack ? ` · acknowledged by ${c.acked}` : ''}
+    </p>
+  );
+}
 
 const ISSUER_ROLES = new Set(['Director', 'MasterAdmin', 'SystemAdmin', 'HRAdmin', 'PME', 'HOD', 'DivisionHead']);
 
@@ -162,6 +176,7 @@ export function NoticesBlock() {
                     <p className="text-[11px] font-mono tabular-nums text-text-muted">
                       {n.notice_no} · {n.issued_on}
                     </p>
+                    {n.issued_by === user?.id && <ReadCount notice={n} />}
                   </div>
                   {!done ? (
                     <button

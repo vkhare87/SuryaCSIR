@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Clock, Mail, Send, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
+import { useHome } from '../../contexts/HomeContext';
+import { NoticesBlock } from '../../components/home/common/NoticesBlock';
 import { useToast } from '../../contexts/ToastContext';
 import { supabase } from '../../utils/supabaseClient';
 import { REQUESTABLE_ROLES } from '../../lib/access/requestableRoles';
@@ -11,6 +13,7 @@ import { friendlyError } from '../../lib/errors';
 export function PendingAccessView() {
   const { user } = useAuth();
   const { divisions } = useData();
+  const { notices = [] } = useHome();
   const { push } = useToast();
   const [latest, setLatest] = useState<AccessRequest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,6 +136,7 @@ export function PendingAccessView() {
         <p className="text-[10px] text-warm-silver uppercase tracking-widest text-center flex items-center justify-center gap-1">
           <CheckCircle2 size={11} /> CSIR-AMPRI — access granted by a system administrator
         </p>
+        {notices.length > 0 && <NoticesBlock />}
       </div>
     </div>
   );

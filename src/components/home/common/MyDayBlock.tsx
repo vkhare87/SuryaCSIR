@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Download } from 'lucide-react';
 import { useData } from '../../../contexts/DataContext';
 import { useHome } from '../../../contexts/HomeContext';
 import { deriveUpcomingWeekEvents } from '../../../lib/dashboard/scientistData';
+import { fetchMyDay } from '../../../lib/desk/deskApi';
+import { toIcs } from '../../../lib/desk/ics';
 
 function addDaysIso(iso: string, delta: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -23,6 +25,9 @@ export function MyDayBlock() {
         label: item.title,
         date: item.at,
         link: item.link,
+        time: item.startsAt
+          ? new Date(item.startsAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+          : null,
       }));
     }
     const [y, m, d] = todayIso.split('-').map(Number);
@@ -32,6 +37,7 @@ export function MyDayBlock() {
       label: e.label,
       date: e.date,
       link: '/calendar',
+      time: null as string | null,
     }));
   }, [myDayItems, calendarEvents, holidays, todayIso]);
 
@@ -51,16 +57,39 @@ export function MyDayBlock() {
     [upcoming, todayIso],
   );
 
+  const [icsErr, setIcsErr] = useState<string | null>(null);
+  const downloadIcs = async () => {
+    setIcsErr(null);
+    try {
+      const rows = await fetchMyDay(todayIso, addDaysIso(todayIso, 30));
+      const url = URL.createObjectURL(new Blob([toIcs(rows, new Date())], { type: 'text/calendar' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-day.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setIcsErr(e instanceof Error ? e.message : 'Could not make the calendar file');
+    }
+  };
+
   return (
     <section aria-label="My day" className="rounded-xl border border-border bg-surface p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
           <CalendarDays size={13} /> My day
         </h2>
-        <Link to="/calendar" className="text-xs text-text-muted hover:text-text hover:underline">
-          See all
-        </Link>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={downloadIcs} title="Next 30 days as a calendar file"
+            className="text-xs text-text-muted hover:text-text hover:underline flex items-center gap-1">
+            <Download size={11} /> .ics
+          </button>
+          <Link to="/calendar" className="text-xs text-text-muted hover:text-text hover:underline">
+            See all
+          </Link>
+        </div>
       </div>
+      {icsErr && <p className="text-[11px] text-error-crimson">{icsErr}</p>}
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {sevenDays.map((d) => (
@@ -85,7 +114,7 @@ export function MyDayBlock() {
             <li key={ev.id} className="flex items-baseline justify-between gap-2 text-xs">
               <span className="text-text truncate">{ev.label}</span>
               <span className="font-mono tabular-nums text-[11px] text-text-muted shrink-0">
-                {ev.date === todayIso ? 'Today' : 'Tomorrow'}
+                {ev.date === todayIso ? 'Today' : 'Tomorrow'}{ev.time ? ` ${ev.time}` : ''}
               </span>
             </li>
           ))}
