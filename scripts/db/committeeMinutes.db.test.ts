@@ -120,3 +120,47 @@ describe('committee minutes guards', () => {
     await expect(q(db, U.out, `SELECT public.minutes_comment_add('${d.rows[0].id}', 'hi')`)).rejects.toThrow(/Not authorized/);
   });
 });
+
+describe('minutes lifecycle', () => {
+  const meeting = async (no: number, stage: string) => (await db.query<{ id: string }>(`
+    INSERT INTO public.meetings (committee_id, meeting_date, title, status, stage, meeting_no)
+    VALUES ('${committeeId}', CURRENT_DATE + ${no}, 'A3 Meeting ${no}', 'Scheduled', '${stage}', ${no}) RETURNING id`)).rows[0].id;
+  const body = async (id: string) =>
+    (await db.query<{ body_markdown: string }>(`SELECT body_markdown FROM public.minutes_versions WHERE id = '${id}'`)).rows[0].body_markdown;
+
+  it('edits only drafts, resolves comments, issues, confirms at N+1 and corrects', async () => {
+    await db.exec(`UPDATE public.meetings SET meeting_no = 1 WHERE id = '${meetingId}'`);
+    const next = await meeting(2, 'PLANNED');
+    const later = await meeting(3, 'HELD');
+
+    const d = (await q<{ id: string }>(db, U.sec, `SELECT public.minutes_draft_create('${meetingId}', 'v1') AS id`)).rows[0].id;
+    await expect(q(db, U.mem, `SELECT public.minutes_update_draft('${d}', 'x')`)).rejects.toThrow(/Not authorized/);
+    await q(db, U.sec, `SELECT public.minutes_update_draft('${d}', 'Final text')`);
+    expect(await body(d)).toBe('Final text');
+    const c = (await q<{ id: string }>(db, U.mem, `SELECT public.minutes_comment_add('${d}', 'typo') AS id`)).rows[0].id;
+    await q(db, U.sec, `SELECT public.minutes_resolve_comment('${c}', 'fixed')`);
+    await q(db, U.sec, `SELECT public.minutes_circulate('${d}')`);
+    await expect(q(db, U.sec, `SELECT public.minutes_update_draft('${d}', 'late')`)).rejects.toThrow(/Only DRAFT/);
+
+    await q(db, U.chair, `SELECT public.minutes_approve('${d}')`);
+    await expect(q(db, U.sec, `SELECT public.minutes_issue('${d}')`)).rejects.toThrow(/Only signed/);
+    await sign(U.chair, d);
+    await sign(U.sec, d);
+    await q(db, U.sec, `SELECT public.minutes_issue('${d}')`);
+    expect(await status(d)).toBe('ISSUED');
+    const notes = await db.query(`SELECT 1 FROM public.notifications WHERE dedupe_key = 'minutes-issued:${d}'`);
+    expect(notes.rows.length).toBe(3);
+
+    await expect(q(db, U.sec, `SELECT public.minutes_confirm('${d}', '${later}')`)).rejects.toThrow(/next meeting/);
+    await expect(q(db, U.sec, `SELECT public.minutes_confirm('${d}', '${next}')`)).rejects.toThrow(/must be held/);
+    await db.exec(`UPDATE public.meetings SET stage = 'HELD' WHERE id = '${next}'`);
+    await q(db, U.sec, `SELECT public.minutes_confirm('${d}', '${next}')`);
+    expect(await status(d)).toBe('CONFIRMED');
+
+    await expect(q(db, U.sec, `SELECT public.minutes_corrigendum('${d}', '')`)).rejects.toThrow(/reason/);
+    const fix = (await q<{ id: string }>(db, U.sec, `SELECT public.minutes_corrigendum('${d}', 'wrong date') AS id`)).rows[0].id;
+    expect(await status(fix)).toBe('DRAFT');
+    expect(await body(d)).toBe('Final text');
+    expect(await status(d)).toBe('CONFIRMED');
+  });
+});
