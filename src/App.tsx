@@ -212,6 +212,8 @@ function App() {
             <Route path="/committees/:id/meetings/:meetId" element={<ProtectedRoute accessPath="/committees"><MeetingDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/meetings" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/actions" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
+            <Route path="/committees/:id/members" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
+            <Route path="/committees/:id/timeline" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees/:id" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees" element={<ProtectedRoute accessPath="/committees"><CommitteeList /></ProtectedRoute>} />
             <Route path="/rooms" element={<ProtectedRoute accessPath="/rooms"><RoomsAdmin /></ProtectedRoute>} />
