@@ -21,7 +21,7 @@ export interface MembershipRow {
   id: string; term_id: string; staff_id: string | null; external_member_id: string | null;
   seat: Seat; from_on: string; to_on: string | null; ended_reason: string | null;
 }
-export interface ExternalMemberRow { id: string; name: string; organisation: string; designation: string; email: string | null }
+export interface ExternalMemberRow { id: string; name: string; organisation: string; designation: string }
 export interface CommitteeEventRow { id: string; event_type: string; summary: string; created_at: string; meeting_id: string | null }
 
 function sb() {
@@ -69,7 +69,7 @@ export async function fetchConstitution(committeeId: string): Promise<{
       .eq('committee_id', committeeId).order('term_no', { ascending: false }),
     sb().from('committee_memberships').select('id, term_id, staff_id, external_member_id, seat, from_on, to_on, ended_reason')
       .eq('committee_id', committeeId).order('from_on'),
-    sb().from('external_members').select('id, name, organisation, designation, email').order('name'),
+    sb().from('external_members').select('id, name, organisation, designation').order('name'),
     sb().from('committee_events').select('id, event_type, summary, created_at, meeting_id')
       .eq('committee_id', committeeId).order('created_at', { ascending: false }).limit(200),
   ]);
