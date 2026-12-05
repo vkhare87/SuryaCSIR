@@ -46,6 +46,8 @@ describe('instrument queue (TS1-TS3)', () => {
     await q(db, U.tech, `SELECT public.instrument_booking_decide('${b}', 'APPROVED')`);
     expect(await count(`SELECT 1 FROM public.notifications WHERE user_id = '${U.user}' AND dedupe_key = 'booking:${b}'`)).toBe(1);
 
+    await q(db, U.tech2, `SELECT public.equipment_fault_report('EQ-E5', 'Spam text', 'DOWN')`);
+    expect(await count(`SELECT 1 FROM public.notifications WHERE user_id = '${U.user}' AND kind = 'instrument-down'`)).toBe(0);
     await q(db, U.tech, `SELECT public.equipment_fault_report('EQ-E5', 'Tube failed', 'DOWN')`);
     expect(await count(`SELECT 1 FROM public.notifications WHERE user_id = '${U.user}' AND kind = 'instrument-down'`)).toBe(1);
 
@@ -82,6 +84,10 @@ describe('extension ladder (PJ4)', () => {
     await expect(q(db, U.tech, `SELECT public.extension_sweep()`)).rejects.toThrow(/Not authorized/);
     await expect(q(db, U.user, `SELECT public.extension_answer('${e}', 'EXTEND')`)).rejects.toThrow(/project PI/);
     await expect(q(db, U.ps, `SELECT public.extension_answer('${e}', 'EXTEND')`)).rejects.toThrow(/project PI/);
+    await db.exec(`INSERT INTO public.projects ("ProjectID", pi_staff_id, "DivisionCode") VALUES ('E5-P2', 'E5-T2', 'D9');
+      INSERT INTO public.project_engagements (person_id, project_id, position_code, from_on, to_on)
+      VALUES ('${PERSON}', 'E5-P2', 'JRF', '2025-01-01', '2025-12-31')`);
+    await expect(q(db, U.tech2, `SELECT public.extension_answer('${e}', 'EXTEND')`)).rejects.toThrow(/project PI/);
     await q(db, U.pi, `SELECT public.extension_answer('${e}', 'EXTEND', 'Another year')`);
     expect((await q(db, U.ps, `SELECT answer FROM public.extension_answers WHERE engagement_id = '${e}'`)).rows).toEqual([{ answer: 'EXTEND' }]);
     expect((await q(db, U.user, `SELECT 1 FROM public.extension_answers`)).rows.length).toBe(0);

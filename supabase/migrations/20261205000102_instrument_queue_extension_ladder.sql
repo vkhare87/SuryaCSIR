@@ -116,7 +116,9 @@ CREATE INDEX IF NOT EXISTS equipment_calibration_equip_idx ON public.equipment_c
 ALTER TABLE public.equipment_calibration ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.equipment_calibration TO authenticated;
 DROP POLICY IF EXISTS equipment_calibration_read ON public.equipment_calibration;
-CREATE POLICY equipment_calibration_read ON public.equipment_calibration FOR SELECT TO authenticated USING (true);
+-- Same scope as equipment_usage_log: whoever can see the instrument sees its calibration dates.
+CREATE POLICY equipment_calibration_read ON public.equipment_calibration FOR SELECT TO authenticated
+    USING (EXISTS (SELECT 1 FROM public.equipment e WHERE e."UInsID" = equipment_calibration.equipment_id));
 
 CREATE OR REPLACE FUNCTION public.calibration_record(p_equipment_id text, p_next_due date)
 RETURNS uuid
@@ -145,7 +147,8 @@ BEGIN
 END;
 $$;
 
--- A DOWN fault tells everyone with a booking in the next 14 days.
+-- Anyone may report a fault. A DOWN fault from the instrument in-charge tells everyone with a booking
+-- in the next 14 days, with a fixed message (the reporter's text is not sent to other users).
 CREATE OR REPLACE FUNCTION public.equipment_fault_report(
     p_equipment_id text,
     p_summary text,
@@ -170,10 +173,10 @@ BEGIN
     VALUES (p_equipment_id, v_caller, btrim(p_summary), COALESCE(p_severity, 'DOWN'))
     RETURNING id INTO v_id;
 
-    IF COALESCE(p_severity, 'DOWN') = 'DOWN' THEN
+    IF COALESCE(p_severity, 'DOWN') = 'DOWN' AND COALESCE(public.caller_runs_instrument(p_equipment_id), false) THEN
         INSERT INTO public.notifications (user_id, kind, severity, title, body, link, source, dedupe_key)
         SELECT DISTINCT b.requested_by, 'instrument-down', 'warning', p_equipment_id || ' is down',
-               'Your booking may not go ahead: ' || btrim(p_summary), '/desk?tab=instruments', 'rule', 'fault:' || v_id
+               'Your booking may not go ahead. Check with the instrument in-charge.', '/desk?tab=instruments', 'rule', 'fault:' || v_id
           FROM public.instrument_bookings b
          WHERE b.equipment_id = p_equipment_id
            AND b.status IN ('PENDING', 'APPROVED')
@@ -197,14 +200,38 @@ CREATE TABLE IF NOT EXISTS public.extension_answers (
     UNIQUE (engagement_id, for_to_on)
 );
 ALTER TABLE public.extension_answers ENABLE ROW LEVEL SECURITY;
+
+-- Caller-scoped, per engagement: the PI or division head of THIS engagement's project, Director, HR, admin;
+-- never the person engaged.
+CREATE OR REPLACE FUNCTION public.extension_caller_decides(p_engagement_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+          FROM public.project_engagements e
+          JOIN public.project_staff_persons ps ON ps.id = e.person_id
+          JOIN public.projects pr ON pr."ProjectID" = e.project_id
+         WHERE e.id = p_engagement_id
+           AND ps.user_id IS DISTINCT FROM auth.uid()
+           AND (public.caller_has_role('Director') OR public.caller_has_role('HRAdmin') OR public.caller_is_admin()
+                OR pr.pi_staff_id = public.caller_staff_id()
+                OR EXISTS (SELECT 1 FROM public.divisions d JOIN public.staff h ON h."ID" = d."divHoDID"
+                            WHERE d."divCode" = pr."DivisionCode" AND h.user_id = auth.uid())));
+$$;
+REVOKE ALL ON FUNCTION public.extension_caller_decides(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.extension_caller_decides(uuid) TO authenticated;
 GRANT SELECT ON public.extension_answers TO authenticated;
 DROP POLICY IF EXISTS extension_answers_read ON public.extension_answers;
 CREATE POLICY extension_answers_read ON public.extension_answers FOR SELECT TO authenticated USING (
     EXISTS (SELECT 1 FROM public.project_engagements e JOIN public.project_staff_persons ps ON ps.id = e.person_id
              WHERE e.id = extension_answers.engagement_id
-               AND (ps.user_id = (SELECT auth.uid()) OR public.project_leave_caller_decides(ps.user_id, ps.id))));
+               AND (ps.user_id = (SELECT auth.uid()) OR public.extension_caller_decides(e.id))));
 
--- The same people who decide this person's leave (PI, HoD, Director, HR, admin) answer; never the person.
+-- The PI or HoD of this engagement's project (or Director, HR, admin) answers; never the person.
 CREATE OR REPLACE FUNCTION public.extension_answer(p_engagement_id uuid, p_answer text, p_note text DEFAULT '')
 RETURNS void
 LANGUAGE plpgsql
@@ -227,7 +254,7 @@ BEGIN
         RAISE EXCEPTION 'Engagement not found';
     END IF;
     SELECT * INTO v_person FROM public.project_staff_persons WHERE id = v_e.person_id;
-    IF NOT COALESCE(public.project_leave_caller_decides(v_person.user_id, v_person.id), false) THEN
+    IF NOT COALESCE(public.extension_caller_decides(p_engagement_id), false) THEN
         RAISE EXCEPTION 'Only the project PI or the division head can answer';
     END IF;
 
