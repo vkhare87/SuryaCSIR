@@ -42,9 +42,9 @@ Skip HH2 inline Approve / Return / Approve-all and DH2 / DH4 signed delegation o
 ## Part A — Division records (HH5, HH6)
 
 Migration `20261205000201_division_records.sql`:
-- Helper `caller_in_record_division(p_div)` (INVOKER, revoked): HoD of that division (`caller_division_codes()`), a staff member of that division, Director, PME, admin.
-- `technology_create(p_title, p_division, p_lead_staff_id, p_thrust, p_trl)`; `technology_log_step` now needs `caller_in_record_division`; TRL steps still need evidence.
-- `outside_thread_create(p_partner, p_type, p_division, p_purpose, p_next_step, p_next_step_by, p_due)`; `outside_thread_update(p_id, p_stage, p_next_step, p_next_step_by, p_due)`; `outside_contact_log` needs `caller_in_record_division` of the thread and moves `last_contact_on`.
+- Helper `caller_is_in_division(p_div)` (INVOKER, revoked): HoD of that division (`caller_division_codes()`), a staff member of that division, Director, PME, admin.
+- `technology_create(p_title, p_division, p_lead_staff_id, p_thrust, p_trl)`; `technology_log_step` now needs `caller_is_in_division`; TRL steps still need evidence.
+- `outside_thread_create(p_partner, p_type, p_division, p_purpose, p_next_step, p_next_step_by, p_due)`; `outside_thread_update(p_id, p_stage, p_next_step, p_next_step_by, p_due)`; `outside_contact_log` needs `caller_is_in_division` of the thread and moves `last_contact_on`.
 - `outside_contacts` read: same scope. Threads stay readable by everyone (partner and stage only).
 - Test: stranger refused on each write; stranger reads no contact notes.
 
