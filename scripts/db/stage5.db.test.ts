@@ -65,6 +65,9 @@ describe('Stage 5 database layer', () => {
       q(db, U.hod1, `SELECT public.instrument_book('EQ-SEM-1', '2026-12-01T11:00:00Z', '2026-12-01T13:00:00Z', 'Overlap')`),
     ).rejects.toThrow(/overlapping/i);
 
+    // Phase 5 (TS2): only the instrument in-charge decides.
+    await db.exec(`INSERT INTO public.equipment ("UInsID") VALUES ('EQ-SEM-1') ON CONFLICT DO NOTHING;
+      INSERT INTO public.equipment_in_charge (equipment_id, staff_id, from_on) VALUES ('EQ-SEM-1', 'S5-TECH', CURRENT_DATE - 1)`);
     await q(db, U.tech, `SELECT public.instrument_booking_decide('${b1.rows[0].id}', 'APPROVED', 'Slot confirmed')`);
     const row = await db.query<{ status: string }>(`SELECT status FROM public.instrument_bookings WHERE id = '${b1.rows[0].id}'`);
     expect(row.rows[0].status).toBe('APPROVED');
