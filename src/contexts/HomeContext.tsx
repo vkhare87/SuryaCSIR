@@ -44,6 +44,7 @@ export interface MyDayItem {
   link: string;
   subjectType: string;
   subjectId: string;
+  startsAt: string | null;
 }
 
 export interface MyRequestItem {
@@ -55,6 +56,9 @@ export interface MyRequestItem {
   normDays: number;
   state: string;
   link: string;
+  subjectType: string;
+  subjectId: string;
+  canWithdraw: boolean;
 }
 
 export interface RequestCatalogEntry {
@@ -296,6 +300,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
           link: String(r.link ?? '/calendar'),
           subjectType: String(r.subject_type ?? ''),
           subjectId: String(r.subject_id ?? ''),
+          startsAt: r.starts_at ? String(r.starts_at) : null,
         })));
         setMyRequestsItems(((reqRes.data ?? []) as Record<string, unknown>[]).map((r) => ({
           kind: String(r.kind ?? ''),
@@ -306,6 +311,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
           normDays: Number(r.norm_days ?? 3),
           state: String(r.state ?? ''),
           link: String(r.link ?? '/helpdesk'),
+          subjectType: String(r.subject_type ?? ''),
+          subjectId: String(r.subject_id ?? ''),
+          canWithdraw: Boolean(r.can_withdraw),
         })));
         setRequestCatalog(((catRes.data ?? []) as Record<string, unknown>[]).map((r) => ({
           key: String(r.key ?? ''),

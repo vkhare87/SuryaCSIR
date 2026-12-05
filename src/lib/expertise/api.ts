@@ -43,7 +43,10 @@ export const mergeTerm = (from: string, into: string) => run(client().rpc('exper
 export const loadTags = async (staffId: string) =>
   (await run<StaffTag[] | null>(client().from('staff_expertise').select('staff_id, term_id, source, confirmed_at').eq('staff_id', staffId))) ?? [];
 
-export const suggestTerms = async (staffId: string) =>
+export const listConfirmedTags = async () =>
+  (await run<StaffTag[] | null>(client().from('staff_expertise').select('staff_id, term_id, source, confirmed_at').not('confirmed_at', 'is', null))) ?? [];
+
+export const suggestTerms =async (staffId: string) =>
   (await run<TermSuggestion[] | null>(client().rpc('expertise_suggest', { p_staff_id: staffId }))) ?? [];
 
 /** The person's own tag, confirmed now. Re-confirms a proposed one. */

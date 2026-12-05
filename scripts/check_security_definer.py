@@ -192,11 +192,14 @@ EXEMPT: dict[str, str] = {
     "coi_caller_chairs": "caller-identity resolver: is the caller chair or convener of this meeting's committee. Keyed on caller_staff_id(); answers only about the caller (20261112000013)",
     "profile_consistency_sweep": "weekly cron job; reads every profile to raise requests. EXECUTE revoked from client roles (20261112000012)",
     "contribution_target_can_see": "internal scope check called only by a trigger; EXECUTE revoked from client roles",
+    "notice_fan_out": "trigger on notices INSERT; copies the notice into its audience's notifications. The insert itself is gated by notice_issue. EXECUTE revoked (20261205000003)",
     "caller_consents_to_file": (
         "RLS predicate helper for publication_files_select; checks only whether "
         "caller_staff_id() has a row in publication_author_consents for p_file_id "
         "without recursing into publication_author_consents RLS."
     ),
+    "pms_caller_report_seat": "caller-identity resolver: the caller's own seat (Evaluation Committee role or EMPOWERED) on one report's committees. Keyed on auth.uid(); answers only about the caller (20261203000003)",
+    "ticket_caller_is_subject": "caller-identity resolver: is the caller the person this confidential ticket is against. Keyed on auth.uid(); answers only about the caller; definer so it can see a ticket tickets_select hides from that caller (20261203000002)",
 }
 
 

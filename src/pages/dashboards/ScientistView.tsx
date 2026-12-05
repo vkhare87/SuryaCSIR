@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Building2, Check, CheckCircle2, Clock, FolderKanban, Lightbulb,
-  Plus, Search, Users,
+  Plus, Search,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
@@ -11,6 +11,7 @@ import { useProposals } from '../../contexts/ProposalsContext';
 import { Card } from '../../components/ui/Cards';
 import { LivingBriefHeader } from '../../components/dashboard/LivingBriefHeader';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { MyTeamBlock } from '../../components/home/roles/MyTeamBlock';
 import { canSnoozeForTomorrow } from '../../lib/home/doNext';
 import { timerRingRatio } from '../../lib/home/division';
 import {
@@ -70,13 +71,19 @@ export function ScientistView() {
       projectStaff.filter((ps) => ps.StaffName === ownName).map((ps) => ps.ProjectNo),
     );
     return projects.filter(
-      (p) => p.PrincipalInvestigator === ownName || teamNos.has(p.ProjectNo),
+      (p) => (ownStaffId && p.piStaffId === ownStaffId) || p.PrincipalInvestigator === ownName || teamNos.has(p.ProjectNo),
     );
-  }, [projects, projectStaff, ownName]);
+  }, [projects, projectStaff, ownName, ownStaffId]);
 
+  // Staff id first; the name match only covers records whose supervisor id is not filled in.
   const supervisedPhDs = useMemo(
-    () => (ownName ? phDStudents.filter((s) => s.SupervisorName === ownName) : []),
-    [phDStudents, ownName],
+    () => phDStudents.filter((s) => (ownStaffId && (s.supervisorStaffId === ownStaffId || s.coSupervisorStaffId === ownStaffId))
+      || (!s.supervisorStaffId && ownName && s.SupervisorName === ownName)),
+    [phDStudents, ownName, ownStaffId],
+  );
+  const ownPiProjectIds = useMemo(
+    () => projects.filter((p) => ownStaffId && p.piStaffId === ownStaffId).map((p) => p.ProjectID),
+    [projects, ownStaffId],
   );
   const ownProjectStaff = useMemo(() => {
     const nos = new Set(ownProjects.map((p) => p.ProjectNo));
@@ -451,18 +458,7 @@ export function ScientistView() {
           </p>
         </Card>
 
-        <Card className="p-4 space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-            <Users size={13} /> My team
-          </h2>
-          {supervisedPhDs.length === 0 && ownProjectStaff.length === 0 ? (
-            <p className="text-xs text-text-muted">No PhD scholars or project staff linked yet.</p>
-          ) : (
-            <p className="text-xs text-text font-mono tabular-nums">
-              {supervisedPhDs.length} PhD scholar{supervisedPhDs.length === 1 ? '' : 's'} · {ownProjectStaff.length} project staff
-            </p>
-          )}
-        </Card>
+        <MyTeamBlock students={supervisedPhDs} projectIds={ownPiProjectIds} projectStaffCount={ownProjectStaff.length} />
       </div>
     </div>
   );

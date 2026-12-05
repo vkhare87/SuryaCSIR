@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Search, Menu, AlertCircle, ChevronRight, LayoutDashboard,
-  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2,
+  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2, Plus,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
@@ -180,6 +180,17 @@ export function Layout() {
                 <span className="hidden md:inline flex-1 text-left text-xs">Search or jump to…</span>
                 <kbd className="hidden lg:inline-block bg-background border border-border rounded px-1.5 py-0.5 text-[10px] font-mono">⌘K</kbd>
               </button>
+
+              {/* CD0: one door for every request */}
+              <Link
+                to="/helpdesk/new"
+                aria-label="Raise a request"
+                title="Raise a request"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-text-muted hover:text-text hover:border-terracotta/60 text-xs font-medium transition-colors"
+              >
+                <Plus size={14} className="shrink-0" />
+                <span className="hidden xl:inline">Raise a request</span>
+              </Link>
 
               {/* Ambient Ask SURYA Copilot trigger */}
               {canAsk && copilot && (

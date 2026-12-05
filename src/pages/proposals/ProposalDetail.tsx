@@ -10,6 +10,7 @@ import { openDocumentUrl } from '../../lib/documents/registry';
 import { STATUS_LABELS, STATUS_BADGE_VARIANT } from '../../lib/proposals/constants';
 import { canEditProposal } from '../../lib/proposals/permissions';
 import { ReviewPanel } from '../../components/proposals/ReviewPanel';
+import { RubricPanel } from '../../components/proposals/RubricPanel';
 import { BudgetLinesEditor } from '../../components/proposals/BudgetLinesEditor';
 import { listVersions } from '../../lib/proposals/workspaceApi';
 import { diffProposals, type FieldChange } from '../../lib/proposals/versionDiff';
@@ -244,6 +245,8 @@ export default function ProposalDetail() {
           </ul>
         </Card>
       )}
+
+      <RubricPanel proposal={proposal} />
 
       <Card className="p-4">
         <h2 className="text-sm font-medium text-text mb-3">Documents</h2>

@@ -5,6 +5,7 @@ import { usePMS } from '../../contexts/PMSContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getGrade } from '../../lib/pms/scoring';
 import { canAdmin } from '../../lib/pms/permissions';
+import { EC_ACTION_LABEL } from '../../lib/pms/constants';
 import { representationWindowOpen } from '../../lib/pms/deadlines';
 import { StatusBadge } from '../../components/pms/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -20,7 +21,13 @@ type FullReport = PMSReport & { sections: PMSReportSection[]; annexures: PMSAnne
 
 export default function ReportView() {
   const { id } = useParams<{ id: string }>();
-  const { getReport, getCommitteeDecision, submitRepresentation, refileFinalizedReport } = usePMS();
+  const {
+    getReport, getCommitteeDecision, submitRepresentation, refileFinalizedReport,
+    committees, empoweredMembers, representations, addRepresentationObservation,
+  } = usePMS();
+  const [observation, setObservation] = useState('');
+  const [observing, setObserving] = useState(false);
+  const [observeError, setObserveError] = useState<string | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -67,6 +74,8 @@ export default function ReportView() {
           annexures={report.annexures}
           finalScore={committeeDecision?.finalScore}
           justification={committeeDecision?.justification}
+          panelScore={committeeDecision?.panelScore}
+          ecAction={committeeDecision?.ecAction}
         />
       ).toBlob();
       const url = URL.createObjectURL(blob);
@@ -113,6 +122,28 @@ export default function ReportView() {
   if (!report) return null;
 
   const canRepresent = user?.id === report.scientistId && representationWindowOpen(report);
+  const pendingRep = representations.find(r => r.reportId === report.id && r.status === 'PENDING');
+  const onCommittee = !!user && (
+    committees.some(c => c.id === report.committeeId && (c.members ?? []).some(m => m.userId === user.id))
+    || empoweredMembers.some(m => m.cycleId === report.cycleId && m.userId === user.id));
+
+  const handleObserve = async () => {
+    if (!pendingRep) return;
+    if (observation.trim().length < 20) {
+      setObserveError('The observation must be at least 20 characters.');
+      return;
+    }
+    setObserving(true);
+    setObserveError(null);
+    try {
+      await addRepresentationObservation(pendingRep.id, observation.trim());
+      setObservation('');
+    } catch (e) {
+      setObserveError(friendlyError(e, 'Failed to save the observation'));
+    } finally {
+      setObserving(false);
+    }
+  };
   const isSenior = report.track !== 'STANDARD';
   const heading = report.track === 'ANNEXURE_II'
     ? 'Performance Mapping Proforma — Director'
@@ -204,6 +235,12 @@ export default function ReportView() {
             Final score: <strong>{committeeDecision.finalScore}</strong> — Grade:{' '}
             <strong>{getGrade(committeeDecision.finalScore)}</strong>
           </p>
+          {committeeDecision.panelScore != null && (
+            <p className="text-sm text-text">Evaluation Committee: <strong>{committeeDecision.panelScore}</strong></p>
+          )}
+          {committeeDecision.ecAction && (
+            <p className="text-sm text-text">Empowered Committee: <strong>{EC_ACTION_LABEL[committeeDecision.ecAction]}</strong></p>
+          )}
           <p className="text-xs text-text-muted italic">"{committeeDecision.justification}"</p>
           {committeeDecision.reasonsForOutstanding && (
             <p className="text-xs text-text-muted"><span className="font-medium">Reasons for Outstanding:</span> {committeeDecision.reasonsForOutstanding}</p>
@@ -219,6 +256,26 @@ export default function ReportView() {
               You may submit a representation within 15 days of the score being communicated.
             </p>
           )}
+        </div>
+      )}
+
+      {/* Committee observation on a pending representation (2026 guidelines) */}
+      {pendingRep && onCommittee && (
+        <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
+          <h2 className="font-semibold text-text">Representation by the scientist</h2>
+          <p className="text-sm text-text-muted">{pendingRep.grounds}</p>
+          <label htmlFor="rep-observation" className="block text-sm font-medium text-text">
+            Your committee's observation <span className="text-text-muted font-normal">(min 20 characters)</span>
+          </label>
+          <textarea
+            id="rep-observation"
+            rows={3}
+            value={observation}
+            onChange={e => setObservation(e.target.value)}
+            className="w-full px-3 py-2 border border-border rounded-xl text-sm bg-background text-text focus:outline-none focus:border-terracotta resize-none"
+          />
+          {observeError && <p role="alert" className="text-sm text-danger">{observeError}</p>}
+          <Button size="sm" onClick={handleObserve} isLoading={observing}>Send observation</Button>
         </div>
       )}
 

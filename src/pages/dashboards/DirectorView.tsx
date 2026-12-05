@@ -11,6 +11,9 @@ import { Sparkline } from '../../components/viz/Sparkline';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DelegationDialCard } from '../../components/home/director/DelegationDialCard';
 import { DirectorWatchCard } from '../../components/home/stage5/Stage5Cards';
+import { HqLettersBlock } from '../../components/home/leaders/HqLettersBlock';
+import { BriefingBlock } from '../../components/home/leaders/BriefingBlock';
+import { LookAheadBlock } from '../../components/home/leaders/LookAheadBlock';
 import { directorGreeting, needsAttention } from '../../lib/home/division';
 import { loadMetricValue } from '../../lib/metrics/api';
 
@@ -154,8 +157,12 @@ export function DirectorView() {
         />
       </form>
 
-      {/* Do first (if any priority pinned) */}
+      {/* Do first (if any priority pinned) + letters from CSIR HQ (DH5, DH7) */}
       <DoFirstStrip />
+      <HqLettersBlock />
+
+      {/* DH13: what changed */}
+      <BriefingBlock />
 
       {/* DH2 / DH4: Delegation dial & Director flags */}
       <DelegationDialCard />
@@ -257,6 +264,9 @@ export function DirectorView() {
           )}
         </Card>
       </div>
+
+      {/* DH9 / DH8: next 12 months and the hand-over pack */}
+      <LookAheadBlock />
 
       {/* Institute at a glance — four drillable numbers last per DH1 */}
       <Card className="p-4 space-y-3">

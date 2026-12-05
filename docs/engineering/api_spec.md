@@ -227,7 +227,8 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_mark_not_assessed` | `p_report_id uuid, p_remark text = NULL` | `void` | PMS admin. Terminal state for `duty_days < 90` |
 | `pms_record_non_submission` | `p_report_id uuid, p_cert_path text` | `void` | PMS admin. Records non-submission certificate |
 | `pms_submit_representation` | `p_report_id uuid, p_grounds text` | `void` | Owner, report `FINALIZED`, within 15 days of `score_communicated_at`, `grounds` ≥ 20 chars → `UNDER_GRIEVANCE_REVIEW` |
-| `pms_resolve_representation` | `p_report_id uuid, p_resolution text, p_revised_score integer = NULL, p_reasons_outstanding text = NULL, p_reasons_below text = NULL, p_suggestions text = NULL` | `void` | Grievance committee member for that cycle → `FINALIZED` |
+| `pms_resolve_representation` | `p_report_id uuid, p_resolution text, p_revised_score integer = NULL, p_reasons_outstanding text = NULL, p_reasons_below text = NULL, p_suggestions text = NULL, p_mala_fide boolean = false, p_mala_fide_reasons text = NULL` | `void` | Grievance committee member for that cycle → `FINALIZED`. A mala-fide finding needs reasons of ≥ 20 characters (`20261203000003`) |
+| `pms_add_representation_observation` | `p_representation_id uuid, p_body text` | `text` (`EC` or `EMPOWERED`) | Evaluation or Empowered Committee member of that report, while the representation is `PENDING`; writes `ec_observation` or `empowered_observation` (≥ 20 characters) |
 | `pms_condone_delay` | `p_report_id uuid, p_condoned_until date, p_reason text` | `void` | Director or admin. `DRAFT` only, date ≤ June 30, reason ≥ 20 chars |
 | `pms_save_awp_activities` | `p_report_id uuid, p_activities jsonb` | `void` | Owner (`DRAFT`). Replaces legacy `pms_awp_activities` rows |
 
@@ -244,7 +245,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_prefill_from_profile` | `p_report_id uuid` | `integer` | Owner (`DRAFT`). Pulls `staff_profile_facts` lines; never overwrites touched rows |
 | `pms_report_item_set` | `p_item_id uuid, p_state text, p_text text = NULL` | `void` | Owner (`DRAFT`). Confirm / edit / remove an item |
 | `pms_report_item_add` | `p_report_id uuid, p_section text, p_text text` | `uuid` | Owner (`DRAFT`). Adds a manual `ADDED` line item |
-| `pms_record_panel_score` | `p_report_id uuid, p_score integer, p_reasons_outstanding text, p_reasons_below text, p_suggestions text, p_pen_picture jsonb, p_integrity text, p_adverse_remarks text, p_critical_assessment text, p_remarks text, p_quorum_present integer, p_signed_scan_path text = NULL` | `void` | Reporting Officer or PMS admin. Records 2026 panel score + all 15 `pms_pen_picture_items` ratings (quorum ≥ half panel) → `EMPOWERED_COMMITTEE_REVIEW` |
+| `pms_record_panel_score` | `p_report_id uuid, p_score integer, p_reasons_outstanding text, p_reasons_below text, p_suggestions text, p_pen_picture jsonb, p_integrity text, p_adverse_remarks text, p_critical_assessment text, p_remarks text, p_quorum_present integer, p_signed_scan_path text = NULL` | `void` | Reporting Officer or PMS admin. Records 2026 panel score + all 15 `pms_pen_picture_items` ratings (quorum ≥ half panel) → `EMPOWERED_COMMITTEE_REVIEW`. The RO may upload the signed sheet to `annexures/<report_id>/panel_scan_*` first and pass its path |
 | `pms_finalize_report_2026` | `p_report_id uuid, p_action text, p_final_score integer, p_reasons text, p_suggestions text, p_general_comments text, p_critical_assessment text, p_quorum_present integer` | `void` | Empowered Committee member or PMS admin. `CONCUR \| UPGRADE \| DOWNGRADE` (quorum = chair + half ordinary members) → `FINALIZED` |
 | `pms_score_history` | `p_staff_id text` | `TABLE(cycle_id, cycle, score, grade, lab_average, normalised, remarks)` | Person, Director, open-cycle Empowered Committee, current RO/RvO |
 
@@ -265,7 +266,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_awp_set_reviewing_officer` | `p_awp_id uuid, p_staff_id text` | `void` | Admin. Allowed while `DRAFT` / `RETURNED` / `WITH_RO` |
 | `pms_awp_for_report` | `p_report_id uuid` | `SETOF pms_awps` | Any authorized report reader; redacts confidential projects server-side via `pms_awp_redact_projects` |
 
-**Read-only PMS helpers:** `pms_is_admin()`, `pms_is_evaluation_committee_member(p_cycle_id)`, `pms_is_grievance_member(p_cycle_id)`, `pms_committee_panel_valid(p_committee_id)`, `pms_empowered_committee_valid(p_cycle_id)`, `pms_deadline(p_cycle_id, p_kind)`, `pms_cycle_locked(p_cycle_id)`, `pms_caller_track()`, `pms_grade(p_score)`, `pms_annexure_b_due(p_cycle_id, p_step)`.
+**Read-only PMS helpers:** `pms_is_admin()`, `pms_is_evaluation_committee_member(p_cycle_id)`, `pms_is_grievance_member(p_cycle_id)`, `pms_committee_panel_valid(p_committee_id)`, `pms_empowered_committee_valid(p_cycle_id)` (3/5/7 members + one chairman who holds the `Director` role), `pms_caller_report_seat(p_report_id text)`, `pms_deadline(p_cycle_id, p_kind)`, `pms_cycle_locked(p_cycle_id)`, `pms_caller_track()`, `pms_grade(p_score)`, `pms_annexure_b_due(p_cycle_id, p_step)`.
 
 ## B.3 Proposals & Sanction Chain
 
@@ -427,7 +428,7 @@ Client wrappers in `src/lib/people/api.ts` and `src/lib/recruitment/drives.ts`:
 
 | Function | Parameters | Returns | Notes |
 |---|---|---|---|
-| `helpdesk_create_ticket` | `p_subject text, p_category text, p_urgency text, p_description text, p_submitted_by uuid` | `uuid` | `p_submitted_by` must equal `auth.uid()`. Mints a token, calls `route_ticket`, writes `Created` event |
+| `helpdesk_create_ticket` | `p_subject text, p_category text, p_urgency text, p_description text, p_submitted_by uuid, p_request_key text DEFAULT NULL, p_is_confidential boolean DEFAULT false, p_against_user_id uuid DEFAULT NULL` | `uuid` | `p_submitted_by` must equal `auth.uid()`. Mints a token, calls `route_ticket`, writes `Created` event. `p_request_key` must be a `request_catalog.key`. `p_against_user_id` needs `p_is_confidential` and cannot be the caller; that person is never the assignee and `tickets_select` hides the ticket from them, admin or not (`20261203000002`) |
 | `helpdesk_assign_ticket` | `p_ticket_id uuid, p_new_handler_id uuid, p_actor_id uuid` | `void` | Assignee or admin; `p_actor_id` must equal `auth.uid()` |
 | `helpdesk_update_status` | `p_ticket_id uuid, p_new_status text, p_actor_id uuid` | `void` | Sets `resolved_at` on `Resolved` |
 | `helpdesk_add_response` | `p_ticket_id uuid, p_author_id uuid, p_message text` | `uuid` | Submitter, assignee, or admin |
@@ -449,6 +450,17 @@ Client-side validation (`missingTicketFields`) requires non-empty `category`, `s
 | `committee_seat` / `committee_can_read` / `committee_can_run` | `p_committee_id uuid` | `text` / `boolean` | RLS & permission helpers (`20261121000010_committee_foundations.sql`). Resolves caller seat from active `committee_memberships`, `external_members`, and active `acting_assignments`; enforces `confidentiality` (`institute \| members \| confidential`) |
 | `amc_expiry_sweep` / `ask_scope_sweep` / `home_overdue_sweep` / `project_staff_link_user` | `()` / `(p_user_id uuid, ...)` | `void` | `20261122000001`–`06`. Sweeps run on `pg_cron` / `service_role`. `project_staff_link_user` links a project-staff person to a login. Read the migration for exact arguments |
 | `room_book` / `room_booking_decide` / `meeting_schedule` / `meeting_postpone` / `hospitality_request_create` / `hospitality_request_decide` | `(room/meeting/hospitality args)` | `uuid` / `void` | Stage 2 `CM1` RPCs (`20261121000011_stage2_homes_desk_rooms.sql`). Advisory-lock clash protection on `room_bookings`, booking move on meeting postpone, hospitality desk approvals |
+| `meeting_schedule` (Phase 3) | unchanged | `uuid` | `20261204000003`. Numbers meetings per committee (`meeting_no`, advisory lock) and, from meeting 2 on, adds the standing items "Confirmation of minutes" and "Action taken report" |
+| `meeting_rsvp` | `p_meeting_id uuid, p_reply text, p_note text` | `void` | Seat holders only. `YES` \| `NO` \| `MAYBE` into `meeting_rsvps` (read: self or runners). `20261204000004` also limits `meeting_transcripts` reads to seat holders and authority |
+| `signature_attest` (Phase 3) | unchanged | `text` | `20261204000002`. Minutes: version must be `APPROVED`; signer per the sign policy copied onto the version at approval (`CHAIR_SECRETARY` seats, or every staff member present for `ALL_PRESENT`); once each, same hash. Version becomes `SIGNED` only when the policy is met. Attendance is frozen once minutes are approved. Unknown subjects refused |
+| `minutes_approve` (Phase 3) | unchanged | `void` | Chair seat or Director only. Copies `committees.sign_policy` onto the version |
+| `minutes_update_draft` / `minutes_resolve_comment` | `p_version_id uuid, p_body text` / `p_comment_id uuid, p_resolution text` | `void` | Runners. Draft edit only while `DRAFT`; resolution note required |
+| `minutes_issue` / `minutes_confirm` | `p_version_id uuid` / `+ p_confirming_meeting_id uuid` | `void` | Runners. `SIGNED → ISSUED` (notifies current seat holders); `ISSUED → CONFIRMED` only at meeting `N+1` of the same committee once it is `HELD` or later (`20261204000005`) |
+| `minutes_corrigendum` | `p_version_id uuid, p_reason text` | `uuid` | Runners. On `ISSUED`/`CONFIRMED`, a new `DRAFT` with `corrects_version_id`; the old version is untouched (signed text is locked by trigger) |
+| `committee_constitute` / `committee_reconstitute` | `(name, type, confidentiality, sign_policy,)` `from_on, to_on, order_ref, terms_of_reference, quorum_min, quorum_needs_chair, cadence_months, p_members jsonb` | `uuid` | Director/admin (`caller_is_committee_authority`). Exactly one `CHAIRPERSON` and one `MEMBER_SECRETARY`; no future start. Reconstitute supersedes the active term and ends its seats (`20261204000006`) |
+| `committee_member_change` / `committee_dissolve` / `external_member_upsert` | `(p_committee_id, p_add jsonb, p_end_membership_ids uuid[], p_reason)` / `(p_committee_id, p_order_ref)` / `(p_id, p_name, p_organisation, p_designation, p_email)` | `void` / `void` / `uuid` | Director/admin. Seats end yesterday (same-day seats removed); dissolve expires the term and seats, committee `Inactive`. Each writes `committee_events` |
+| `action_item_update_add` / `action_item_verify` | `(p_action_id, p_note, p_document_id, p_mark_done)` / `p_action_id uuid` | `uuid` / `void` | Update: assignee or runners; evidence must be the caller's own document. Verify: runners or authority, only `Completed`, never by the assignee; sets `Verified` (`20261204000007`) |
+| `committees_sweep` | `()` | `integer` | `pg_cron` daily 02:00. Overdue actions (1, 7, 14 days) to the assignee; unsigned minutes past the rule's days (TFM/LSG, else 15) to the secretary. One per item per day (`20261204000008`) |
 | `my_day` / `my_requests` / `my_report_timers` / `my_engagement` / `division_rollup` / `caller_division_codes` / `calendar_token_rotate` | `(optional date window)` | `TABLE(...)` / `text[]` / `text` | Stage 2 `SH2`, `HH1`, `DH1`, `PJ1`, `CD1–CD3` invoker feeds & helpers honoring RLS and active `acting_assignments` |
 
 ## B.10 Data Operations — Contribution Requests & AI Notifications
@@ -736,3 +748,60 @@ Note the field rename at the boundary: the HTTP service returns `text`, while `A
 ### Stage 6 RPCs (`20261121000015_stage6_depth_polishes.sql`)
 - **Tech, Outside, Mentoring & Grievances:** `technology_log_step`, `outside_contact_log`, `supervisor_meeting_log`, `private_grievance_submit`
 - **Faults, Transcripts, Clearances & Rubric:** `equipment_fault_report`, `equipment_fault_resolve`, `meeting_transcript_save`, `no_dues_request`, `no_dues_signoff`, `campus_request_create`, `proposal_rubric_score`
+
+### Phase 4 Common Desk RPCs (`20261205000001`–`20261205000006`)
+
+Desk officers are rows in `module_desks` (`rooms`, `hospitality`, `safety`, `library`, `stores`, `accounts`, `it`, `hostel`, `gate`, `campus`); the internal helper `caller_is_desk_officer(desk)` (EXECUTE revoked) is true for those rows and for admins.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `my_day` | `(p_from date, p_to date)` | `TABLE(at, until, kind, title, place, link, subject_type, subject_id, starts_at)` | Invoker. Adds `GENERAL_MEETING`, `INSTRUMENT`, `ROOM`, `LEAVE`, `PRIORITY_DUE`, all limited to the caller. The client builds a `.ics` file from it (CD1) |
+| `my_requests` | `()` | `TABLE(..., subject_type, subject_id, can_withdraw)` | Invoker. Adds leave, letters, room / instrument bookings, campus requests, no-dues and pushed-back priorities (CD2) |
+| `request_withdraw` | `(p_subject_type, p_subject_id)` | `void` | Requester only, only while undecided; sets `CANCELLED` |
+| `request_remind` | `(p_subject_type, p_subject_id)` | `boolean` | Requester only. One notice per item per day to the holder; false when none is known |
+| `notice_read_counts` | `p_notice_id` | `TABLE(audience, read, acked)` | Issuer, Director, admins. Trigger `notices_fan_out` notifies the audience on issue (CD4) |
+| `dak_letter_log` | `(…, p_due_on date, p_reply_to uuid)` | `uuid` | Dak roles, or the holder of the inward letter for a reply. Yearly `diary_no` `IN/2026/0001`; a reply closes the inward letter (CD8) |
+| `dak_letter_forward` | `(p_id, p_to, p_note)` | `void` | Holder, creator, Director, admins. Writes `correspondence_events`, notifies the new holder |
+| `form_publish` | `(p_key, p_title, p_category, p_description, p_document_id, p_owner_desk)` | `void` | Admin or the form's desk. Old version kept as `<key>@v<n>`, inactive (CD9) |
+| `general_meeting_schedule` / `general_meeting_rsvp` / `general_meeting_cancel` | `(…, p_starts_at, p_ends_at, p_room_id)` / `(p_meeting_id, p_reply)` / `p_meeting_id` | `uuid` / `void` / `void` | Schedule: Director, admins, HoD; books the room through `room_book` (refuses a clash) and notifies the audience. RSVP: audience only. Cancel: organiser or Director; frees the room (CD10) |
+| `safety_incident_report` / `safety_incident_update` | `(…, p_photo_document_id, p_equipment_id)` / `(p_id, p_status, p_mitigation)` | `uuid` / `void` | Report: anyone; photo must be the caller's own file; notifies safety officers and the division HoD; logs an `equipment_faults` row. Update: safety officer; `CLOSED` needs a mitigation (CD16) |
+| `no_dues_request` / `no_dues_signoff` | `()` / `(p_clearance_id, p_desk)` | `uuid` / `void` | One open clearance per person. Each of six desks signs through its own officer; `DIVISION` through the applicant's HoD; never the applicant. Each sign-off is a `signatures` row; the last one's code is the certificate code (CD12) |
+| `campus_request_create` / `campus_request_decide` | `(p_kind, p_needed_on, p_details)` / `(p_id, p_status, p_note)` | `uuid` / `void` | Create: verified staff, no past dates, notifies the campus desk. Decide: campus desk; notifies the requester (CD15) |
+| `visitor_register` / `visitor_move` | `(p_name, p_org, p_purpose, p_expected_on)` / `(p_id, p_to)` | `uuid` / `void` | Register: verified staff as host. `IN` / `OUT`: gate desk, in order; `IN` notifies the host. `CANCELLED`: host, only while expected. No phone or ID stored (CD17) |
+
+### Phase 5 Role Home RPCs (`20261205000101`–`20261205000102`)
+
+`phd_students.user_id` links a PhD record to a login (backfilled only where the name matches exactly one staff login). New desk row in `module_desks`: `grievance`. Internal helper `caller_runs_instrument(equipment_id)` (EXECUTE revoked) is true for the current in-charge, the scientist-in-charge (`equipment.owner_user_id`), Director and admins.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `supervisor_meeting_log` | `(p_met_on, p_notes, p_next_goal)` | `uuid` | A student with a linked PhD record; no future dates. Fills `enrollment_no`, `supervisor_staff_id`; notifies the supervisor. Rows are readable only by the student, their supervisor / co-supervisor, Director, admins (ST3) |
+| `supervisor_meeting_confirm` | `p_id` | `void` | Supervisor or co-supervisor of that student, once (ST3) |
+| `project_leave_caller_decides` | `(p_user_id, p_person_id)` | `boolean` | Caller-scoped: PI or division head of one of the person's projects, Director, HRAdmin, admins; never the person. Used by the `project_leave_requests` read policy |
+| `project_leave_decide` | `(p_leave_id, p_status)` | `void` | Was any Scientist; now `project_leave_caller_decides`. `APPROVED` / `REJECTED` only; notifies the applicant (PJ2) |
+| `private_grievance_update` | `(p_id, p_status, p_resolution)` | `void` | Grievance desk, Director, admins; never the reporter or the person named. `RESOLVED` needs a resolution; notifies the reporter (ST4) |
+| `instrument_booking_decide` | `(p_booking_id, p_status, p_notes)` | `void` | Was any Technician / HoD; now `caller_runs_instrument`, `PENDING` → `APPROVED` / `REJECTED`, not your own booking; notifies the requester (TS2) |
+| `instrument_booking_complete` | `(p_booking_id, p_hours)` | `uuid` | `caller_runs_instrument`. `APPROVED` → `COMPLETED` and one `equipment_usage_log` row (hours default to the slot length) (TS1) |
+| `calibration_record` | `(p_equipment_id, p_next_due)` | `uuid` | `caller_runs_instrument`; next due after today. Writes `equipment_calibration`, resolves open `CALIBRATION_DUE` faults (TS3) |
+| `equipment_fault_report` | `(p_equipment_id, p_summary, p_severity)` | `uuid` | Any signed-in user. A `DOWN` fault from someone who runs the instrument tells people with bookings in the next 14 days (fixed text) (TS3) |
+| `extension_caller_decides` | `p_engagement_id` | `boolean` | Caller-scoped: PI or division head of THIS engagement's project, Director, HRAdmin, admins; never the person |
+| `extension_answer` | `(p_engagement_id, p_answer, p_note)` | `void` | `extension_caller_decides`. `EXTEND` / `END` for the current `to_on`; notifies the person (PJ4) |
+| `extension_sweep` | `()` | `integer` | pg_cron `extension-sweep` 02:20 daily (or an admin). Unanswered engagements ending within 90 days: notifies the PI at the 90 / 60 / 30-day bands, and the HoD at 30; once per band |
+
+### Phase 6 Leader RPCs (`20261205000201`–`20261205000202`)
+
+Internal helper `caller_is_in_division(div)` (EXECUTE revoked): the division's head, a staff member of that division, Director, PME, admins. `technologies`, `technology_events`, `outside_threads`, `outside_contacts` have no client write grants; the RPCs below are the only write path. Outside-contact notes are readable by the same people as the helper.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `technology_create` | `(p_title, p_division, p_lead_staff_id, p_thrust, p_trl)` | `uuid` | `caller_is_in_division`; TRL 1–9 (HH5) |
+| `technology_log_step` | `(p_technology_id, p_kind, p_note, p_new_trl, p_evidence_document_id)` | `uuid` | Was any Scientist; now `caller_is_in_division`. A TRL step needs evidence; `TRANSFER` marks the technology transferred |
+| `outside_thread_create` / `outside_thread_update` | `(p_partner, p_type, p_division, p_purpose, p_next_step, p_next_step_by, p_due)` / `(p_id, p_stage, p_next_step, p_next_step_by, p_due)` | `uuid` / `void` | `caller_is_in_division`; `CLOSED` stage closes the thread (HH6) |
+| `outside_contact_log` | `(p_thread_id, p_kind, p_summary, p_on_date)` | `uuid` | Was any of several roles on any thread; now `caller_is_in_division` of the thread. No future dates; moves `last_contact_on` |
+| `division_report_assemble` | `(p_division_code, p_kind, p_period_from, p_period_to, p_due_on)` | `uuid` | Division head, Director, PME, admins. Adds the period's project reports, technology steps and outside contacts; asks each division staff member with a login for an input (HH4) |
+| `division_report_input_done` | `p_report_id` | `void` | The staff member, for their own open input |
+| `division_report_nudge` | `p_report_id` | `integer` | Division head, Director, admins. One notice per day to each staff member whose input is not in |
+| `director_watch_unpin` | `p_id` | `void` | Director, MasterAdmin. A Watch button on project and staff pages pins and unpins (DH13) |
+| `director_briefing` | `p_since date` | `TABLE(kind, title, at, link)` | Director, admins. HQ letters, active projects past their end date, safety incidents, new private grievances (count only, never ones naming the caller) |
+| `succession_note_set` | `(p_staff_id, p_successor_staff_id, p_note)` | `void` | Director, HRAdmin, admins. Upserts `succession_notes` (DH9) |
+| `director_look_ahead` | `p_months integer` | `TABLE(kind, on_date, title, ref, link, flags)` | Director, admins. Project closures, scheduled committee meetings, retirements (DOB + 60) flagged `SOLE_EXPERT` / `NO_SUCCESSOR`. The hand-over pack PDF (DH8) is built in the browser from this, open decisions, HQ letters and the watch list |

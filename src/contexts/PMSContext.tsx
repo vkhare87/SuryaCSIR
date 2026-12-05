@@ -143,7 +143,9 @@ interface PMSContextType {
 
   // Representation / grievance
   submitRepresentation: (reportId: string, grounds: string) => Promise<void>;
-  resolveRepresentation: (reportId: string, resolution: string, revised?: FinalDecisionPayload) => Promise<void>;
+  resolveRepresentation: (reportId: string, resolution: string, revised?: FinalDecisionPayload, malaFideReasons?: string) => Promise<void>;
+  /** Evaluation or Empowered Committee member's observation on a pending representation. */
+  addRepresentationObservation: (representationId: string, body: string) => Promise<void>;
 
   markNotificationRead: (id: string) => Promise<void>;
   /** Move one of my notifications to read / accepted / dismissed. */
@@ -660,6 +662,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         annexures: full.annexures,
         finalScore: decision?.finalScore ?? null,
         justification: decision?.justification ?? full.systemRemark ?? null,
+        panelScore: decision?.panelScore ?? null,
+        ecAction: decision?.ecAction ?? null,
       });
     } catch (e) {
       console.error('[pms] finalized filing failed', e);
@@ -720,7 +724,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     await loadData();
   }, [user, loadData]);
 
-  const resolveRepresentation = useCallback(async (reportId: string, resolution: string, revised?: FinalDecisionPayload): Promise<void> => {
+  const resolveRepresentation = useCallback(async (reportId: string, resolution: string, revised?: FinalDecisionPayload, malaFideReasons?: string): Promise<void> => {
     if (!supabase) throw new Error('Supabase not provisioned');
     ensureUser(user);
     if (revised) {
@@ -734,6 +738,19 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       p_reasons_outstanding: revised?.reasonsForOutstanding ?? null,
       p_reasons_below: revised?.reasonsBelowThreshold ?? null,
       p_suggestions: revised?.suggestionsForImprovement ?? null,
+      p_mala_fide: malaFideReasons != null,
+      p_mala_fide_reasons: malaFideReasons ?? null,
+    });
+    if (err) throw err;
+    await loadData();
+  }, [user, loadData]);
+
+  const addRepresentationObservation = useCallback(async (representationId: string, body: string): Promise<void> => {
+    if (!supabase) throw new Error('Supabase not provisioned');
+    ensureUser(user);
+    const { error: err } = await supabase.rpc('pms_add_representation_observation', {
+      p_representation_id: representationId,
+      p_body: body,
     });
     if (err) throw err;
     await loadData();
@@ -774,7 +791,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     assignEvaluators, saveEvaluationScores, completeEvaluation, savePenPicture,
     getReportEvaluations,
     getCommitteeDecision, finalizeReport, refileFinalizedReport, finalizeSeniorReport,
-    submitRepresentation, resolveRepresentation,
+    submitRepresentation, resolveRepresentation, addRepresentationObservation,
     markNotificationRead, setAppNotificationStatus, acceptAppNotification,
     refreshData: loadData,
   }), [
@@ -786,7 +803,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     setDutyDays, markNotAssessed, recordNonSubmission, condoneDelay, assignEvaluators,
     saveEvaluationScores, completeEvaluation, savePenPicture, getReportEvaluations,
     getCommitteeDecision, finalizeReport, refileFinalizedReport, finalizeSeniorReport,
-    submitRepresentation, resolveRepresentation, markNotificationRead, setAppNotificationStatus, acceptAppNotification,
+    submitRepresentation, resolveRepresentation, addRepresentationObservation, markNotificationRead, setAppNotificationStatus, acceptAppNotification,
     loadData,
   ]);
 

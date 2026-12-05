@@ -10,6 +10,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import { SEMANTIC } from '../components/viz/palette';
 import { isActiveProject } from '../lib/projects/stage';
 import { DivisionScorecard } from '../components/DivisionScorecard';
+import { ExpertiseHeatmap } from '../components/ExpertiseHeatmap';
 
 const STALENESS_STYLE: Record<Staleness, string> = {
   fresh: 'bg-archive-green/10 text-archive-green dark:bg-archive-green/30',
@@ -97,6 +98,7 @@ export default function DivisionsAnalytics() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="lg:col-span-2"><ExpertiseHeatmap /></div>
       <DivisionScorecard />
       <ChartCard
         title="Data freshness"

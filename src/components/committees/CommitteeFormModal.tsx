@@ -7,6 +7,7 @@ import {
   canDeleteCommittee,
 } from '../../lib/committees/permissions';
 import { useAuth } from '../../contexts/AuthContext';
+import { constituteCommittee, reconstituteCommittee, type Seat, type SeatInput, type TermInput } from '../../lib/committees/constitutionApi';
 import type { Committee } from '../../types';
 import type { SelectedMember } from './MemberPicker';
 import { friendlyError } from '../../lib/errors';
@@ -15,23 +16,30 @@ interface CommitteeFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   committee?: Committee | null;
+  /** With a committee: start a new term with new seats instead of editing details. */
+  reconstitute?: boolean;
 }
 
 const COMMITTEE_TYPES = ['Standing', 'AdHoc', 'Review', 'Advisory'] as const;
-const COMMITTEE_STATUSES = ['Active', 'Inactive'] as const;
+const SEAT_OF: Record<SelectedMember['role'], Seat> = { Member: 'MEMBER', Invitee: 'INVITEE', ExternalExpert: 'EXTERNAL_EXPERT' };
 
-export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeFormModalProps) {
+export function CommitteeFormModal({ isOpen, onClose, committee, reconstitute = false }: CommitteeFormModalProps) {
   const { staff, committeeMembers, refreshSlice } = useData();
   const { user } = useAuth();
 
-  const isEdit = !!committee;
+  const isEdit = !!committee && !reconstitute;
+  const withSeats = !isEdit;
 
   // --- Form State ---
   const [name, setName] = useState('');
   const [committeeType, setCommitteeType] = useState<'Standing' | 'AdHoc' | 'Review' | 'Advisory'>('Standing');
   const [mandate, setMandate] = useState('');
   const [formedDate, setFormedDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
+  const [orderRef, setOrderRef] = useState('');
+  const [quorumMin, setQuorumMin] = useState(2);
+  const [cadenceMonths, setCadenceMonths] = useState('');
+  const [signPolicy, setSignPolicy] = useState<'CHAIR_SECRETARY' | 'ALL_PRESENT'>('CHAIR_SECRETARY');
+  const [confidentiality, setConfidentiality] = useState<'institute' | 'members' | 'confidential'>('institute');
   const [chairpersonId, setChairpersonId] = useState('');
   const [secretaryId, setSecretaryId] = useState('');
   const [members, setMembers] = useState<SelectedMember[]>([]);
@@ -47,8 +55,7 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
       setName(committee.name || '');
       setCommitteeType(committee.committee_type || 'Standing');
       setMandate(committee.mandate || '');
-      setFormedDate(committee.formed_date || new Date().toISOString().slice(0, 10));
-      setStatus((committee.status as 'Active' | 'Inactive') || 'Active');
+      setFormedDate(reconstitute ? new Date().toISOString().slice(0, 10) : committee.formed_date || new Date().toISOString().slice(0, 10));
       setChairpersonId(committee.chairperson_id || '');
       setSecretaryId(committee.secretary_id || '');
 
@@ -71,25 +78,27 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
       setCommitteeType('Standing');
       setMandate('');
       setFormedDate(new Date().toISOString().slice(0, 10));
-      setStatus('Active');
       setChairpersonId('');
       setSecretaryId('');
       setMembers([]);
     }
+    setOrderRef('');
     setErrors({});
     setSubmitError(null);
     setShowDeleteConfirm(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only on open or id change; a data refresh must not wipe edits
-  }, [isOpen, committee?.id]);
+  }, [isOpen, committee?.id, reconstitute]);
 
   // --- Validation ---
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
     if (!name.trim()) newErrors.name = 'Committee name is required';
     if (!mandate.trim()) newErrors.mandate = 'Mandate is required';
-    if (!chairpersonId) newErrors.chairpersonId = 'Chairperson is required';
-    if (!secretaryId) newErrors.secretaryId = 'Secretary is required';
-    if (!formedDate) newErrors.formedDate = 'Formed date is required';
+    if (withSeats && !chairpersonId) newErrors.chairpersonId = 'Chairperson is required';
+    if (withSeats && !secretaryId) newErrors.secretaryId = 'Secretary is required';
+    if (withSeats && chairpersonId && chairpersonId === secretaryId) newErrors.secretaryId = 'Chair and secretary must differ';
+    if (!formedDate) newErrors.formedDate = 'Start date is required';
+    if (withSeats && !orderRef.trim()) newErrors.orderRef = 'Office order reference is required';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -101,53 +110,27 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
     setSubmitting(true);
     setSubmitError(null);
 
-    const payload = {
-      name: name.trim(),
-      committee_type: committeeType,
-      mandate: mandate.trim(),
-      chairperson_id: chairpersonId,
-      secretary_id: secretaryId,
-      status,
-      formed_date: formedDate,
-    };
-
     try {
-      let committeeId = committee?.id ?? '';
-
-      if (isEdit) {
+      if (isEdit && committee) {
         const { error } = await supabase!
           .from('committees')
-          .update(payload)
-          .eq('id', committee!.id);
+          .update({ name: name.trim(), committee_type: committeeType, mandate: mandate.trim() })
+          .eq('id', committee.id);
         if (error) throw error;
-        committeeId = committee!.id;
       } else {
-        const { data, error } = await supabase!
-          .from('committees')
-          .insert(payload)
-          .select('id')
-          .single();
-        if (error) throw error;
-        committeeId = data.id;
-      }
-
-      // Step 2: Persist committee members to committee_members table
-      // Delete all existing members for this committee, then re-insert
-      if (isEdit) {
-        await supabase!.from('committee_members').delete().eq('committee_id', committeeId);
-      }
-
-      // Insert all current members
-      if (members.length > 0) {
-        const memberRows = members.map(m => ({
-          committee_id: committeeId,
-          staff_id: m.staffId,
-          role: m.role,
-        }));
-        const { error: memberErr } = await supabase!
-          .from('committee_members')
-          .insert(memberRows);
-        if (memberErr) throw memberErr;
+        const seats: SeatInput[] = [
+          { staff_id: chairpersonId, seat: 'CHAIRPERSON' },
+          { staff_id: secretaryId, seat: 'MEMBER_SECRETARY' },
+          ...members
+            .filter(m => m.staffId !== chairpersonId && m.staffId !== secretaryId)
+            .map(m => ({ staff_id: m.staffId, seat: SEAT_OF[m.role] })),
+        ];
+        const term: TermInput = {
+          fromOn: formedDate, toOn: null, orderRef: orderRef.trim(), termsOfReference: mandate.trim(),
+          quorumMin, quorumNeedsChair: true, cadenceMonths: cadenceMonths ? Number(cadenceMonths) : null,
+        };
+        if (committee) await reconstituteCommittee(committee.id, term, seats);
+        else await constituteCommittee({ name: name.trim(), type: committeeType, confidentiality, signPolicy }, term, seats);
       }
 
       await refreshSlice?.('committees');
@@ -201,12 +184,13 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
     ) : null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={isEdit ? 'Edit Committee' : 'Create Committee'}>
+    <Modal isOpen={isOpen} onClose={onClose} title={isEdit ? 'Edit Committee' : committee ? 'Reconstitute Committee' : 'Create Committee'}>
       <div className="space-y-6">
         {/* --- Section 1: Basic Info --- */}
         <section>
           {sectionLabel('Basic Info')}
           <div className="space-y-4">
+            {!(committee && reconstitute) && (<>
             <div>
               <label className="block text-xs font-semibold text-text-muted mb-1">
                 Name <span className="text-danger">*</span>
@@ -234,6 +218,8 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
               </select>
             </div>
 
+            </>)}
+
             <div>
               <label className="block text-xs font-semibold text-text-muted mb-1">
                 Mandate <span className="text-danger">*</span>
@@ -248,38 +234,52 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
               {fieldError('mandate')}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-text-muted mb-1">
-                  Formed Date <span className="text-danger">*</span>
+            {withSeats && (
+              <div className="grid grid-cols-2 gap-4">
+                <label className="block text-xs font-semibold text-text-muted">
+                  Term starts <span className="text-danger">*</span>
+                  <input type="date" value={formedDate} onChange={e => setFormedDate(e.target.value)} className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none" />
+                  {fieldError('formedDate')}
                 </label>
-                <input
-                  type="date"
-                  value={formedDate}
-                  onChange={e => { setFormedDate(e.target.value); setErrors(prev => ({ ...prev, formedDate: '' })); }}
-                  className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none"
-                />
-                {fieldError('formedDate')}
+                <label className="block text-xs font-semibold text-text-muted">
+                  Office order ref. <span className="text-danger">*</span>
+                  <input type="text" value={orderRef} onChange={e => setOrderRef(e.target.value)} className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none" />
+                  {fieldError('orderRef')}
+                </label>
+                <label className="block text-xs font-semibold text-text-muted">
+                  Quorum (members)
+                  <input type="number" min={1} value={quorumMin} onChange={e => setQuorumMin(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none" />
+                </label>
+                <label className="block text-xs font-semibold text-text-muted">
+                  Meets every (months)
+                  <input type="number" min={1} value={cadenceMonths} onChange={e => setCadenceMonths(e.target.value)} placeholder="As needed" className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none" />
+                </label>
+                {!committee && (
+                  <>
+                    <label className="block text-xs font-semibold text-text-muted">
+                      Who signs minutes
+                      <select value={signPolicy} onChange={e => setSignPolicy(e.target.value as typeof signPolicy)} className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none">
+                        <option value="CHAIR_SECRETARY">Chair and member secretary</option>
+                        <option value="ALL_PRESENT">Every member present</option>
+                      </select>
+                    </label>
+                    <label className="block text-xs font-semibold text-text-muted">
+                      Who can see it
+                      <select value={confidentiality} onChange={e => setConfidentiality(e.target.value as typeof confidentiality)} className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none">
+                        <option value="institute">Whole institute</option>
+                        <option value="members">Members only</option>
+                        <option value="confidential">Confidential</option>
+                      </select>
+                    </label>
+                  </>
+                )}
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-muted mb-1">Status</label>
-                <select
-                  value={status}
-                  onChange={e => setStatus(e.target.value as typeof status)}
-                  className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none appearance-none"
-                >
-                  {COMMITTEE_STATUSES.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            )}
           </div>
         </section>
 
         {/* --- Section 2: Leadership --- */}
-        <section>
+        {withSeats && <section>
           {sectionLabel('Leadership')}
           <div className="space-y-4">
             <div>
@@ -316,13 +316,13 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
               {fieldError('secretaryId')}
             </div>
           </div>
-        </section>
+        </section>}
 
         {/* --- Section 3: Members --- */}
-        <section>
+        {withSeats && <section>
           {sectionLabel('Members')}
           <MemberPicker selected={members} onChange={setMembers} />
-        </section>
+        </section>}
 
         {/* --- Submit Error --- */}
         {submitError && (
@@ -380,7 +380,7 @@ export function CommitteeFormModal({ isOpen, onClose, committee }: CommitteeForm
               disabled={submitting}
               className="px-5 py-2 text-sm bg-terracotta text-ivory rounded-lg hover:bg-terracotta-hover transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Saving...' : isEdit ? 'Update' : 'Create'}
+              {submitting ? 'Saving...' : isEdit ? 'Update' : committee ? 'Start new term' : 'Create'}
             </button>
           </div>
         </div>
