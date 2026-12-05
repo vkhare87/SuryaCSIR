@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Building2, CheckCircle2, FolderKanban, Microscope, Search, Users,
+  AlertTriangle, ArrowRight, Building2, CheckCircle2, FolderKanban, Microscope, Search,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
@@ -10,7 +10,10 @@ import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
-import { divisionGreeting, needsAttention } from '../../lib/home/division';
+import { DivisionPeopleBlock } from '../../components/home/leaders/DivisionPeopleBlock';
+import { TechnologiesBlock } from '../../components/home/leaders/TechnologiesBlock';
+import { OutsideThreadsBlock } from '../../components/home/leaders/OutsideThreadsBlock';
+import { divisionGreeting, needsAttention, timeMoneyPct } from '../../lib/home/division';
 import { runDecisionPrecheck } from '../../lib/home/prechecks';
 import { decisionKey } from '../../lib/home/claimedKeys';
 import { friendlyError } from '../../lib/errors';
@@ -333,7 +336,7 @@ export function HoDView() {
           </Card>
 
           {/* HH7: Priorities I asked */}
-          <Card className="p-4 space-y-3">
+          <Card id="hod-priorities" className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                 Priorities I asked ({askedPriorities.length})
@@ -484,20 +487,47 @@ export function HoDView() {
               </p>
             ) : (
               <div className="space-y-2">
-                {projectExceptions.slice(0, 5).map(({ project, reasons }) => (
+                {projectExceptions.slice(0, 5).map(({ project, reasons }) => {
+                  const tm = timeMoneyPct(project, todayIso);
+                  const piUser = divStaff.find((s) => s.ID === project.piStaffId)?.user_id;
+                  return (
                   <div key={project.ProjectID} className="flex items-center justify-between gap-3 text-xs border-b border-border pb-2 last:border-0 last:pb-0">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <Link to={`/projects/${encodeURIComponent(project.ProjectID)}`} className="font-medium text-text hover:underline truncate block">
                         <span className="font-mono text-text-muted mr-1.5">{project.ProjectNo}</span>
                         {project.ProjectName}
                       </Link>
                       <span className="text-danger">{reasons.join(' · ')}</span>
+                      {(tm.time !== null || tm.money !== null) && (
+                        <div className="grid grid-cols-[3rem_1fr_2.5rem] items-center gap-x-2 gap-y-0.5 max-w-xs font-mono text-[11px] text-text-muted">
+                          {([['time', tm.time], ['money', tm.money]] as const).map(([k, v]) => (
+                            <div key={k} className="contents">
+                              <span>{k}</span>
+                              <span className="h-1.5 rounded bg-border overflow-hidden">
+                                <span className={`block h-full ${k === 'money' && v !== null && tm.time !== null && v > tm.time ? 'bg-danger' : 'bg-brand-blue'}`} style={{ width: `${v ?? 0}%` }} />
+                              </span>
+                              <span>{v === null ? '—' : `${v}%`}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <Link to={`/projects/${encodeURIComponent(project.ProjectID)}`} className="text-text-muted hover:text-text shrink-0">
-                      Open file
-                    </Link>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <Link to={`/projects/${encodeURIComponent(project.ProjectID)}`} className="text-text-muted hover:text-text">
+                        Open file
+                      </Link>
+                      {piUser && piUser !== user?.id && (
+                        <button type="button" onClick={() => {
+                          setPinAssignee(piUser);
+                          setPinTitle(`Project ${project.ProjectNo}: ${reasons[0] ?? 'needs attention'}`);
+                          setPinOpen(true);
+                          document.getElementById('hod-priorities')?.scrollIntoView({ behavior: 'smooth' });
+                        }} className="text-terracotta hover:underline">Pin to PI</button>
+                      )}
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
                 {divProjects.length > projectExceptions.length && (
                   <p className="text-xs text-text-muted font-mono tabular-nums pt-1">
                     {divProjects.length - projectExceptions.length} others on track ·{' '}
@@ -510,16 +540,7 @@ export function HoDView() {
 
           {/* People, Instruments, Committees */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-                  <Users size={13} /> People
-                </h2>
-                <Link to="/staff" className="text-xs text-text-muted hover:text-text hover:underline">Directory</Link>
-              </div>
-              <p className="text-lg font-mono tabular-nums text-text">{divStaff.length}</p>
-              <p className="text-xs text-text-muted">Verified staff in division scope</p>
-            </Card>
+            <DivisionPeopleBlock divisions={divCodes} projects={divProjects} staff={divStaff} todayIso={todayIso} />
 
             <Card className="p-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -531,9 +552,18 @@ export function HoDView() {
               <p className="text-lg font-mono tabular-nums text-text">
                 {downEquipment.length} <span className="text-xs font-sans text-text-muted">down / {divEquipment.length} total</span>
               </p>
-              <p className="text-xs text-text-muted">
-                {downEquipment.length === 0 ? 'All division instruments operational.' : 'Review down instruments in Facilities.'}
-              </p>
+              {downEquipment.length === 0 ? (
+                <p className="text-xs text-text-muted">All division instruments operational.</p>
+              ) : (
+                <ul className="space-y-1 text-xs">
+                  {downEquipment.slice(0, 5).map((e) => (
+                    <li key={e.UInsID} className="flex items-center gap-1.5 text-danger">
+                      <AlertTriangle size={11} />
+                      <Link to={`/facilities/${encodeURIComponent(e.UInsID)}`} className="truncate hover:underline">{e.Name}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Card>
 
             <Card className="p-4 space-y-2">
@@ -548,6 +578,11 @@ export function HoDView() {
               </p>
               <p className="text-xs text-text-muted">Committee schedules and action items</p>
             </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <TechnologiesBlock divisions={divCodes} />
+            <OutsideThreadsBlock divisions={divCodes} todayIso={todayIso} />
           </div>
 
           <DivisionUpwardReportCard divisionCode={primaryDiv} todayIso={todayIso} />

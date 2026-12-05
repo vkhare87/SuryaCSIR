@@ -9,6 +9,7 @@ import { QuestionsForMeBlock } from './common/QuestionsForMeBlock';
 import { MyCommitteesBlock } from './common/MyCommitteesBlock';
 import { LettersToAnswerBlock } from './common/LettersToAnswerBlock';
 import { MyBookingsBlock } from './common/MyBookingsBlock';
+import { ReportInputsBlock } from './common/ReportInputsBlock';
 
 export function CommonDesk() {
   const { commonDeskCollapsed, toggleCommonDesk, rankedActions } = useHome();
@@ -73,6 +74,7 @@ export function CommonDesk() {
       <MyCommitteesBlock />
       <LettersToAnswerBlock />
       <MyBookingsBlock />
+      <ReportInputsBlock />
     </aside>
   );
 }

@@ -13,6 +13,7 @@ import {
   registerVisitor,
   requestNoDues,
   signNoDues,
+  submitPrivateGrievance,
   type CampusRequest,
   type NoDuesClearance,
   type NoDuesDesk,
@@ -38,6 +39,8 @@ export function ServicesPanel({ userId, userName, myDesks, isHod, todayIso }: Pr
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cKind, setCKind] = useState<CampusRequest['kind']>('VEHICLE');
+  const [griev, setGriev] = useState('');
+  const [grievDone, setGrievDone] = useState(false);
   const [cOn, setCOn] = useState('');
   const [cDetails, setCDetails] = useState('');
   const [note, setNote] = useState<Record<string, string>>({});
@@ -99,6 +102,22 @@ export function ServicesPanel({ userId, userName, myDesks, isHod, todayIso }: Pr
   return (
     <div className="space-y-4">
       {err && <p className="text-xs text-error-crimson">{err}</p>}
+
+      <Card className="p-4 space-y-2">
+        <h2 className={h2}>Raise a private grievance</h2>
+        <p className="text-xs text-text-muted">Only the grievance desk and the Director see it. Anyone you name never sees it.</p>
+        {grievDone ? (
+          <p className="text-xs text-archive-green">Sent. You get a notice when a reviewer picks it up.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <input value={griev} onChange={(e) => setGriev(e.target.value)} placeholder="What is wrong? (at least 10 characters)"
+              aria-label="Grievance" className={`${input} flex-1 min-w-48`} />
+            <button type="button" disabled={busy || griev.trim().length < 10}
+              onClick={() => void run(async () => { await submitPrivateGrievance('General', griev.trim()); setGriev(''); setGrievDone(true); })}
+              className={`${btn} text-text hover:bg-surface-hover disabled:opacity-50`}>Send privately</button>
+          </div>
+        )}
+      </Card>
 
       <Card className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">

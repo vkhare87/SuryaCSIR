@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Ticket as TicketIcon, CalendarDays, UserCog, UserCheck,
   ScanText, Sparkles, Share2, Microscope, SlidersHorizontal, Inbox, Gauge,
   Lightbulb, Link2, Scale, ClipboardList, TrendingUp, GraduationCap, Compass,
-  ShieldCheck, Wrench, DoorOpen, Layers, FileCheck2, Stamp, ServerCog,
+  ShieldCheck, Wrench, DoorOpen, FileCheck2, Stamp, ServerCog,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -68,7 +68,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/partnerships', label: 'Partnerships',      icon: Handshake,      keywords: ['mou', 'tech transfer', 'industry'] },
       { path: '/rnd-monitor',  label: 'R&D Monitor',       icon: Activity,       keywords: ['tracking', 'metrics'] },
       { path: '/portfolio',    label: 'Project Portfolio', icon: Gauge,          keywords: ['director', 'funding', 'overview'] },
-      { path: '/depth',        label: 'Role Depth Hub',    icon: Layers,         keywords: ['trl', 'technologies', 'faults', 'no-dues', 'mfa', 'health'] },
       { path: '/lessons',      label: 'Lessons Learned',   icon: Lightbulb,      keywords: ['closure', 'memory'] },
     ],
   },

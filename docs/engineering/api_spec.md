@@ -787,3 +787,21 @@ Desk officers are rows in `module_desks` (`rooms`, `hospitality`, `safety`, `lib
 | `extension_caller_decides` | `p_engagement_id` | `boolean` | Caller-scoped: PI or division head of THIS engagement's project, Director, HRAdmin, admins; never the person |
 | `extension_answer` | `(p_engagement_id, p_answer, p_note)` | `void` | `extension_caller_decides`. `EXTEND` / `END` for the current `to_on`; notifies the person (PJ4) |
 | `extension_sweep` | `()` | `integer` | pg_cron `extension-sweep` 02:20 daily (or an admin). Unanswered engagements ending within 90 days: notifies the PI at the 90 / 60 / 30-day bands, and the HoD at 30; once per band |
+
+### Phase 6 Leader RPCs (`20261205000201`–`20261205000202`)
+
+Internal helper `caller_is_in_division(div)` (EXECUTE revoked): the division's head, a staff member of that division, Director, PME, admins. `technologies`, `technology_events`, `outside_threads`, `outside_contacts` have no client write grants; the RPCs below are the only write path. Outside-contact notes are readable by the same people as the helper.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `technology_create` | `(p_title, p_division, p_lead_staff_id, p_thrust, p_trl)` | `uuid` | `caller_is_in_division`; TRL 1–9 (HH5) |
+| `technology_log_step` | `(p_technology_id, p_kind, p_note, p_new_trl, p_evidence_document_id)` | `uuid` | Was any Scientist; now `caller_is_in_division`. A TRL step needs evidence; `TRANSFER` marks the technology transferred |
+| `outside_thread_create` / `outside_thread_update` | `(p_partner, p_type, p_division, p_purpose, p_next_step, p_next_step_by, p_due)` / `(p_id, p_stage, p_next_step, p_next_step_by, p_due)` | `uuid` / `void` | `caller_is_in_division`; `CLOSED` stage closes the thread (HH6) |
+| `outside_contact_log` | `(p_thread_id, p_kind, p_summary, p_on_date)` | `uuid` | Was any of several roles on any thread; now `caller_is_in_division` of the thread. No future dates; moves `last_contact_on` |
+| `division_report_assemble` | `(p_division_code, p_kind, p_period_from, p_period_to, p_due_on)` | `uuid` | Division head, Director, PME, admins. Adds the period's project reports, technology steps and outside contacts; asks each division staff member with a login for an input (HH4) |
+| `division_report_input_done` | `p_report_id` | `void` | The staff member, for their own open input |
+| `division_report_nudge` | `p_report_id` | `integer` | Division head, Director, admins. One notice per day to each staff member whose input is not in |
+| `director_watch_unpin` | `p_id` | `void` | Director, MasterAdmin. A Watch button on project and staff pages pins and unpins (DH13) |
+| `director_briefing` | `p_since date` | `TABLE(kind, title, at, link)` | Director, admins. HQ letters, active projects past their end date, safety incidents, new private grievances (count only, never ones naming the caller) |
+| `succession_note_set` | `(p_staff_id, p_successor_staff_id, p_note)` | `void` | Director, HRAdmin, admins. Upserts `succession_notes` (DH9) |
+| `director_look_ahead` | `p_months integer` | `TABLE(kind, on_date, title, ref, link, flags)` | Director, admins. Project closures, scheduled committee meetings, retirements (DOB + 60) flagged `SOLE_EXPERT` / `NO_SUCCESSOR`. The hand-over pack PDF (DH8) is built in the browser from this, open decisions, HQ letters and the watch list |

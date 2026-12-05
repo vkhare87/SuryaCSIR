@@ -19,6 +19,8 @@ export const deskDone = (c: NoDuesClearance, d: NoDuesDesk) =>
 export const fetchClearances = () =>
   select<NoDuesClearance>('no_dues_clearances', '*', (q) => q.order('created_at', { ascending: false }).limit(50));
 export const requestNoDues = () => call('no_dues_request');
+export const submitPrivateGrievance = (category: string, summary: string) =>
+  call('private_grievance_submit', { p_category: category, p_summary: summary, p_against_user_id: null });
 export const signNoDues = (id: string, desk: NoDuesDesk) => call('no_dues_signoff', { p_clearance_id: id, p_desk: desk });
 
 export interface CampusRequest {

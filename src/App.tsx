@@ -50,7 +50,6 @@ const RoomsAdmin        = lazy(() => import('./pages/committees/RoomsAdmin'));
 const VerifySignature   = lazy(() => import('./pages/verify/VerifySignature'));
 const OperationsDesk    = lazy(() => import('./pages/desk/OperationsDesk'));
 const GeneralMeetings   = lazy(() => import('./pages/GeneralMeetings'));
-const RoleDepthHub      = lazy(() => import('./pages/depth/RoleDepthHub'));
 const Recruitment       = lazy(() => import('./pages/Recruitment'));
 const DataManagement    = lazy(() => import('./pages/DataManagement'));
 const AccessRequests    = lazy(() => import('./pages/AccessRequests'));
@@ -226,7 +225,8 @@ function App() {
             <Route path="/verify" element={<ProtectedRoute accessPath="/verify"><VerifySignature /></ProtectedRoute>} />
             <Route path="/desk" element={<ProtectedRoute accessPath="/desk"><OperationsDesk /></ProtectedRoute>} />
             <Route path="/meetings" element={<ProtectedRoute accessPath="/meetings"><GeneralMeetings /></ProtectedRoute>} />
-            <Route path="/depth" element={<ProtectedRoute accessPath="/depth"><RoleDepthHub /></ProtectedRoute>} />
+            {/* Phase 6: the Role Depth Hub moved onto the HoD, Director, technician and profile pages. */}
+            <Route path="/depth" element={<Navigate to="/" replace />} />
             {/* Helpdesk — specific routes first (Pitfall 6) */}
             <Route path="/helpdesk/new" element={<ProtectedRoute accessPath="/helpdesk"><TicketForm /></ProtectedRoute>} />
             <Route path="/helpdesk/:id" element={<ProtectedRoute accessPath="/helpdesk"><TicketDetail /></ProtectedRoute>} />

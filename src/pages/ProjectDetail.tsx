@@ -25,6 +25,7 @@ import { needsLegacyCompletion } from '../lib/projects/legacy';
 import { loadProjectFile } from '../lib/projects/projectFileApi';
 import { PacksPanel } from '../components/projects/PacksPanel';
 import { StageGatePanel } from '../components/projects/StageGatePanel';
+import { WatchButton } from '../components/home/leaders/WatchButton';
 import { friendlyError } from '../lib/errors';
 import type { ProjectFile } from '../types/projectFile';
 import { parseDate, diffInDays, isWithinMonths } from '../utils/dateUtils';
@@ -515,6 +516,7 @@ export default function ProjectDetail() {
         onBack={goBack}
         askAbout={{ type: 'project', id: project.ProjectID }}
         actions={<>
+          <WatchButton tag="PROJECT" subjectType="project" subjectId={project.ProjectID} title={`${project.ProjectNo} ${project.ProjectName}`} />
           <RequestUpdateButton
             domain="projects"
             recordRef={project.ProjectID}

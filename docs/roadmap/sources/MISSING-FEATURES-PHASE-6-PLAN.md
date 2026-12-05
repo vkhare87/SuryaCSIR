@@ -82,3 +82,15 @@ Migration `20261205000202_director_reads.sql`:
 - **Grounded RAG reply drafts for HQ letters (DH5):** the RAG host is not up.
 - **Per-HoD queue depth and median answer time on the Director home (DH1):** `my_decisions` is caller-scoped; needs its own read. Later.
 - **Idle instruments, `briefing_matters` nightly sweep:** the briefing reads live data; no sweep needed yet.
+
+## As built (2026-12-05)
+
+- Migrations `20261205000201_division_records.sql` (Parts A, B) and `20261205000202_director_reads.sql` (Part D). Write grants on the four technology / outside-thread tables were revoked as well.
+- Staff can now read their own `division_report_inputs` rows, and mark them in from a "Division report inputs" block on the common desk.
+- The briefing does not list decisions older than 7 days: the Director's decisions are already on the home page.
+- Time-used vs money-used bars use `StartDate` / `CompletioDate` and the cost text columns (`timeMoneyPct` in `src/lib/home/division.ts`).
+- `/depth` redirects to `/`. The private grievance form moved to the desk Services tab; the expertise heat map already lives on Divisions Analytics.
+
+## Final gate
+
+- [x] Lint, build, tests (212 files, 1,588 tests), security audit green; `role_features.md` regenerated (Role Depth Hub removed); `api_spec.md` Phase 6 table.
