@@ -18,6 +18,11 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.caller_is_in_division(text) FROM PUBLIC, anon, authenticated;
 
+-- RLS has only read policies on these tables, so direct writes were already refused; the RPCs are the
+-- only write path. Remove the default write grants too, so that stays true if a policy is added later.
+REVOKE INSERT, UPDATE, DELETE ON public.technologies, public.technology_events, public.outside_threads, public.outside_contacts
+    FROM authenticated, anon;
+
 -- Policies cannot call a revoked helper as the client, so the read policy spells the same rule out.
 DROP POLICY IF EXISTS outside_contacts_read ON public.outside_contacts;
 CREATE POLICY outside_contacts_read ON public.outside_contacts FOR SELECT TO authenticated USING (
@@ -281,6 +286,18 @@ BEGIN
     RETURN v_id;
 END;
 $$;
+
+-- Staff see their own input requests (was: only the report's division head, Director, PME).
+DROP POLICY IF EXISTS division_report_inputs_read ON public.division_report_inputs;
+CREATE POLICY division_report_inputs_read ON public.division_report_inputs
+    FOR SELECT TO authenticated
+    USING (
+        staff_id IN (SELECT s."ID" FROM public.staff s WHERE s.user_id = (SELECT auth.uid()))
+        OR EXISTS (
+            SELECT 1 FROM public.division_reports dr
+             WHERE dr.id = division_report_inputs.report_id
+               AND (dr.created_by = (SELECT auth.uid()) OR dr.division_code = ANY(public.caller_division_codes())
+                    OR public.has_any_role(ARRAY['Director', 'PME', 'MasterAdmin']))));
 
 -- The staff member says their input is in.
 CREATE OR REPLACE FUNCTION public.division_report_input_done(p_report_id uuid)

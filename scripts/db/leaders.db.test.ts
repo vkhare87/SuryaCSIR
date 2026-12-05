@@ -47,6 +47,8 @@ describe('division records (HH5, HH6)', () => {
     expect((await q(db, U.out, `SELECT 1 FROM public.outside_contacts`)).rows.length).toBe(0);
     expect((await q(db, U.hod, `SELECT 1 FROM public.outside_contacts`)).rows.length).toBe(1);
     await q(db, U.hod, `SELECT public.outside_thread_update('${th}', 'TALKS', 'Draft MoU', 'THEM')`);
+    await expect(q(db, U.out, `INSERT INTO public.technologies (title, division_code) VALUES ('x', 'D1')`)).rejects.toThrow(/permission denied/);
+    await expect(q(db, U.sci, `UPDATE public.outside_threads SET stage = 'SIGNED' WHERE id = '${th}'`)).rejects.toThrow(/permission denied/);
     expect((await db.query<{ stage: string }>(`SELECT stage FROM public.outside_threads WHERE id = '${th}'`)).rows[0].stage).toBe('TALKS');
   });
 });
