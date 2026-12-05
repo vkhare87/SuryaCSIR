@@ -76,7 +76,8 @@ describe('Stage 5 database layer', () => {
       U.pj1,
       `SELECT public.project_leave_apply('CL', CURRENT_DATE + 2, CURRENT_DATE + 3, 'Personal work') AS id`,
     );
-    await q(db, U.hod1, `SELECT public.project_leave_decide('${l1.rows[0].id}', 'APPROVED')`);
+    // Phase 5 (PJ2): only the project PI, division head, Director or HR decide; PI path is in roleHomesSecurity.db.test.ts.
+    await q(db, U.dir, `SELECT public.project_leave_decide('${l1.rows[0].id}', 'APPROVED')`);
     const lRow = await db.query<{ status: string; days_count: number }>(`SELECT status, days_count FROM public.project_leave_requests WHERE id = '${l1.rows[0].id}'`);
     expect(lRow.rows[0].status).toBe('APPROVED');
     expect(lRow.rows[0].days_count).toBe(2);

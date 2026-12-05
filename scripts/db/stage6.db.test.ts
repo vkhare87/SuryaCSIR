@@ -76,7 +76,8 @@ describe('Stage 6 database layer', () => {
   });
 
   it('6.2 ST3/ST4: private grievance is hidden from named party and supervisor meetings log cleanly', async () => {
-    await q(db, U.stu, `SELECT public.supervisor_meeting_log(CURRENT_DATE, 'Reviewed thesis chapter 2', 'Run XRD')`);
+    // Phase 5 (ST3): a student needs a linked PhD record; the full flow is in roleHomesSecurity.db.test.ts.
+    await expect(q(db, U.stu, `SELECT public.supervisor_meeting_log(CURRENT_DATE, 'Reviewed thesis chapter 2', 'Run XRD')`)).rejects.toThrow(/not linked/);
 
     const gRes = await q<{ id: string }>(
       db,
