@@ -10,15 +10,21 @@ import {
   type DirectorWatchRow,
   type DivisionReportRow,
 } from '../../../lib/home/stage5Api';
+import { fetchReportInputs, nudgeReport, type ReportInput } from '../../../lib/home/leadersApi';
+import { downloadLetter } from '../../../lib/pdf/downloadLetter';
 
 export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionCode: string; todayIso: string }) {
   const [reports, setReports] = useState<DivisionReportRow[]>([]);
+  const [inputs, setInputs] = useState<ReportInput[]>([]);
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
 
   const load = useCallback(async () => {
     if (!divisionCode) return;
     try {
-      setReports(await fetchDivisionReports(divisionCode));
+      const r = await fetchDivisionReports(divisionCode);
+      setReports(r);
+      setInputs(await fetchReportInputs(r.map((x) => x.id)));
     } catch {
       // ignore offline
     }
@@ -60,6 +66,7 @@ export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionC
           </button>
         </div>
       </div>
+      {msg && <p className="text-xs text-text-muted">{msg}</p>}
       {reports.length === 0 ? (
         <p className="text-xs text-text-muted">No upward reports assembled yet for {divisionCode}.</p>
       ) : (
@@ -69,7 +76,25 @@ export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionC
               <span>
                 <span className="font-mono text-text-muted mr-2">{r.kind}</span>
                 {r.period_from} → {r.period_to} · <span className="font-mono">{r.status}</span>
+                {(() => {
+                  const mine = inputs.filter((i) => i.report_id === r.id);
+                  return mine.length > 0 && (
+                    <span className="font-mono text-text-muted"> · {mine.filter((i) => i.received_at).length} of {mine.length} inputs in</span>
+                  );
+                })()}
               </span>
+              <span className="flex items-center gap-1.5 shrink-0">
+              <button type="button" onClick={() => void downloadLetter({
+                recordNo: `${r.division_code}-${r.kind}-${r.period_to}`, date: todayIso, title: `Division ${r.division_code} ${r.kind.toLowerCase()} report`,
+                body: r.body_markdown, verifyCode: null,
+              })} className="px-2 py-0.5 rounded border border-border text-[11px] text-text">PDF</button>
+              {r.status === 'DRAFT' && inputs.some((i) => i.report_id === r.id && !i.received_at) && (
+                <button type="button" disabled={busy} onClick={async () => {
+                  setMsg('');
+                  try { const n = await nudgeReport(r.id); setMsg(n > 0 ? `Nudged ${n} people.` : 'Everyone was already nudged today.'); }
+                  catch (e) { setMsg(e instanceof Error ? e.message : 'Could not nudge'); }
+                }} className="px-2 py-0.5 rounded border border-border text-[11px] text-text">Nudge</button>
+              )}
               {r.status === 'DRAFT' && (
                 <button
                   type="button"
@@ -88,6 +113,7 @@ export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionC
                   <Send size={11} /> Send
                 </button>
               )}
+              </span>
             </li>
           ))}
         </ul>

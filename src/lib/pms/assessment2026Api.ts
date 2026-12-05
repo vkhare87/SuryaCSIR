@@ -61,14 +61,23 @@ export async function loadPanelScore(reportId: string): Promise<PmsPanelScore | 
 export interface PanelScoreInput {
   score: number; reasonsForOutstanding: string; reasonsBelowThreshold: string; suggestions: string;
   penPicture: PenPicture; integrity: string; adverseRemarks: string; criticalAssessment: string; quorumPresent: number;
+  signedScanPath?: string | null;
 }
 /** penPicture.narrative is Part III's "Remarks by Evaluation Committee". */
 export const recordPanelScore = (reportId: string, x: PanelScoreInput) => rpc('pms_record_panel_score', {
   p_report_id: reportId, p_score: x.score, p_reasons_outstanding: x.reasonsForOutstanding, p_reasons_below: x.reasonsBelowThreshold,
   p_suggestions: x.suggestions, p_pen_picture: { ratings: x.penPicture.ratings }, p_integrity: x.integrity,
   p_adverse_remarks: x.adverseRemarks, p_critical_assessment: x.criticalAssessment, p_remarks: x.penPicture.narrative,
-  p_quorum_present: x.quorumPresent, p_signed_scan_path: null,
+  p_quorum_present: x.quorumPresent, p_signed_scan_path: x.signedScanPath ?? null,
 });
+
+/** Upload the signed Part III sheet; the Reporting Officer may write <report>/panel_scan_* (20261203000003). */
+export async function uploadPanelScan(reportId: string, file: File): Promise<string> {
+  const path = `${reportId}/panel_scan_${Date.now()}_${file.name}`;
+  const { error } = await client().storage.from('annexures').upload(path, file);
+  if (error) throw error;
+  return path;
+}
 
 /** The guideline's 15 pen-picture items, grouped for PenPictureForm (pms_pen_picture_items). */
 export async function loadPenPictureGroups(scale: string[]): Promise<PenPictureGroup[]> {

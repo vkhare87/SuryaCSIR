@@ -11,7 +11,8 @@ import { PEN_PICTURE_SCALE_2026 } from '../../lib/pms/proforma2026';
 import type { PenPictureGroup } from '../../lib/pms/annexureSpecs';
 import { ReportItemsPanel } from './ReportItemsPanel';
 import { getGrade, requiresBelowThresholdReasons, requiresOutstandingReasons } from '../../lib/pms/scoring';
-import { finalize2026, loadPanelScore, loadPenPictureGroups, recordPanelScore } from '../../lib/pms/assessment2026Api';
+import { finalize2026, loadPanelScore, loadPenPictureGroups, recordPanelScore, uploadPanelScan } from '../../lib/pms/assessment2026Api';
+import { MAX_ANNEXURE_BYTES } from '../../lib/pms/constants';
 import { friendlyError } from '../../lib/errors';
 import type { EcAction, PenPicture, PMSReport, PmsPanelScore } from '../../types/pms';
 
@@ -46,17 +47,21 @@ export function PanelScore2026({ report }: { report: PMSReport }) {
   const [pen, setPen] = useState<PenPicture>({ ratings: {}, narrative: '' });
   const [groups, setGroups] = useState<PenPictureGroup[]>([]);
   const [busy, setBusy] = useState(false);
+  const [scan, setScan] = useState<File | null>(null);
   useEffect(() => { loadPenPictureGroups(PEN_PICTURE_SCALE_2026).then(setGroups).catch(e => push(friendlyError(e), 'error')); }, [push]);
   const score = Number(f.score);
   const scored = f.score !== '' && Number.isInteger(score);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (scan && scan.size > MAX_ANNEXURE_BYTES) { push('Files must be 10 MB or smaller.', 'error'); return; }
     setBusy(true);
     try {
+      const signedScanPath = scan ? await uploadPanelScan(report.id, scan) : null;
       await recordPanelScore(report.id, {
         score, reasonsForOutstanding: f.out, reasonsBelowThreshold: f.below, suggestions: f.sugg, penPicture: pen,
         integrity: f.integrity, adverseRemarks: f.adverse ? f.adverseText : '', criticalAssessment: f.critical, quorumPresent: Number(f.quorum),
+        signedScanPath,
       });
       await refreshData();
       push('Panel score recorded; the report goes to the Empowered Committee', 'success');
@@ -107,6 +112,9 @@ export function PanelScore2026({ report }: { report: PMSReport }) {
             </Field>
             {f.adverse && <Field label="If yes, give details"><textarea rows={2} required value={f.adverseText} onChange={e => setF({ ...f, adverseText: e.target.value })} className={area} /></Field>}
             <Field label="F. Critical assessment of the scientist"><textarea rows={3} value={f.critical} onChange={e => setF({ ...f, critical: e.target.value })} className={area} /></Field>
+            <Field label="Signed Part III sheet (optional; PDF or image, up to 10 MB)">
+              <input type="file" accept=".pdf,image/jpeg,image/png" onChange={e => setScan(e.target.files?.[0] ?? null)} className="text-sm text-text" />
+            </Field>
             <Button type="submit" disabled={busy}>{busy ? 'Recording…' : 'Record the panel score'}</Button>
           </form>
         </Card>

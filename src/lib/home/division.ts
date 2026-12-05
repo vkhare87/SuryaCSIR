@@ -29,6 +29,18 @@ export function needsAttention(project: Project, todayIso: string): ProjectAtten
   return { attention: reasons.length > 0, reasons };
 }
 
+/** Share of the project's time gone and of its money spent, each 0-100 (null when the dates or cost are missing). */
+export function timeMoneyPct(project: Project, todayIso: string): { time: number | null; money: number | null } {
+  const start = Date.parse(project.StartDate);
+  const end = Date.parse(project.CompletioDate);
+  const now = Date.parse(todayIso);
+  const time = Number.isFinite(start) && Number.isFinite(end) && end > start
+    ? Math.round(Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100))) : null;
+  const sanctioned = parseCost(project.SanctionedCost);
+  const money = sanctioned > 0 ? Math.round(Math.min(100, (parseCost(project.UtilizedAmount) / sanctioned) * 100)) : null;
+  return { time, money };
+}
+
 export function divisionGreeting(
   headName: string | null | undefined,
   divCode: string | null | undefined,

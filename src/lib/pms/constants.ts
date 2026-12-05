@@ -1,4 +1,4 @@
-import type { CommitteeTier, PmsTrack, ReportStatus, SectionKey, StandardSectionKey } from '../../types/pms';
+import type { CommitteeTier, EcAction, PmsTrack, ReportStatus, SectionKey, StandardSectionKey } from '../../types/pms';
 
 export const SECTION_KEYS: StandardSectionKey[] = [
   'summary',
@@ -170,3 +170,12 @@ export const EVALUATION_DIMENSIONS: { key: string; label: string; description: s
   { key: 'international_awards', label: 'International Recognition', description: 'Fellowships, awards, honors at international level' },
   { key: 'leadership',           label: 'Leadership & Admin',        description: 'Administrative roles, committee service' },
 ];
+
+export const EC_ACTION_LABEL: Record<EcAction, string> = {
+  CONCUR: 'concurred',
+  UPGRADE: 'upgraded',
+  DOWNGRADE: 'downgraded',
+};
+
+/** Largest annexure file the client will upload (PMS 2026, D3). */
+export const MAX_ANNEXURE_BYTES = 10 * 1024 * 1024;

@@ -21,7 +21,7 @@ const routes = [...readFileSync(join(SRC, 'App.tsx'), 'utf8').matchAll(/<Route p
 
 const LINK_RE = /['"`](\/[a-z][a-z0-9/_:?=&${}.-]*)['"`]/g;
 // Path fragments used in startsWith/endsWith checks, not link targets.
-const NOT_LINKS = new Set(['/admin/', '/meetings', '/actions']);
+const NOT_LINKS = new Set(['/admin/', '/meetings', '/actions', '/members', '/timeline']);
 
 describe('in-app links', () => {
   it('every hardcoded link targets a registered route', () => {

@@ -8,6 +8,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useProfile } from '../contexts/ProfileContext';
 import { useToast } from '../contexts/ToastContext';
 import { Card, Badge } from '../components/ui/Cards';
+import { WatchButton } from '../components/home/leaders/WatchButton';
+import { MfaEnrollmentCard } from '../components/auth/MfaEnrollmentCard';
 import { Button } from '../components/ui/Button';
 import { DocumentPanel } from '../components/ui/DocumentPanel';
 import { Dossier } from '../components/layout/Dossier';
@@ -256,6 +258,7 @@ export default function StaffDetail() {
 
   const aside = (
     <>
+      {isOwn && <MfaEnrollmentCard />}
       <Card className="border-t-4 border-t-terracotta flex flex-col pt-8">
         <div className="flex flex-col items-center text-center space-y-4">
           <div className="w-24 h-24 rounded-full bg-surface-hover flex items-center justify-center text-3xl font-bold text-terracotta ring-2 ring-border">
@@ -409,6 +412,7 @@ export default function StaffDetail() {
         actions={
           <>
             <RelatedRail sections={rail} />
+            {!isOwn && <WatchButton tag="PEOPLE" subjectType="staff" subjectId={member.ID} title={member.Name} />}
             <button className={btn} disabled={!facts} onClick={() => void downloadPdf('cv')}><FileDown size={14} /> CV</button>
             <button className={btn} disabled={!facts} onClick={() => void downloadPdf('nomination')}><FileDown size={14} /> Nomination brief</button>
             {dossier && <button className={btn} onClick={downloadBrief}><FileDown size={14} /> Brief</button>}

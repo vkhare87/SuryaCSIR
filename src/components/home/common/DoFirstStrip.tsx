@@ -3,18 +3,32 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Check, Eye, Flag } from 'lucide-react';
 import { useHome } from '../../../contexts/HomeContext';
 import { Card } from '../../ui/Cards';
-import { priorityDone, priorityPushBack, prioritySeen } from '../../../lib/home/stage3Api';
+import { noticeMarkRead, priorityDone, priorityPushBack, prioritySeen } from '../../../lib/home/stage3Api';
 
 export function DoFirstStrip() {
-  const { priorities = [], refreshHome } = useHome();
+  const { priorities = [], notices = [], refreshHome } = useHome();
   const [pushId, setPushId] = useState<string | null>(null);
   const [pushReason, setPushReason] = useState('');
   const [pushDate, setPushDate] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  // Rule: with no open priority, block 3 is not rendered
-  if (priorities.length === 0) return null;
+  const toAck = notices.filter((n) => n.must_ack && !n.acked_at && !n.superseded_by);
+  // Rule: with no open priority and no notice to acknowledge, block 3 is not rendered
+  if (priorities.length === 0 && toAck.length === 0) return null;
+
+  const handleAck = async (id: string) => {
+    setBusyId(id);
+    setErr(null);
+    try {
+      await noticeMarkRead(id, true);
+      await refreshHome();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Failed to acknowledge');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const shown = priorities.slice(0, 3);
 
@@ -65,7 +79,7 @@ export function DoFirstStrip() {
     <Card className="p-4 space-y-3 border-2 border-turmeric">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-turmeric flex items-center gap-1.5">
-          <Flag size={13} /> Do first ({priorities.length})
+          <Flag size={13} /> Do first ({priorities.length + toAck.length})
         </h2>
         <span className="text-[11px] text-text-muted font-mono tabular-nums">Max 3 pinned</span>
       </div>
@@ -166,6 +180,26 @@ export function DoFirstStrip() {
           </li>
         ))}
       </ul>
+
+      {toAck.length > 0 && (
+        <ul className="space-y-1.5">
+          {toAck.slice(0, 3).map((n) => (
+            <li key={n.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-text truncate">
+                Acknowledge {n.notice_no}: {n.title}{n.ack_by ? ` (by ${n.ack_by})` : ''}
+              </span>
+              <button
+                type="button"
+                disabled={busyId === n.id}
+                onClick={() => handleAck(n.id)}
+                className="shrink-0 px-2 py-0.5 rounded border border-border text-[11px] text-terracotta hover:bg-surface-hover"
+              >
+                Acknowledge
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

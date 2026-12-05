@@ -1,13 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import { useData } from '../../../contexts/DataContext';
 import { useHome } from '../../../contexts/HomeContext';
+import { fetchDeskOfficers } from '../../../lib/desk/deskApi';
 
 export function PeopleBlock() {
   const { staff } = useData();
   const { ownStaff } = useHome();
   const [query, setQuery] = useState('');
+  const [officers, setOfficers] = useState<{ desk: string; user_id: string }[]>([]);
+
+  useEffect(() => {
+    fetchDeskOfficers(['safety', 'gate']).then(setOfficers, () => setOfficers([]));
+  }, []);
+
+  const emergency = useMemo(() => officers.flatMap((o) => {
+    const s = staff.find((m) => m.user_id === o.user_id);
+    return s ? [{ key: `${o.desk}-${s.ID}`, desk: o.desk === 'gate' ? 'Gate / security' : 'Safety officer', s }] : [];
+  }), [officers, staff]);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -52,6 +63,17 @@ export function PeopleBlock() {
             </li>
           ))}
         </ul>
+      )}
+      {emergency.length > 0 && (
+        <div className="pt-2 border-t border-border space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-error-crimson">Emergency</p>
+          {emergency.map((e) => (
+            <p key={e.key} className="flex items-baseline justify-between gap-2 text-xs">
+              <Link to={`/staff/${encodeURIComponent(e.s.ID)}`} className="text-text hover:underline truncate">{e.s.Name}</Link>
+              <span className="text-[11px] text-text-muted shrink-0">{e.desk}</span>
+            </p>
+          ))}
+        </div>
       )}
     </section>
   );

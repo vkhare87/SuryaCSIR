@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Sparkles, Send, ThumbsUp, ThumbsDown, FileText, CalendarClock, Bookmark, BookmarkCheck } from 'lucide-react';
+import { Sparkles, Send, ThumbsUp, ThumbsDown, FileText, CalendarClock, Bookmark, BookmarkCheck, Download } from 'lucide-react';
 import { Card, Badge } from '../components/ui/Cards';
 import { Sheet } from '../components/ui/Sheet';
 import { OfflineServiceBanner } from '../components/ui/OfflineServiceBanner';
@@ -10,6 +10,7 @@ import {
 } from '../lib/ask/client';
 import type { AskAnswer, AskHistory, AskHistoryItem } from '../lib/ask/client';
 import { citationHref } from '../lib/ask/citations';
+import { groundingOf, briefFileName } from '../lib/ask/grounding';
 import { extractChartData } from '../lib/ask/stage7';
 import { friendlyError } from '../lib/errors';
 
@@ -20,7 +21,10 @@ interface Turn {
   answer: AskAnswer;
   rated: boolean;
   scheduled?: boolean;
+  askedAt: Date;
 }
+
+const GROUNDING_VARIANT = { grounded: 'success', partial: 'warning', none: 'danger' } as const;
 
 /** The cited source, shown beside the conversation rather than replacing it.
  * `url` already carries the page anchor (#page=N) from citationHref(). */
@@ -82,7 +86,7 @@ export default function AskSurya() {
         .map((t) => ({ question: t.question, answer: t.answer.answer }));
       const answer = await askSuryaStream(q, recentTurns, (chunk) =>
         setStreamText((prev) => prev + chunk), entity);
-      setTurns((prev) => [...prev, { question: q, answer, rated: false }]);
+      setTurns((prev) => [...prev, { question: q, answer, rated: false, askedAt: new Date() }]);
       if (fromForm) setQuestion('');
     } catch (err) {
       setError(friendlyError(err, 'Query failed'));
@@ -122,6 +126,20 @@ export default function AskSurya() {
     }
   }
 
+  async function downloadBrief(turn: Turn) {
+    try {
+      const [{ pdf }, { AskBriefPdf }] = await Promise.all([import('@react-pdf/renderer'), import('../lib/ask/briefPdf')]);
+      const url = URL.createObjectURL(await pdf(<AskBriefPdf question={turn.question} answer={turn.answer} askedAt={turn.askedAt} />).toBlob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = briefFileName(turn.question, turn.askedAt);
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(friendlyError(err, 'Could not make the brief'));
+    }
+  }
+
   async function schedule(index: number) {
     const turn = turns[index];
     if (!user || !turn || turn.scheduled) return;
@@ -154,10 +172,19 @@ export default function AskSurya() {
         <Card key={index} className="p-5 space-y-4">
           <p className="text-sm font-medium text-text">{turn.question}</p>
           <div className="flex items-center justify-between">
-            <Badge variant={turn.answer.mode === 'structured' ? 'info' : turn.answer.mode === 'hybrid' ? 'warning' : 'success'}>
-              {turn.answer.mode}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant={turn.answer.mode === 'structured' ? 'info' : turn.answer.mode === 'hybrid' ? 'warning' : 'success'}>
+                {turn.answer.mode}
+              </Badge>
+              {(() => {
+                const g = groundingOf(turn.answer);
+                return <Badge variant={GROUNDING_VARIANT[g.level]}>{g.label}</Badge>;
+              })()}
+            </div>
             <div className="flex items-center gap-3 text-text-muted">
+              <button onClick={() => void downloadBrief(turn)} className="inline-flex items-center gap-1 text-xs hover:text-text">
+                <Download className="h-4 w-4" /> Download brief
+              </button>
               {turn.scheduled ? (
                 <span className="text-xs">Weekly brief saved</span>
               ) : (

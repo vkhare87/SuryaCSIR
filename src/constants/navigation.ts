@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Ticket as TicketIcon, CalendarDays, UserCog, UserCheck,
   ScanText, Sparkles, Share2, Microscope, SlidersHorizontal, Inbox, Gauge,
   Lightbulb, Link2, Scale, ClipboardList, TrendingUp, GraduationCap, Compass,
-  ShieldCheck, Wrench, DoorOpen, Layers, FileCheck2, Stamp, ServerCog,
+  ShieldCheck, Wrench, DoorOpen, FileCheck2, Stamp, ServerCog,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -37,6 +37,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/publication-files', label: 'Publication Files', icon: FileText,        keywords: ['papers', 'clearance'] },
       { path: '/explore',           label: 'Explore Graph',     icon: Share2,          keywords: ['network', 'relations', 'connections'] },
       { path: '/calendar',          label: 'Calendar',          icon: CalendarIcon,    keywords: ['events', 'schedule', 'holidays'] },
+      { path: '/meetings',          label: 'Meetings',          icon: CalendarDays,    keywords: ['general meeting', 'town hall', 'rsvp', 'invite'] },
     ],
   },
   {
@@ -67,7 +68,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/partnerships', label: 'Partnerships',      icon: Handshake,      keywords: ['mou', 'tech transfer', 'industry'] },
       { path: '/rnd-monitor',  label: 'R&D Monitor',       icon: Activity,       keywords: ['tracking', 'metrics'] },
       { path: '/portfolio',    label: 'Project Portfolio', icon: Gauge,          keywords: ['director', 'funding', 'overview'] },
-      { path: '/depth',        label: 'Role Depth Hub',    icon: Layers,         keywords: ['trl', 'technologies', 'faults', 'no-dues', 'mfa', 'health'] },
       { path: '/lessons',      label: 'Lessons Learned',   icon: Lightbulb,      keywords: ['closure', 'memory'] },
     ],
   },
