@@ -7,6 +7,7 @@ import { SafetyPanel } from '../../components/desk/SafetyPanel';
 import { FormsShelfPanel } from '../../components/desk/FormsShelfPanel';
 import { downloadLetter } from '../../lib/pdf/downloadLetter';
 import { ServicesPanel } from '../../components/desk/ServicesPanel';
+import { GrievancePanel } from '../../components/desk/GrievancePanel';
 import { useHome } from '../../contexts/HomeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
@@ -309,6 +310,7 @@ export default function OperationsDesk() {
           todayIso={todayIso}
         />
       )}
+      {tab === 'services' && (isAdmin || activeRole === 'Director' || myDesks.includes('grievance')) && <GrievancePanel />}
 
       {tab === 'safety' && (
         <SafetyPanel safety={safety} isOfficer={isAdmin || myDesks.includes('safety')} divisionCode={user?.divisionCode ?? null} run={runAction} busy={busy} />

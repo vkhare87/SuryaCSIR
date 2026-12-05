@@ -768,3 +768,22 @@ Desk officers are rows in `module_desks` (`rooms`, `hospitality`, `safety`, `lib
 | `no_dues_request` / `no_dues_signoff` | `()` / `(p_clearance_id, p_desk)` | `uuid` / `void` | One open clearance per person. Each of six desks signs through its own officer; `DIVISION` through the applicant's HoD; never the applicant. Each sign-off is a `signatures` row; the last one's code is the certificate code (CD12) |
 | `campus_request_create` / `campus_request_decide` | `(p_kind, p_needed_on, p_details)` / `(p_id, p_status, p_note)` | `uuid` / `void` | Create: verified staff, no past dates, notifies the campus desk. Decide: campus desk; notifies the requester (CD15) |
 | `visitor_register` / `visitor_move` | `(p_name, p_org, p_purpose, p_expected_on)` / `(p_id, p_to)` | `uuid` / `void` | Register: verified staff as host. `IN` / `OUT`: gate desk, in order; `IN` notifies the host. `CANCELLED`: host, only while expected. No phone or ID stored (CD17) |
+
+### Phase 5 Role Home RPCs (`20261205000101`–`20261205000102`)
+
+`phd_students.user_id` links a PhD record to a login (backfilled only where the name matches exactly one staff login). New desk row in `module_desks`: `grievance`. Internal helper `caller_runs_instrument(equipment_id)` (EXECUTE revoked) is true for the current in-charge, the scientist-in-charge (`equipment.owner_user_id`), Director and admins.
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `supervisor_meeting_log` | `(p_met_on, p_notes, p_next_goal)` | `uuid` | A student with a linked PhD record; no future dates. Fills `enrollment_no`, `supervisor_staff_id`; notifies the supervisor. Rows are readable only by the student, their supervisor / co-supervisor, Director, admins (ST3) |
+| `supervisor_meeting_confirm` | `p_id` | `void` | Supervisor or co-supervisor of that student, once (ST3) |
+| `project_leave_caller_decides` | `(p_user_id, p_person_id)` | `boolean` | Caller-scoped: PI or division head of one of the person's projects, Director, HRAdmin, admins; never the person. Used by the `project_leave_requests` read policy |
+| `project_leave_decide` | `(p_leave_id, p_status)` | `void` | Was any Scientist; now `project_leave_caller_decides`. `APPROVED` / `REJECTED` only; notifies the applicant (PJ2) |
+| `private_grievance_update` | `(p_id, p_status, p_resolution)` | `void` | Grievance desk, Director, admins; never the reporter or the person named. `RESOLVED` needs a resolution; notifies the reporter (ST4) |
+| `instrument_booking_decide` | `(p_booking_id, p_status, p_notes)` | `void` | Was any Technician / HoD; now `caller_runs_instrument`, `PENDING` → `APPROVED` / `REJECTED`, not your own booking; notifies the requester (TS2) |
+| `instrument_booking_complete` | `(p_booking_id, p_hours)` | `uuid` | `caller_runs_instrument`. `APPROVED` → `COMPLETED` and one `equipment_usage_log` row (hours default to the slot length) (TS1) |
+| `calibration_record` | `(p_equipment_id, p_next_due)` | `uuid` | `caller_runs_instrument`; next due after today. Writes `equipment_calibration`, resolves open `CALIBRATION_DUE` faults (TS3) |
+| `equipment_fault_report` | `(p_equipment_id, p_summary, p_severity)` | `uuid` | Any signed-in user. A `DOWN` fault from someone who runs the instrument tells people with bookings in the next 14 days (fixed text) (TS3) |
+| `extension_caller_decides` | `p_engagement_id` | `boolean` | Caller-scoped: PI or division head of THIS engagement's project, Director, HRAdmin, admins; never the person |
+| `extension_answer` | `(p_engagement_id, p_answer, p_note)` | `void` | `extension_caller_decides`. `EXTEND` / `END` for the current `to_on`; notifies the person (PJ4) |
+| `extension_sweep` | `()` | `integer` | pg_cron `extension-sweep` 02:20 daily (or an admin). Unanswered engagements ending within 90 days: notifies the PI at the 90 / 60 / 30-day bands, and the HoD at 30; once per band |

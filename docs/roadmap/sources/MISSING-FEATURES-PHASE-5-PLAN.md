@@ -78,6 +78,15 @@
 - `ScientistView`: own projects by `pi_staff_id`, supervised PhDs by `supervisor_staff_id` (name match only as a fallback when the id is empty).
 - `can_pin_priority`: also lets a PI pin for their project staff and a supervisor for their PhD students.
 
+## As built (2026-12-05)
+
+- Migrations `20261205000101_role_homes_security.sql` (Part A) and `20261205000102_instrument_queue_extension_ladder.sql` (Parts C, D); Part E needed no migration.
+- A3: one `resolution` column on `private_grievances`, not a `grievance_notes` table. Add the table if reviewers need a history.
+- C: leave shows days taken this year by type (the leave form uses CL / EL / MEDICAL / DUTY / OTHER, not PAID / MATERNITY / PATERNITY), so no fixed 12 / 180 / 15 balance. The sweep sends once per 90 / 60 / 30-day band, not once per day.
+- D: `instrument_booking_decide` is now in-charge only. A DOWN alert goes out only when someone who runs the instrument reports it. No quick usage entry on the technician home: "Done & log" logs usage, and `equipment_log_usage` stays owner / PI / PME only.
+- B: no separate "This week" block; the common desk's My Day already shows it.
+- E: `can_pin_priority` not widened (not needed for any home block yet).
+
 ## Final gate
 
-- [ ] Lint, build, tests, security audit green; `role_features.md` regenerated; `api_spec.md` Phase 5 table.
+- [x] Lint, build, tests (210 files, 1,585 tests), security audit green; `api_spec.md` Phase 5 table. No access-map change, so `role_features.md` is unchanged.
