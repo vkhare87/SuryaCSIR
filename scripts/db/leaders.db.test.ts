@@ -53,6 +53,23 @@ describe('division records (HH5, HH6)', () => {
   });
 });
 
+describe('HoD people exceptions (HH1)', () => {
+  it('the division head reads project staff contracts in their division only', async () => {
+    await db.exec(`
+      INSERT INTO public.projects ("ProjectID", "DivisionCode") VALUES ('F6-P1', 'D1'), ('F6-P2', 'D2');
+      INSERT INTO public.project_staff_persons (id, name) VALUES
+        ('f6000000-0000-0000-0000-0000000000a1', 'Ending One'), ('f6000000-0000-0000-0000-0000000000a2', 'Other Div');
+      INSERT INTO public.project_engagements (person_id, project_id, position_code, from_on, to_on) VALUES
+        ('f6000000-0000-0000-0000-0000000000a1', 'F6-P1', 'PA-I', '2025-01-01', public.ist_today() + 40),
+        ('f6000000-0000-0000-0000-0000000000a2', 'F6-P2', 'PA-I', '2025-01-01', public.ist_today() + 40);
+      UPDATE public.user_profiles SET active_role = 'HOD' WHERE user_id = '${U.hod}';`);
+    const seen = await q<{ name: string }>(db, U.hod, `
+      SELECT p.name FROM public.project_engagements e JOIN public.project_staff_persons p ON p.id = e.person_id`);
+    expect(seen.rows.map((r) => r.name)).toEqual(['Ending One']);
+    expect((await q(db, U.out, `SELECT 1 FROM public.project_engagements WHERE project_id = 'F6-P1'`)).rows.length).toBe(0);
+  });
+});
+
 describe('division report inputs (HH4)', () => {
   it('asks the division staff, nudges once a day, and counts the period', async () => {
     const r = (await q<{ id: string }>(db, U.hod, `

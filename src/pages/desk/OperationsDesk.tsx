@@ -35,8 +35,10 @@ export default function OperationsDesk() {
   const { user, activeRole } = useAuth();
   const { equipment } = useData();
   const { todayIso, ownStaff } = useHome();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => (TABS as string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'shelf');
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab') ?? '';
+  const tab: Tab = (TABS as string[]).includes(tabParam) ? (tabParam as Tab) : 'shelf';
+  const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p; }, { replace: true });
   const [bookings, setBookings] = useState<InstrumentBookingRow[]>([]);
   const [leaves, setLeaves] = useState<ProjectLeaveRow[]>([]);
   const [letters, setLetters] = useState<OfficialLetterRow[]>([]);

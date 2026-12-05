@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { requestOfficialLetter } from '../../lib/home/stage5Api';
 import { downloadLetter } from '../../lib/pdf/downloadLetter';
+import { timeOfDayGreeting } from '../../lib/home/greeting';
 import {
   fetchExtensionAnswers, fetchMyEngagement, fetchMyLetters, fetchMyProjectLeave, yearsMonths,
   type EngagementSummary, type ExtensionAnswerRow, type MyLeaveRow, type MyLetterRow,
@@ -20,7 +21,7 @@ const LETTERS = [
 
 export function ProjectStaffView() {
   const { user } = useAuth();
-  const { greeting, doNext, registerClaimedKeys, todayIso } = useHome();
+  const { ownStaff, greeting, doNext, registerClaimedKeys, todayIso } = useHome();
   const [engagement, setEngagement] = useState<EngagementSummary | null>(null);
   const [leave, setLeave] = useState<MyLeaveRow[]>([]);
   const [letters, setLetters] = useState<MyLetterRow[]>([]);
@@ -67,7 +68,7 @@ export function ProjectStaffView() {
   return (
     <div className="space-y-6 pb-12">
       <section aria-label="Project staff greeting" className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text leading-snug">{greeting}</h1>
+        <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text leading-snug">{ownStaff ? greeting : `${timeOfDayGreeting()}.`}</h1>
         {engagement && (
           <p className="text-xs text-text-muted font-mono tabular-nums">
             {engagement.position_code} · {engagement.project_no} · ends {engagement.to_on}

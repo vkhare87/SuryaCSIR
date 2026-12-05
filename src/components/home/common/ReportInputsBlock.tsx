@@ -24,7 +24,8 @@ export function ReportInputsBlock() {
         {rows.map((r) => (
           <li key={r.report_id} className="flex items-center justify-between gap-2 text-xs">
             <span className="text-text truncate">
-              {r.report?.division_code} {r.report?.kind.toLowerCase()} report
+              {/* ponytail: staff cannot read division_reports, only their own input row */}
+              {r.report ? `${r.report.division_code} ${r.report.kind.toLowerCase()} report` : 'Division report'}
               {r.report?.due_on && <span className="font-mono text-text-muted"> · by {r.report.due_on}</span>}
             </span>
             <button type="button" onClick={() => void markInputDone(r.report_id).then(load, () => undefined)}

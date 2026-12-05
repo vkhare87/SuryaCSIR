@@ -10,6 +10,7 @@ import { SupervisorMeetingsBlock } from '../../components/home/roles/SupervisorM
 import { PHD_MILESTONE_ORDER } from '../../lib/phd/progress';
 import { requestOfficialLetter } from '../../lib/home/stage5Api';
 import { daysBetween, fetchMyInstrumentHours } from '../../lib/home/roleHomesApi';
+import { timeOfDayGreeting } from '../../lib/home/greeting';
 
 export function StudentView() {
   const { user } = useAuth();
@@ -72,7 +73,10 @@ export function StudentView() {
   return (
     <div className="space-y-6 pb-12">
       <section aria-label="Student greeting" className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text leading-snug">{greeting}</h1>
+        <h1 className="text-xl sm:text-2xl font-[500] font-serif text-text leading-snug">
+          {/* Students are not staff: greet them by their PhD record. */}
+          {ownStaff || !ownStudent ? greeting : `${timeOfDayGreeting()}, ${ownStudent.StudentName}.`}
+        </h1>
         {ownStudent && (
           <p className="text-xs text-text-muted font-mono tabular-nums">
             {ownStudent.EnrollmentNo} · Supervisor: {ownStudent.SupervisorName || 'Unassigned'}
@@ -168,7 +172,7 @@ export function StudentView() {
               Ask leave
             </Link>
             <Link
-              to="/helpdesk/new?key=complaint"
+              to="/desk?tab=services"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover"
             >
               <Shield size={12} /> Talk to someone, in private

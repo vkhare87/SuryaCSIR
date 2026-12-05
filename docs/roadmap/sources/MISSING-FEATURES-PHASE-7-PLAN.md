@@ -12,6 +12,21 @@
 - [ ] Go-live data: admin adds `module_desks` officer rows (incl. the `grievance` desk); HR links `phd_students.user_id`; the Empowered Committee chair holds the Director role.
 - [ ] Browser-check the Phase 3–6 pages on live (never done: migrations were not live).
 
+## Live click-through (2026-12-05)
+
+Seven TEST logins (`*@surya.test`) on live, set up by `supabase/ops/live-test-users-setup.sql`. Remove them with `supabase/ops/live-test-users-cleanup.sql` (dry run on live passed).
+
+Fixed in PR #43: duplicate project Timeline tab (shell tab is now History); desk tabs ignored `?tab=`; HoD could not read their division's project staff contracts (migration `20261205000301`, **needs `db push`**); "Division report" label for staff; student "Talk to someone, in private" opened a normal helpdesk ticket (now the private grievance form); Student / Project Staff saw "not linked to a staff record".
+
+Found, not fixed:
+- [ ] A DOWN fault does not change `equipment."WorkingStatus"`, so the HoD "down instruments" list never shows it. Needs a "fault fixed" step too. The fault form ticks "Down" by default.
+- [ ] Technician home reads only `equipment_in_charge` (0 rows on live); `caller_runs_instrument` also accepts `equipment.owner_user_id`. Fill `equipment_in_charge` at go-live.
+- [ ] 14 committee seats point to staff ids that do not exist (`S040`, `S045` …); some May / June 2026 meetings still say SCHEDULED.
+- [ ] HoD report card does not refresh "N of M inputs" when the HoD marks their own input (reload shows it).
+- [ ] "Pin to PI" defaults "wanted by" to today.
+- [ ] Scientist "My team" counts project staff from the legacy `project_staff` table, not `project_engagements`.
+- [ ] Not clicked: hand-over pack PDF (download), creating committees / meetings (live data), supervisor meeting confirm, booking queue (needs a booking).
+
 ## What already exists (checked 2026-12-05)
 
 - `query_log` already has decision-trace columns: `route`, `function_name`, `function_params`, `refusal_reason`, `catalog_version`. Missing: `doc_nodes` (which index nodes were read). `RagMonitor.tsx` exists.
