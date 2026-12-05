@@ -38,7 +38,7 @@ and the frame, they carry the implementation detail):
 | [history/plans/BUILD-ORDER.md](../history/plans/BUILD-ORDER.md) | One build order across the enterprise phases, the committee module, the six role home screens and the common desk: seven waves, five shared engines, two lanes for two sessions, and what each wave needs from the owner. Adds no new work |
 | [sources/LOAD-PERFORMANCE-PLAN.md](sources/LOAD-PERFORMANCE-PLAN.md) | App load time: resolve the user once, load `DataContext` in two waves, lazy-load the signed-out pages; three tasks with measured baseline and targets |
 | [sources/MISSING-FEATURES-PHASE-PLAN.md](sources/MISSING-FEATURES-PHASE-PLAN.md) | Codebase-verified audit & 8-phase recovery/completion plan for all earlier stubbed, hub-isolated (`/depth`, `/desk`), SQL-only, and unbuilt features across Stages 1–8 |
-| `sources/MISSING-FEATURES-PHASE-{1,2,3,4}-PLAN.md` | Task-level build plans for Phases 1–4 of the plan above (Phase 4 written 2026-12-04) |
+| `sources/MISSING-FEATURES-PHASE-{1,2,3,4,5}-PLAN.md` | Task-level build plans for Phases 1–5 of the plan above (Phase 5 written 2026-12-05) |
 | [../history/ARCHITECTURE-REMEDIATION.md](../history/ARCHITECTURE-REMEDIATION.md) | The three audit items still open |
 | [../../TODOS.md](../../TODOS.md), [../../CLAUDE.md](../../CLAUDE.md) | Open hardening and deferred debt |
 
