@@ -19,12 +19,12 @@ Seven TEST logins (`*@surya.test`) on live, set up by `supabase/ops/live-test-us
 Fixed in PR #43: duplicate project Timeline tab (shell tab is now History); desk tabs ignored `?tab=`; HoD could not read their division's project staff contracts (migration `20261205000301`, **needs `db push`**); "Division report" label for staff; student "Talk to someone, in private" opened a normal helpdesk ticket (now the private grievance form); Student / Project Staff saw "not linked to a staff record".
 
 Found, not fixed:
-- [ ] A DOWN fault does not change `equipment."WorkingStatus"`, so the HoD "down instruments" list never shows it. Needs a "fault fixed" step too. The fault form ticks "Down" by default.
+- [x] A DOWN fault does not change `equipment."WorkingStatus"`, so the HoD "down instruments" list never shows it. Needs a "fault fixed" step too. The fault form ticks "Down" by default.
 - [ ] Technician home reads only `equipment_in_charge` (0 rows on live); `caller_runs_instrument` also accepts `equipment.owner_user_id`. Fill `equipment_in_charge` at go-live.
 - [ ] 14 committee seats point to staff ids that do not exist (`S040`, `S045` …); some May / June 2026 meetings still say SCHEDULED.
-- [ ] HoD report card does not refresh "N of M inputs" when the HoD marks their own input (reload shows it).
-- [ ] "Pin to PI" defaults "wanted by" to today.
-- [ ] Scientist "My team" counts project staff from the legacy `project_staff` table, not `project_engagements`.
+- [x] HoD report card does not refresh "N of M inputs" when the HoD marks their own input (reload shows it).
+- [x] "Pin to PI" defaults "wanted by" to today.
+- [x] Scientist "My team" counts project staff from the legacy `project_staff` table, not `project_engagements`.
 - [ ] Not clicked: hand-over pack PDF (download), creating committees / meetings (live data), supervisor meeting confirm, booking queue (needs a booking).
 
 ## What already exists (checked 2026-12-05)
@@ -40,28 +40,28 @@ Found, not fixed:
 ## Can be built in code (do these)
 
 ### 7.4a Mandatory admin 2FA (do first — security)
-- [ ] At login, `MasterAdmin`, `SystemAdmin`, `HRAdmin`, `FinanceAdmin` must pass a TOTP challenge (`supabase.auth.mfa.getAuthenticatorAssuranceLevel()` → `aal2`). Not enrolled → send to enrolment before any admin page.
-- [ ] Server side: admin-only RPCs refuse when `auth.jwt()->>'aal' <> 'aal2'` (start with `caller_is_admin()`; check the PGlite shim can set the claim).
-- [ ] Recovery path for a lost phone (another admin resets the factor). Test: an `aal1` admin is refused.
+- [x] At login, `MasterAdmin`, `SystemAdmin`, `HRAdmin`, `FinanceAdmin` must pass a TOTP challenge (`supabase.auth.mfa.getAuthenticatorAssuranceLevel()` → `aal2`). Not enrolled → send to enrolment before any admin page.
+- [x] Server side: admin-only RPCs refuse when `auth.jwt()->>'aal' <> 'aal2'` (start with `caller_is_admin()`; check the PGlite shim can set the claim).
+- [x] Recovery path for a lost phone (another admin resets the factor). Test: an `aal1` admin is refused.
 
 ### 7.2 AI layer
-- [ ] `query_log.doc_nodes jsonb`; show route / function / params / nodes / refusal in `RagMonitor`.
-- [ ] `verified_answers` table (question, answer, citations, verified_by, verified_at, expires_on) + RLS; `/query` short-circuits on a match; "Promote to verified" button in `RagMonitor` with a freshness stamp.
-- [ ] 12+ more typed functions in `rag/analytics.py`: equipment utilisation and AMC horizon, recruitment funnel, PMS submission counts per cycle, committee action and helpdesk ageing, year-on-year outputs and projects. Each with a pytest.
-- [ ] `AskDrawer` ("Explain this") on `DirectorView` and `HoDView` KPI cards, passing `{page, metric, filters, currentValue, period}`.
+- [x] `query_log.doc_nodes jsonb`; show route / function / params / nodes / refusal in `RagMonitor`.
+- [x] `verified_answers` table (question, answer, citations, verified_by, verified_at, expires_on) + RLS; `/query` short-circuits on a match; "Promote to verified" button in `RagMonitor` with a freshness stamp.
+- [x] 12+ more typed functions in `rag/analytics.py`: equipment utilisation and AMC horizon, recruitment funnel, PMS submission counts per cycle, committee action and helpdesk ageing, year-on-year outputs and projects. Each with a pytest.
+- [x] `AskDrawer` ("Explain this") on `DirectorView` and `HoDView` KPI cards, passing `{page, metric, filters, currentValue, period}`.
 
 ### 7.3 CSIR registers
-- [ ] Recruitment case file (EH2): one dossier per vacancy — sanctioned post, committee seats, COI declarations, orders.
-- [ ] Laboratory Reserve Fund register (EP8): 5% HQ share, 1/3 floor, ceiling guards. **Get the exact rule text from Finance before building.**
-- [ ] Outsourcing and retired-expert register (EP11): 6-month engagements with renewal alerts (reuse the Phase 5 extension ladder pattern).
-- [ ] Assessment-promotion dossier compiler (ES5): PDF from PMS reports, outputs, projects. **Needs the CSIR assessment format from HR.**
-- [ ] Opportunity intake → proposal → project → tech transfer chain in one view, keeping declined / deferred reasons (OM Phase 2/3).
-- [ ] User-set home card order and saved views (F7).
-- [ ] Typed HR twin columns (EA2) — coordinate with the HR casing tech debt in `CLAUDE.md`.
+- [x] Recruitment case file (EH2): one dossier per vacancy — sanctioned post, committee seats, COI declarations, orders.
+- [ ] Laboratory Reserve Fund register (EP8): 5% HQ share, 1/3 floor, ceiling guards. **Get the exact rule text from Finance before building.** — **Skipped:** waits for the Finance rule text.
+- [x] Outsourcing and retired-expert register (EP11): 6-month engagements with renewal alerts (reuse the Phase 5 extension ladder pattern).
+- [ ] Assessment-promotion dossier compiler (ES5): PDF from PMS reports, outputs, projects. **Needs the CSIR assessment format from HR.** — **Skipped:** waits for the HR format.
+- [ ] Opportunity intake → proposal → project → tech transfer chain in one view, keeping declined / deferred reasons (OM Phase 2/3). — **Partly done:** proposal → project → tech transfer chain with declined / deferred reasons is on `/portfolio`. Opportunity intake waits for an owner decision on who may decline or defer.
+- [x] User-set home card order and saved views (F7).
+- [ ] Typed HR twin columns (EA2) — coordinate with the HR casing tech debt in `CLAUDE.md`. — **Skipped:** tied to the HR casing tech-debt decision.
 
 ### 7.4b Performance
-- [ ] Split `DataContext.tsx` wave 2 into lazy, route-triggered slices; login loads wave 1 only.
-- [ ] Move heavy analytics aggregation into `SECURITY INVOKER` SQL views.
+- [ ] Split `DataContext.tsx` wave 2 into lazy, route-triggered slices; login loads wave 1 only. — **Deferred:** home pages read wave-2 arrays (equipment, meetings, tickets); needs its own PR.
+- [ ] Move heavy analytics aggregation into `SECURITY INVOKER` SQL views. — **Deferred:** with the wave-2 split.
 
 ## Needs people or hardware (cannot be done in code)
 
@@ -79,10 +79,10 @@ Found, not fixed:
 
 ## Known security gaps found earlier (not fixed yet)
 
-- [ ] `signature_attest` chain race (two signers at once).
-- [ ] Every HoD can read every no-dues row.
-- [ ] Safety photos are owner-tier only.
-- [ ] `decision_ask` does not restrict `asked_to`.
+- [x] `signature_attest` chain race (two signers at once).
+- [x] Every HoD can read every no-dues row. (Fixed in `20261206000002`.)
+- [x] Safety photos are owner-tier only.
+- [x] `decision_ask` does not restrict `asked_to`.
 
 ## Exit gate (from the spec)
 

@@ -1,6 +1,6 @@
 # SURYA — Database Design
 
-_Consolidated checkpoint baseline: 2026-11-21 (8-file domain baseline `20261121000001`–`20261121000008`, 121 tables in `public`; migrations `20261121000009`–`20261122000006` add 48 more, so **169 tables** now. Counts below are the baseline unless a line says otherwise; 8 views, 310 functions, 77 triggers, 301 RLS policies across `public` and `storage.objects`, 7 private storage buckets, 6 sequences, 7 `pg_cron` jobs)._
+_Consolidated checkpoint baseline: 2026-11-21 (8-file domain baseline `20261121000001`–`20261121000008`, 121 tables in `public`; migrations `20261121000009`–`20261122000006` add 48 more, so **169 tables**; Phase 7 (`20261206000001`–`000005`) adds `verified_answers` and `outside_engagements`. Counts below are the baseline unless a line says otherwise; 8 views, 310 functions, 77 triggers, 301 RLS policies across `public` and `storage.objects`, 7 private storage buckets, 6 sequences, 7 `pg_cron` jobs)._
 
 > **Authoritative sources.** Physical schema and policies live in [supabase/migrations/](../../supabase/migrations/). Operational runbooks live in [supabase/ops/README.md](../../supabase/ops/README.md), workflow state machines in [system_design.md §4](system_design.md#4-state-machines), and PostgREST/RPC contracts in [api_spec.md](api_spec.md).
 
@@ -497,3 +497,10 @@ All 93 migrations accumulated up through November 2026 were consolidated into an
 - `technologies`, `technology_events`, `outside_threads`, `outside_contacts`: TRL tracking (evidence-gated) and outside partner collaboration threads.
 - `supervisor_meetings`, `private_grievances`, `equipment_faults`, `meeting_transcripts`: PhD mentoring/grievance privacy isolation, instrument faults, and meeting transcripts.
 - `no_dues_clearances`, `campus_requests`, `proposal_evaluations`, `documents.version`/`supersedes`: exit clearances, campus utilities, rubric scoring, and document versioning.
+
+### Phase 7 (`20261206000001`–`20261206000005`)
+- `20261206000001_admin_aal2`: `proposals_caller_is_admin()` (and so `caller_is_admin()`) is true only when the JWT `aal` is `aal2` (TOTP passed). `admin_mfa_reset(p_email)` lets an aal2 admin delete another user's `auth.mfa_factors`; it writes `platform_audit_log`. Direct `has_any_role(admin)` checks are not aal2-gated yet.
+- `20261206000002_security_gaps`: trigger `signatures_chain_link` (advisory lock, recomputes `prev_hash` / `chain_hash`); helper `caller_is_hod_of_user(uuid)` narrows `no_dues_read` to the leaver's own HoD; safety-photo document and storage reads follow `safety_incidents_read`; `decision_ask` only to the requester of an item in `my_decisions()`.
+- `20261206000003_fault_working_status`: `equipment_faults.prev_working_status`. A DOWN report by the in-charge sets `equipment."WorkingStatus"` to `Not working (fault reported <date>)`; resolve restores the earlier status when no open DOWN fault is left.
+- `20261206000004_ask_trace_verified_answers`: `query_log.doc_nodes jsonb`; table `verified_answers` (unique generated `question_norm`, non-empty `citations`, `expires_on` ≤ 730 days). Read: aal2 platform admin, or unexpired and every cited document readable by the caller. No client writes.
+- `20261206000005_case_file_outside_engagements`: `vacancy_advertisements.selection_meeting_id`; table `outside_engagements` (OUTSOURCED / RETIRED_EXPERT, CHECK `to_on < from_on + 6 months`, `renewed_from`). Read: Director, HR, Finance, admins, the division. Writes by RPC only. `pg_cron` `outside-engagement-sweep` (`25 2 * * *`).

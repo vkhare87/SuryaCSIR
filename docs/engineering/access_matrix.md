@@ -61,6 +61,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | Human Capital | `/staff` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
 | Staff Analytics | `/staff/analytics` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
 | Project Staff | `/staff/project` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● |
+| Outside Experts | `/staff/outside` | ● | ● | ● | · | · | ● | ● | · | ● | · | · | · | · | · | · |
 | Sanctioned Posts | `/staff/posts` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
 | Workforce Planning | `/staff/planning` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
 | Expertise Finder | `/expertise` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● |
@@ -79,6 +80,11 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | Project Portfolio | `/portfolio` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● |
 | Lessons Learned | `/lessons` | ● | ● | ● | ● | ● | · | ● | · | ● | · | · | · | · | · | ● |
 | Committees | `/committees` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● |
+| Committee Monitor | `/committees/monitor` | ● | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
+| Rooms & Bookings | `/rooms` | ● | ● | ● | ● | · | · | · | · | ● | · | · | · | · | · | · |
+| Operations Desk | `/desk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
+| Meetings | `/meetings` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
+| Verify Signature | `/verify` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
 | Helpdesk | `/helpdesk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | Performance Mgmt | `/pms` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | ● | · |
 | PMS Cycles | `/pms/cycles` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
@@ -139,6 +145,8 @@ Nine feature paths were added to `ACCESS_MAP` (bringing the total to **48**):
 | `/data/links` | Director, HRAdmin, SystemAdmin, MasterAdmin | Author/inventor/PI/supervisor/login identity link resolution |
 | `/staff/posts` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | Sanctioned posts register (`desktopOnly`) |
 | `/staff/planning` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | Retirement wave, vacancy & workload planning |
+| `/staff/outside` | Director, DivisionHead, HOD, HRAdmin, FinanceAdmin, MasterAdmin | Outsourcing and retired-expert register (6-month orders, renewal alerts) |
+| `/mfa` | Admin roles below aal2 | TOTP enrol or challenge; every admin page sends here until passed |
 | `/expertise` | Director, DivisionHead, HOD, HRAdmin, PME, MasterAdmin | Expertise finder & vocabulary curation |
 | `/publication-files` | Director, DivisionHead, HOD, Scientist, Technician, MasterAdmin | Manuscript ethics/similarity clearance & co-author consent |
 | `/admin/acting` | Director, HRAdmin, MasterAdmin | Dated acting-charge assignments (`HOD`, `DivisionHead`, `Director`) |
