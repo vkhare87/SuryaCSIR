@@ -16,6 +16,7 @@ import { BriefingBlock } from '../../components/home/leaders/BriefingBlock';
 import { LookAheadBlock } from '../../components/home/leaders/LookAheadBlock';
 import { directorGreeting, needsAttention } from '../../lib/home/division';
 import { loadMetricValue } from '../../lib/metrics/api';
+import { ExplainButton } from '../../components/ExplainButton';
 
 interface DivisionRollupRow {
   div_code: string;
@@ -274,7 +275,8 @@ export function DirectorView() {
           Institute at a glance
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Link to="/projects" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors flex items-end justify-between gap-2">
+          <div className="relative">
+            <Link to="/projects" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors flex items-end justify-between gap-2">
             <div>
               <div className="text-[11px] text-text-muted">Active projects</div>
               <div className="text-xl font-mono tabular-nums text-text mt-0.5">{money.active === undefined ? '…' : (money.active ?? '—')}</div>
@@ -285,7 +287,10 @@ export function DirectorView() {
               </div>
             )}
           </Link>
-          <Link to="/portfolio" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="active projects" currentValue={money.active ?? '—'} /></span>
+          </div>
+          <div className="relative">
+            <Link to="/portfolio" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Sanctioned outlay</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">
               {money.outlay === undefined ? '…' : money.outlay === null ? '—' : `₹${(money.outlay / 1e7).toFixed(2)} Cr`}
@@ -296,14 +301,22 @@ export function DirectorView() {
               </div>
             )}
           </Link>
-          <Link to="/staff" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="sanctioned outlay" currentValue={money.outlay == null ? '—' : `₹${(money.outlay / 1e7).toFixed(2)} Cr`} /></span>
+          </div>
+          <div className="relative">
+            <Link to="/staff" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Verified staff</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">{staff.length}</div>
           </Link>
-          <Link to="/facilities" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="verified staff" currentValue={staff.length} /></span>
+          </div>
+          <div className="relative">
+            <Link to="/facilities" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Equipment operational</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">{operationalEquipment}/{equipment.length}</div>
           </Link>
+            <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="equipment operational" currentValue={`${operationalEquipment}/${equipment.length}`} /></span>
+          </div>
         </div>
       </Card>
     </div>

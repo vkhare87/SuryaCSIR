@@ -1,5 +1,5 @@
 -- Phase 7.4a: mandatory admin 2FA.
--- 1. caller_is_admin() is true only for an admin whose session passed a TOTP challenge (JWT aal = aal2).
+-- 1. caller_is_admin() (and proposals_caller_is_admin()) is true only for an admin whose session passed a TOTP challenge (JWT aal = aal2).
 --    An admin signed in with a password only (aal1) is refused by every admin-only RPC and policy that
 --    goes through caller_is_admin(). The app sends such an admin to the enrol / challenge screen first.
 -- 2. admin_mfa_reset(email): another aal2 admin removes a lost phone's TOTP factor, so the owner can enrol again.
@@ -7,13 +7,19 @@
 -- or at their next sign-in (the app forces it). If the last admin loses their phone, use the SQL in
 -- supabase/ops/README.md ("Lost admin authenticator").
 
-CREATE OR REPLACE FUNCTION public.caller_is_admin()
+-- The check lives in proposals_caller_is_admin(), which caller_is_admin() wraps, so the many policies
+-- that call either one directly are covered. Not covered: direct has_any_role(ARRAY['MasterAdmin', ...])
+-- checks (listed in the Phase 7 PR as follow-up).
+CREATE OR REPLACE FUNCTION public.proposals_caller_is_admin()
  RETURNS boolean
  LANGUAGE sql
  STABLE
  SET search_path TO 'public'
 AS $$
-  SELECT public.proposals_caller_is_admin() AND COALESCE(auth.jwt() ->> 'aal', '') = 'aal2';
+  SELECT (public.proposals_caller_has_role('HRAdmin')
+       OR public.proposals_caller_has_role('SystemAdmin')
+       OR public.proposals_caller_has_role('MasterAdmin'))
+     AND COALESCE(auth.jwt() ->> 'aal', '') = 'aal2';
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_mfa_reset(p_email text)

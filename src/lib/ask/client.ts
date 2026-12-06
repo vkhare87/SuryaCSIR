@@ -15,7 +15,12 @@ export interface AskAnswer {
   mode: 'document' | 'structured' | 'hybrid';
   citations: AskCitation[];
   queryId: string | null;
+  /** Set when a scientist-checked (verified) answer was served: the date it stays valid until. */
+  verifiedUntil?: string | null;
 }
+
+export const verifiedUntil = (r: { trace?: { route?: string; expires_on?: string } | null }): string | null =>
+  r.trace?.route === 'verified' ? r.trace.expires_on ?? null : null;
 
 // The RAG /query response uses dataclass field names (text/mode/citations); normalize here.
 interface QueryResponse {
@@ -23,6 +28,7 @@ interface QueryResponse {
   mode: 'document' | 'structured' | 'hybrid';
   citations: AskCitation[];
   query_id: string | null;
+  trace?: { route?: string; expires_on?: string } | null;
 }
 
 /** EI3: the record a question is asked from (rag/api.py ContextEntity). */
@@ -70,7 +76,7 @@ export async function askSurya(question: string, history?: AskHistoryTurn[], ent
   const data = (await res.json()) as QueryResponse;
   return {
     answer: data.text, mode: data.mode,
-    citations: data.citations ?? [], queryId: data.query_id ?? null,
+    citations: data.citations ?? [], queryId: data.query_id ?? null, verifiedUntil: verifiedUntil(data),
   };
 }
 
@@ -123,7 +129,7 @@ export async function askSuryaStream(
   if (!done) throw new Error('Stream ended without a final answer');
   return {
     answer: done.text, mode: done.mode,
-    citations: done.citations ?? [], queryId: done.query_id ?? null,
+    citations: done.citations ?? [], queryId: done.query_id ?? null, verifiedUntil: verifiedUntil(done),
   };
 }
 

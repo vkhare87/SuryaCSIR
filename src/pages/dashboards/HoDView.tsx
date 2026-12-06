@@ -10,6 +10,7 @@ import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
+import { ExplainButton } from '../../components/ExplainButton';
 import { DivisionPeopleBlock } from '../../components/home/leaders/DivisionPeopleBlock';
 import { TechnologiesBlock } from '../../components/home/leaders/TechnologiesBlock';
 import { OutsideThreadsBlock } from '../../components/home/leaders/OutsideThreadsBlock';
@@ -549,7 +550,10 @@ export function HoDView() {
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
                   <Microscope size={13} /> Instruments
                 </h2>
-                <Link to="/facilities" className="text-xs text-text-muted hover:text-text hover:underline">All</Link>
+                <span className="flex items-center gap-1">
+                  <ExplainButton page="HoD home" metric="instruments down" currentValue={`${downEquipment.length} of ${divEquipment.length}`} filters={{ division: divCodes.join(', ') }} />
+                  <Link to="/facilities" className="text-xs text-text-muted hover:text-text hover:underline">All</Link>
+                </span>
               </div>
               <p className="text-lg font-mono tabular-nums text-text">
                 {downEquipment.length} <span className="text-xs font-sans text-text-muted">down / {divEquipment.length} total</span>
@@ -573,7 +577,10 @@ export function HoDView() {
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
                   <Building2 size={13} /> Committees
                 </h2>
-                <Link to="/committees" className="text-xs text-text-muted hover:text-text hover:underline">All</Link>
+                <span className="flex items-center gap-1">
+                  <ExplainButton page="HoD home" metric="my committee seats and upcoming meetings" currentValue={`${myCommitteesCount} seats, ${upcomingDivMeetings.length} upcoming`} filters={{ division: divCodes.join(', ') }} />
+                  <Link to="/committees" className="text-xs text-text-muted hover:text-text hover:underline">All</Link>
+                </span>
               </div>
               <p className="text-lg font-mono tabular-nums text-text">
                 {myCommitteesCount} <span className="text-xs font-sans text-text-muted">seats · {upcomingDivMeetings.length} upcoming</span>
