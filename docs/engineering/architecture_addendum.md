@@ -167,7 +167,6 @@ root-level `document.md` on 2026-08-08 and corrected.
 | `rag/`, `ingest/` | Separate Python deployables with their own venv, requirements, and pytest config — not part of the npm build |
 | `deploy/` | Host-side artifacts (nginx.conf, env examples) copied to the server, not built |
 | `.claude/` | Claude Code looks for project-scoped agents, skills, and commands here |
-| `.planning/` | GSD workflow artifacts, by that tool's convention |
 
 ### 4.2 `src/`
 
