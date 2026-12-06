@@ -97,7 +97,9 @@ describe('Stage 6 database layer', () => {
 
   it('6.3/6.5/6.8 TS3, CD12, CD15 & C3: equipment faults, no-dues signoff, campus requests, and rubric scoring', async () => {
     const fRes = await q<{ id: string }>(db, U.tech, `SELECT public.equipment_fault_report('EQ-1', 'Vacuum pump leak', 'DOWN') AS id`);
-    await q(db, U.tech, `SELECT public.equipment_fault_resolve('${fRes.rows[0].id}')`);
+    // Phase 7: only the in-charge, Director or an admin marks a fault fixed (20261206000003).
+    await expect(q(db, U.tech, `SELECT public.equipment_fault_resolve('${fRes.rows[0].id}')`)).rejects.toThrow(/in-charge/);
+    await q(db, U.dir, `SELECT public.equipment_fault_resolve('${fRes.rows[0].id}')`);
 
     const nd = await q<{ id: string }>(db, U.stu, `SELECT public.no_dues_request() AS id`);
     // Phase 4 (CD12): an HoD is not the library officer; the full six-desk flow is in noDuesCampusVisitors.db.test.ts.
