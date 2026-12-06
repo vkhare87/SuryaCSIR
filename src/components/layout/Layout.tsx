@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { NotificationBell } from './NotificationBell';
+import { SavedViewsMenu } from './SavedViewsMenu';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUI } from '../../contexts/UIContext';
 import { useData } from '../../contexts/DataContext';
@@ -220,6 +221,7 @@ export function Layout() {
                 </button>
               )}
 
+              <SavedViewsMenu />
               <NotificationBell />
 
               {/* Unified Account, Role, Appearance & Density popover */}

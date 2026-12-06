@@ -14,6 +14,7 @@ import { DirectorWatchCard } from '../../components/home/stage5/Stage5Cards';
 import { HqLettersBlock } from '../../components/home/leaders/HqLettersBlock';
 import { BriefingBlock } from '../../components/home/leaders/BriefingBlock';
 import { LookAheadBlock } from '../../components/home/leaders/LookAheadBlock';
+import { ArrangeableCards } from '../../components/home/common/ArrangeableCards';
 import { directorGreeting, needsAttention } from '../../lib/home/division';
 import { loadMetricValue } from '../../lib/metrics/api';
 import { ExplainButton } from '../../components/ExplainButton';
@@ -162,15 +163,20 @@ export function DirectorView() {
       <DoFirstStrip />
       <HqLettersBlock />
 
+      <ArrangeableCards page="director" cards={[
+        { id: 'briefing', label: 'What changed', node: (<>
       {/* DH13: what changed */}
       <BriefingBlock />
-
+        </>) },
+        { id: 'delegation', label: 'Delegation dial', node: (<>
       {/* DH2 / DH4: Delegation dial & Director flags */}
       <DelegationDialCard />
-
+        </>) },
+        { id: 'watch', label: 'Watch list', node: (<>
       {/* DH13: Director critical briefing & watch list */}
       <DirectorWatchCard />
-
+        </>) },
+        { id: 'decisions', label: 'Waiting on your decision', node: (<>
       {/* Waiting on your decision */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -209,7 +215,8 @@ export function DirectorView() {
           </ul>
         )}
       </Card>
-
+        </>) },
+        { id: 'divisions', label: 'Divisions and my week', node: (<>
       {/* Divisions by exception + My week */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="p-4 space-y-3">
@@ -265,10 +272,12 @@ export function DirectorView() {
           )}
         </Card>
       </div>
-
+        </>) },
+        { id: 'lookahead', label: 'Look ahead', node: (<>
       {/* DH9 / DH8: next 12 months and the hand-over pack */}
       <LookAheadBlock />
-
+        </>) },
+        { id: 'glance', label: 'Institute at a glance', node: (<>
       {/* Institute at a glance — four drillable numbers last per DH1 */}
       <Card className="p-4 space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -319,6 +328,8 @@ export function DirectorView() {
           </div>
         </div>
       </Card>
+        </>) },
+      ]} />
     </div>
   );
 }
