@@ -81,6 +81,21 @@ export const recordCalibration = (equipmentId: string, nextDue: string) =>
   rpc('calibration_record', { p_equipment_id: equipmentId, p_next_due: nextDue });
 export const reportFault = (equipmentId: string, summary: string, severity: 'DOWN' | 'MINOR') =>
   rpc('equipment_fault_report', { p_equipment_id: equipmentId, p_summary: summary, p_severity: severity });
+export interface OpenFault { id: string; equipment_id: string; fault_summary: string; severity: string; opened_at: string }
+export const fetchOpenFaults = (equipmentIds: string[]) => equipmentIds.length === 0
+  ? Promise.resolve([] as OpenFault[])
+  : rows<OpenFault>(sb().from('equipment_faults').select('id, equipment_id, fault_summary, severity, opened_at')
+      .in('equipment_id', equipmentIds).neq('status', 'RESOLVED').order('opened_at'));
+/** Fault fixed: when no DOWN fault is left open, the instrument goes back to working. */
+export const resolveFault = (id: string) => rpc('equipment_fault_resolve', { p_fault_id: id });
+/** Project staff on these projects with an engagement running today (project_engagements, not legacy project_staff). */
+export async function countActiveEngagements(projectIds: string[], todayIso: string): Promise<number> {
+  if (projectIds.length === 0) return 0;
+  const { count, error } = await sb().from('project_engagements').select('id', { count: 'exact', head: true })
+    .in('project_id', projectIds).lte('from_on', todayIso).gte('to_on', todayIso);
+  if (error) throw error;
+  return count ?? 0;
+}
 
 export async function fetchMyInstrumentHours(staffId: string, fromIso: string): Promise<number> {
   const r = await rows<{ hours: number }>(sb().from('equipment_usage_log').select('hours')

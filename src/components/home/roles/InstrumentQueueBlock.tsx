@@ -4,8 +4,8 @@ import { CalendarClock, Wrench } from 'lucide-react';
 import { useHome } from '../../../contexts/HomeContext';
 import { decideInstrumentBooking } from '../../../lib/home/stage5Api';
 import {
-  addDaysIso, completeBooking, fetchInstrumentQueue, recordCalibration, reportFault,
-  type CalibrationRow, type QueueBooking,
+  addDaysIso, completeBooking, fetchInstrumentQueue, fetchOpenFaults, recordCalibration, reportFault, resolveFault,
+  type CalibrationRow, type OpenFault, type QueueBooking,
 } from '../../../lib/home/roleHomesApi';
 import type { Equipment } from '../../../types';
 
@@ -19,14 +19,19 @@ export function InstrumentQueueBlock({ instruments }: { instruments: Equipment[]
   const [calibrations, setCalibrations] = useState<CalibrationRow[]>([]);
   const [faultEq, setFaultEq] = useState('');
   const [faultText, setFaultText] = useState('');
-  const [faultDown, setFaultDown] = useState(true);
+  // Unticked by default: a DOWN fault marks the instrument down and tells everyone with a booking.
+  const [faultDown, setFaultDown] = useState(false);
+  const [openFaults, setOpenFaults] = useState<OpenFault[]>([]);
   const [calDue, setCalDue] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
 
   const ids = useMemo(() => instruments.map((i) => i.UInsID), [instruments]);
   const idsKey = ids.join(',');
-  const load = () => fetchInstrumentQueue(idsKey ? idsKey.split(',') : [])
-    .then((r) => { setBookings(r.bookings); setCalibrations(r.calibrations); }, () => undefined);
+  const load = () => Promise.all([
+    fetchInstrumentQueue(idsKey ? idsKey.split(',') : [])
+      .then((r) => { setBookings(r.bookings); setCalibrations(r.calibrations); }, () => undefined),
+    fetchOpenFaults(idsKey ? idsKey.split(',') : []).then(setOpenFaults, () => undefined),
+  ]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the instrument list changes
   useEffect(() => { void load(); }, [idsKey]);
 
@@ -103,7 +108,22 @@ export function InstrumentQueueBlock({ instruments }: { instruments: Equipment[]
       </div>
 
       <div className="border-t border-border pt-3 space-y-2">
-        <p className="text-xs font-semibold text-text-muted flex items-center gap-1.5"><Wrench size={12} /> Report a fault</p>
+        <p className="text-xs font-semibold text-text-muted flex items-center gap-1.5"><Wrench size={12} /> Faults</p>
+        {openFaults.length > 0 && (
+          <ul className="space-y-1.5">
+            {openFaults.map((f) => (
+              <li key={f.id} className="flex items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate text-text">
+                  <span className="font-mono text-text-muted mr-1.5">{f.equipment_id}</span>
+                  <span className={clsx('font-mono mr-1.5', f.severity === 'DOWN' ? 'text-danger' : 'text-turmeric')}>{f.severity}</span>
+                  {f.fault_summary}
+                </span>
+                <button type="button" onClick={() => void act(() => resolveFault(f.id), 'Marked fixed')}
+                  className="px-2 py-0.5 rounded border border-border text-archive-green shrink-0">Fixed</button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-2">
           <select value={faultEq} onChange={(e) => setFaultEq(e.target.value)} aria-label="Instrument"
             className="px-2 py-1 rounded-lg border border-border bg-surface text-xs text-text">

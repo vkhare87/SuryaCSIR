@@ -17,6 +17,7 @@ import { divisionGreeting, needsAttention, timeMoneyPct } from '../../lib/home/d
 import { runDecisionPrecheck } from '../../lib/home/prechecks';
 import { decisionKey } from '../../lib/home/claimedKeys';
 import { friendlyError } from '../../lib/errors';
+import { addDaysIso } from '../../lib/home/roleHomesApi';
 import {
   decisionAsk,
   priorityAnswer,
@@ -41,7 +42,7 @@ export function HoDView() {
   const [pinAssignee, setPinAssignee] = useState('');
   const [pinTitle, setPinTitle] = useState('');
   const [pinReason, setPinReason] = useState('');
-  const [pinDate, setPinDate] = useState(todayIso);
+  const [pinDate, setPinDate] = useState(() => addDaysIso(todayIso, 7));
   const [stage3Err, setStage3Err] = useState<string | null>(null);
   const [stage3Busy, setStage3Busy] = useState(false);
 
@@ -519,6 +520,7 @@ export function HoDView() {
                       {piUser && piUser !== user?.id && (
                         <button type="button" onClick={() => {
                           setPinAssignee(piUser);
+                          setPinDate(addDaysIso(todayIso, 7));
                           setPinTitle(`Project ${project.ProjectNo}: ${reasons[0] ?? 'needs attention'}`);
                           setPinOpen(true);
                           document.getElementById('hod-priorities')?.scrollIntoView({ behavior: 'smooth' });

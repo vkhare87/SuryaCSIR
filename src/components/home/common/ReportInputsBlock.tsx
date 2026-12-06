@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { useHome } from '../../../contexts/HomeContext';
-import { fetchMyOpenInputs, markInputDone } from '../../../lib/home/leadersApi';
+import { REPORT_INPUT_DONE, fetchMyOpenInputs, markInputDone } from '../../../lib/home/leadersApi';
 
 type OpenInput = Awaited<ReturnType<typeof fetchMyOpenInputs>>[number];
 
@@ -28,7 +28,7 @@ export function ReportInputsBlock() {
               {r.report ? `${r.report.division_code} ${r.report.kind.toLowerCase()} report` : 'Division report'}
               {r.report?.due_on && <span className="font-mono text-text-muted"> · by {r.report.due_on}</span>}
             </span>
-            <button type="button" onClick={() => void markInputDone(r.report_id).then(load, () => undefined)}
+            <button type="button" onClick={() => void markInputDone(r.report_id).then(() => { window.dispatchEvent(new Event(REPORT_INPUT_DONE)); return load(); }, () => undefined)}
               className="px-2 py-0.5 rounded border border-border text-archive-green shrink-0">I sent mine</button>
           </li>
         ))}

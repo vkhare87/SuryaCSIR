@@ -244,6 +244,10 @@ export interface UserAccount {
   activeRole: Role;      // currently active role (drives dashboard view)
   divisionCode: string | null;
   mustChangePassword: boolean;
+  /** Session assurance level from the JWT ('aal1' password only, 'aal2' TOTP passed). */
+  aal?: string;
+  /** A verified TOTP factor exists, so the session can be raised to aal2. */
+  mfaEnrolled?: boolean;
 }
 
 export interface ContractStaff {
