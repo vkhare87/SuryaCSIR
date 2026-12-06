@@ -49,7 +49,7 @@ DECLARE
 BEGIN
     IF NOT (COALESCE(public.caller_is_admin(), false)
             AND COALESCE(public.has_any_role(ARRAY['SystemAdmin', 'MasterAdmin']), false)) THEN
-        RAISE EXCEPTION 'Only a platform admin signed in with 2FA can verify answers';
+        RAISE EXCEPTION 'Only a platform admin can verify answers';
     END IF;
     IF p_expires_on IS NULL OR p_expires_on <= public.ist_today() OR p_expires_on > public.ist_today() + 730 THEN
         RAISE EXCEPTION 'Pick an expiry date after today and within two years';

@@ -820,13 +820,12 @@ Internal helper `caller_is_in_division(div)` (EXECUTE revoked): the division's h
 | `succession_note_set` | `(p_staff_id, p_successor_staff_id, p_note)` | `void` | Director, HRAdmin, admins. Upserts `succession_notes` (DH9) |
 | `director_look_ahead` | `p_months integer` | `TABLE(kind, on_date, title, ref, link, flags)` | Director, admins. Project closures, scheduled committee meetings, retirements (DOB + 60) flagged `SOLE_EXPERT` / `NO_SUCCESSOR`. The hand-over pack PDF (DH8) is built in the browser from this, open decisions, HQ letters and the watch list |
 
-### Phase 7 RPCs (`20261206000001`–`20261206000005`)
+### Phase 7 RPCs (`20261206000002`–`20261206000005`)
 
 | Function | Parameters | Returns | Authorization + effect |
 |---|---|---|---|
-| `admin_mfa_reset` | `p_email text` | `integer` | aal2 admin; not self. Deletes the user's MFA factors, writes `platform_audit_log`. UI: Control Plane → Settings |
 | `equipment_fault_resolve` | `p_fault_id` | `void` | Now in-charge, Director or admin only. Restores `WorkingStatus` when no open DOWN fault is left |
-| `verified_answer_promote` | `(p_query_id uuid, p_expires_on date)` | `uuid` | SystemAdmin / MasterAdmin with aal2. Document answers with citations and no refusal only. Upsert on `question_norm` |
+| `verified_answer_promote` | `(p_query_id uuid, p_expires_on date)` | `uuid` | SystemAdmin / MasterAdmin. Document answers with citations and no refusal only. Upsert on `question_norm` |
 | `outside_engagement_record` | `(p_kind, p_person_name, p_division_code, p_purpose, p_from_on, p_to_on, p_order_ref, p_agency?, p_monthly_amount?)` | `uuid` | `caller_is_admin()`. HR records an order approved off-system; at most 6 months |
 | `outside_engagement_renew` | `(p_id, p_to_on, p_order_ref)` | `uuid` | `caller_is_admin()`. New row with `renewed_from` |
 | `outside_engagement_sweep` | — | `integer` | Cron. Notifies HR at 60 and 30 days, the division HoD at 30 |

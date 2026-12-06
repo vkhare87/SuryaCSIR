@@ -6,8 +6,8 @@ import { as, migratedDb } from './pgliteHarness';
 
 const u = (n: string) => `f7b00000-0000-0000-0000-0000000000${n}`;
 const U = { hr: u('01'), hod: u('02'), sci: u('03'), out: u('04') } as const;
-const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string, claims = {}) =>
-  as(db, uid, (tx) => tx.query<T>(sql), claims);
+const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string) =>
+  as(db, uid, (tx) => tx.query<T>(sql));
 
 let db: PGlite;
 
@@ -31,9 +31,8 @@ const rec = (to: string) => `SELECT public.outside_engagement_record('RETIRED_EX
   public.ist_today() - 100, ${to}, 'O/123', NULL, 50000) AS id`;
 
 describe('outside engagements (EP11)', () => {
-  it('HR with 2FA records; others and aal1 are refused; at most 6 months', async () => {
+  it('HR records; others are refused; at most 6 months', async () => {
     await expect(q(db, U.sci, rec('public.ist_today() + 20'))).rejects.toThrow(/Only HR/);
-    await expect(q(db, U.hr, rec('public.ist_today() + 20'), { aal: 'aal1' })).rejects.toThrow(/Only HR/);
     await expect(q(db, U.hr, rec('public.ist_today() + 200'))).rejects.toThrow(/check constraint/);
     await q(db, U.hr, rec('public.ist_today() + 20'));
     expect((await q(db, U.hod, `SELECT 1 FROM public.outside_engagements`)).rows.length).toBe(1);

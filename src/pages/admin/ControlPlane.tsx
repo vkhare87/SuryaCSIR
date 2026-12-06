@@ -7,7 +7,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Ta
 import { PlatformHealth } from '../../components/admin/PlatformHealth';
 import { PlatformAuditLog } from '../../components/admin/PlatformAuditLog';
 import { PlatformAiSettings } from '../../components/admin/PlatformAiSettings';
-import { MfaResetCard } from '../../components/auth/MfaResetCard';
 import { NAV_SECTIONS } from '../../constants/navigation';
 
 // Settings pages that already exist; this page links to them instead of copying them.
@@ -57,7 +56,6 @@ export default function ControlPlane() {
               </Link>
             ))}
           </div>
-          <div className="mt-6 max-w-xl"><MfaResetCard /></div>
         </TabsContent>
         <TabsContent value="ai" className="pt-6"><PlatformAiSettings /></TabsContent>
         <TabsContent value="health" className="pt-6"><PlatformHealth /></TabsContent>

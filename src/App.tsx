@@ -13,14 +13,12 @@ import type { Role } from './types';
 import { ROLE_ROUTES } from './constants/roleRoutes';
 import { KpiSkeleton, TableSkeleton } from './components/ui/Skeleton';
 import { VERIFIED } from './constants/access';
-import { adminMfaStep } from './lib/auth/mfaGate';
 
 // Lazy-loaded routes — split into per-chunk bundles to keep the initial
 // payload manageable. Heavy deps (@react-pdf, xlsx, recharts) live behind
 // these boundaries.
 const Login             = lazy(() => import('./pages/Login'));
 const SetupWizard       = lazy(() => import('./pages/SetupWizard'));
-const MfaGate           = lazy(() => import('./pages/MfaGate'));
 const ChangePassword    = lazy(() => import('./pages/ChangePassword'));
 const HumanCapital      = lazy(() => import('./pages/HumanCapital'));
 const ProjectStaffRoster = lazy(() => import('./pages/ProjectStaffRoster'));
@@ -140,11 +138,6 @@ function ProtectedRoute({ allowedRoles, accessPath, desktopOnly, children }: Pro
     return <Navigate to="/change-password" replace />;
   }
 
-  // Admins pass a TOTP challenge before any page (7.4a); the server refuses aal1 admins too.
-  if (user && adminMfaStep(user.roles, user.aal, user.mfaEnrolled) !== 'ok') {
-    return <Navigate to="/mfa" replace />;
-  }
-
   // MasterAdmin is the all-features profile and passes every role list.
   if (allowedRoles && user && user.activeRole !== 'MasterAdmin' && !allowedRoles.includes(user.activeRole)) {
     return <Navigate to={ROLE_ROUTES[user.activeRole]} replace />;
@@ -176,7 +169,6 @@ function App() {
         <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
         <Route path="/setup" element={<Suspense fallback={<RouteFallback />}><SetupWizard /></Suspense>} />
         <Route path="/change-password" element={<Suspense fallback={<RouteFallback />}><ChangePassword /></Suspense>} />
-        <Route path="/mfa" element={<Suspense fallback={<RouteFallback />}><MfaGate /></Suspense>} />
         
         {/* Protected Application Routes */}
         <Route element={<ProtectedRoute />}>

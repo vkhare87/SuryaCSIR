@@ -40,9 +40,9 @@ Found, not fixed:
 ## Can be built in code (do these)
 
 ### 7.4a Mandatory admin 2FA (do first — security)
-- [x] At login, `MasterAdmin`, `SystemAdmin`, `HRAdmin`, `FinanceAdmin` must pass a TOTP challenge (`supabase.auth.mfa.getAuthenticatorAssuranceLevel()` → `aal2`). Not enrolled → send to enrolment before any admin page.
-- [x] Server side: admin-only RPCs refuse when `auth.jwt()->>'aal' <> 'aal2'` (start with `caller_is_admin()`; check the PGlite shim can set the claim).
-- [x] Recovery path for a lost phone (another admin resets the factor). Test: an `aal1` admin is refused.
+- [ ] At login, `MasterAdmin`, `SystemAdmin`, `HRAdmin`, `FinanceAdmin` must pass a TOTP challenge (`supabase.auth.mfa.getAuthenticatorAssuranceLevel()` → `aal2`). Not enrolled → send to enrolment before any admin page. — **Not built:** owner chose not to require 2FA now (2026-12-06).
+- [ ] Server side: admin-only RPCs refuse when `auth.jwt()->>'aal' <> 'aal2'` (start with `caller_is_admin()`; check the PGlite shim can set the claim).
+- [ ] Recovery path for a lost phone (another admin resets the factor). Test: an `aal1` admin is refused.
 
 ### 7.2 AI layer
 - [x] `query_log.doc_nodes jsonb`; show route / function / params / nodes / refusal in `RagMonitor`.

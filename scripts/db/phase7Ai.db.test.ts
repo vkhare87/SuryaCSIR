@@ -6,8 +6,8 @@ import { as, migratedDb } from './pgliteHarness';
 
 const u = (n: string) => `f7a00000-0000-0000-0000-0000000000${n}`;
 const U = { adm: u('01'), hr: u('02'), sci: u('03'), out: u('04') } as const;
-const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string, claims = {}) =>
-  as(db, uid, (tx) => tx.query<T>(sql), claims);
+const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string) =>
+  as(db, uid, (tx) => tx.query<T>(sql));
 
 let db: PGlite;
 let docOpen: string;
@@ -36,11 +36,10 @@ const logRow = async (cites: string[], extra = '') => (await db.query<{ id: stri
           '[{"document_id":"x","node_title":"TA"}]' ${extra ? `, '${extra}'` : ''}) RETURNING id`)).rows[0].id;
 
 describe('verified answers', () => {
-  it('only a 2FA platform admin promotes a cited document answer', async () => {
+  it('only a platform admin promotes a cited document answer', async () => {
     const id = await logRow([docOpen]);
     const exp = `public.ist_today() + 90`;
     await expect(q(db, U.hr, `SELECT public.verified_answer_promote('${id}', ${exp})`)).rejects.toThrow(/platform admin/);
-    await expect(q(db, U.adm, `SELECT public.verified_answer_promote('${id}', ${exp})`, { aal: 'aal1' })).rejects.toThrow(/platform admin/);
     await expect(q(db, U.adm, `SELECT public.verified_answer_promote('${id}', public.ist_today())`)).rejects.toThrow(/expiry/);
     const refused = await logRow([docOpen], 'no_grounded_answer');
     await expect(q(db, U.adm, `SELECT public.verified_answer_promote('${refused}', ${exp})`)).rejects.toThrow(/with citations/);

@@ -5,7 +5,6 @@ import type { UserAccount, Role } from '../types';
 import { supabase } from '../utils/supabaseClient';
 import { isDevLogin } from '../lib/auth/devLogin';
 import { primeDirectorThresholds } from '../hooks/useDirectorThresholds';
-import { readAssurance } from '../lib/auth/mfaGate';
 
 interface AuthContextType {
   user: UserAccount | null;
@@ -68,7 +67,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const divisionCode = activeRow.division_code ?? null;
 
     const mustChangePassword = profile?.must_change_password ?? false;
-    const { aal, enrolled: mfaEnrolled } = await readAssurance();
 
     // The role queries above take time. If the user signed out (or another
     // account signed in) meanwhile, this answer is for nobody: drop it, or the
@@ -86,8 +84,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       prev.activeRole === activeRole &&
       prev.divisionCode === divisionCode &&
       prev.mustChangePassword === mustChangePassword &&
-      prev.aal === aal &&
-      prev.mfaEnrolled === mfaEnrolled &&
       prev.roles.join(',') === roles.join(',')
         ? prev
         : {
@@ -97,8 +93,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             activeRole,
             divisionCode,
             mustChangePassword,
-            aal,
-            mfaEnrolled,
           }
     ));
 
@@ -170,7 +164,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         activeRole: 'SystemAdmin',
         divisionCode: null,
         mustChangePassword: false,
-        aal: 'aal2', // dev login is local-only and has no Supabase session to raise
       });
       return { success: true };
     }

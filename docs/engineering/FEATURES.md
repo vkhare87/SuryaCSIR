@@ -493,7 +493,6 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ---
 
 ### Phase 7 additions
-- **Admin 2FA.** MasterAdmin, SystemAdmin, HRAdmin and FinanceAdmin must pass a 6-digit authenticator code. Without it the app sends them to `/mfa`, and admin database checks refuse. Another admin can reset a lost authenticator (Control Plane → Settings).
 - **Fault fixed.** A Down fault from the instrument in-charge marks the instrument not working. The "Fixed" button on the technician home puts the old status back.
 - **Answer trace and verified answers.** RAG Monitor shows each question's route, function, parameters, document nodes and refusal. An admin can promote a good cited answer to "verified" with an expiry date. Ask SURYA then shows "verified · until X".
 - **Explain this.** A small button on Director and HoD numbers opens Ask SURYA with that number's question.

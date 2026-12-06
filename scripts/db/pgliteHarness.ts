@@ -37,16 +37,8 @@ CREATE TABLE auth.users (
     created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
 );
 GRANT SELECT ON auth.users TO authenticated, service_role;
-CREATE TABLE auth.mfa_factors (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    factor_type text NOT NULL DEFAULT 'totp', status text NOT NULL DEFAULT 'verified',
-    created_at timestamptz DEFAULT now()
-);
--- ponytail: sessions default to aal2 (TOTP passed) so admin tests need no setup;
--- a test proves the aal1 refusal by passing { aal: 'aal1' } to as().
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS
-  $$ SELECT '{"aal":"aal2"}'::jsonb || coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(auth.jwt()->>'sub', '')::uuid $$;
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
@@ -100,12 +92,11 @@ export async function migratedDb(): Promise<PGlite> {
 }
 
 /** Run `fn` as a signed-in user, the way PostgREST does (role + JWT claims). */
-export async function as<T>(db: PGlite, userId: string, fn: (tx: Tx) => Promise<T>,
-  claims: Record<string, unknown> = {}): Promise<T> {
+export async function as<T>(db: PGlite, userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async tx => {
     await tx.exec(`SET LOCAL ROLE authenticated`);
     await tx.query(`SELECT set_config('request.jwt.claims', $1, true)`,
-      [JSON.stringify({ sub: userId, role: 'authenticated', ...claims })]);
+      [JSON.stringify({ sub: userId, role: 'authenticated' })]);
     return fn(tx);
   });
 }

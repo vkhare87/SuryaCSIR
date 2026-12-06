@@ -70,16 +70,6 @@ The live project's switch (2026-11-22) is written out step by step in
 From this point on, every schema change is a new timestamped file applied via
 `supabase db push` — **no more pasting SQL into the Dashboard SQL Editor**.
 
-## Lost admin authenticator
-
-Since `20261206000001_admin_aal2`, admin pages and admin RPCs need a passed TOTP code (`aal2`).
-
-Roll-out: every MasterAdmin, SystemAdmin, HRAdmin and FinanceAdmin opens the app once and enrols at `/mfa` **before** `supabase db push` applies `20261206000001`. Otherwise admin RPCs refuse them until they enrol.
-
-Lost phone: another admin opens Control Plane → Settings → "Reset 2FA", enters the user's email, and confirms. The user signs in and enrols again. Each reset is in `platform_audit_log` (entity `mfa_factors`).
-
-Last admin lost their phone: in the Dashboard, Authentication → Users → the user → delete the MFA factor. Then the user enrols again.
-
 ## Auth settings live in `config.toml`, not the Dashboard
 
 `supabase/config.toml` is the source of truth for GoTrue configuration —

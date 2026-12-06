@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Phase 7: admin aal2 (7.4a), the four security gaps, and the DOWN-fault working status.
+// Phase 7: the four security gaps, and the DOWN-fault working status.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { as, migratedDb } from './pgliteHarness';
@@ -10,8 +10,8 @@ const U = {
   rep: u('07'), tech: u('08'), other: u('09'),
 } as const;
 
-const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string, claims = {}) =>
-  as(db, uid, (tx) => tx.query<T>(sql), claims);
+const q = <T = Record<string, unknown>>(db: PGlite, uid: string, sql: string) =>
+  as(db, uid, (tx) => tx.query<T>(sql));
 
 let db: PGlite;
 
@@ -32,31 +32,10 @@ beforeAll(async () => {
       ('F7-HOD1', 'Hod One', 'D1', '${U.hod1}'), ('F7-HOD2', 'Hod Two', 'D2', '${U.hod2}'),
       ('F7-APP', 'Applicant', 'D1', '${U.app}'), ('F7-TECH', 'Tech', 'D1', '${U.tech}');
     INSERT INTO public.module_desks (desk, user_id) VALUES ('safety', '${U.desk}');
-    INSERT INTO auth.mfa_factors (user_id) VALUES ('${U.adm2}');
   `);
 }, 180000);
 
 afterAll(async () => { await db?.close(); });
-
-describe('admin 2FA (7.4a)', () => {
-  it('an aal1 admin is not an admin; an aal2 admin is', async () => {
-    const isAdmin = async (claims: object) =>
-      (await q<{ a: boolean }>(db, U.adm, `SELECT public.caller_is_admin() AS a`, claims)).rows[0].a;
-    expect(await isAdmin({ aal: 'aal1' })).toBe(false);
-    expect(await isAdmin({ aal: 'aal2' })).toBe(true);
-  });
-
-  it('another aal2 admin resets a lost factor; aal1 and self-reset are refused', async () => {
-    await expect(q(db, U.adm, `SELECT public.admin_mfa_reset('F7-1@x')`, { aal: 'aal1' })).rejects.toThrow(/signed in with 2FA/);
-    await expect(q(db, U.other, `SELECT public.admin_mfa_reset('F7-1@x')`)).rejects.toThrow(/signed in with 2FA/);
-    await expect(q(db, U.adm2, `SELECT public.admin_mfa_reset('F7-1@x')`)).rejects.toThrow(/another admin/);
-    await expect(q(db, U.adm, `SELECT public.admin_mfa_reset('nobody@x')`)).rejects.toThrow(/No user/);
-    const n = (await q<{ n: number }>(db, U.adm, `SELECT public.admin_mfa_reset('F7-1@x') AS n`)).rows[0].n;
-    expect(n).toBe(1);
-    expect((await db.query(`SELECT 1 FROM auth.mfa_factors WHERE user_id = '${U.adm2}'`)).rows.length).toBe(0);
-    expect((await db.query(`SELECT 1 FROM public.platform_audit_log WHERE entity = 'mfa_factors'`)).rows.length).toBe(1);
-  });
-});
 
 describe('signature chain', () => {
   it('each new signature chains to the newest one, whatever the caller computed', async () => {

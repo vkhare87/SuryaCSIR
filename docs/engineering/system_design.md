@@ -95,8 +95,6 @@ sequenceDiagram
 New sign-ups need no manual provisioning: the `handle_new_auth_user` trigger inserts a
 `DefaultUser` row in `user_roles` and a `user_profiles` row on every `auth.users` INSERT.
 
-**Admin 2FA (Phase 7).** After roles resolve, `readAssurance()` reads the session's `aal` and whether a TOTP factor exists. An admin role below `aal2` is sent to `/mfa` (enrol or challenge). On the server, `proposals_caller_is_admin()` needs `aal2`.
-
 ### 2.2 Ask SURYA — a grounded answer
 
 ```mermaid

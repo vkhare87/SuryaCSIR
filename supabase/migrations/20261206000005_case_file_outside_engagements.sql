@@ -2,7 +2,7 @@
 -- 1. Recruitment case file (EH2): a drive points to its selection committee meeting, so the case file can
 --    show the committee seats and the COI declarations of that meeting. HR sets it (existing update policy).
 -- 2. Outsourcing and retired-expert register (EP11): engagements of at most 6 months. This is a register
---    of orders already approved off-system: HR (or an admin, signed in with 2FA) records and renews;
+--    of orders already approved off-system: HR (or an admin) records and renews;
 --    nobody approves anything here.
 --    A daily sweep reminds HR at 60 and 30 days left, and the division head at 30 (Phase 5 ladder pattern).
 
