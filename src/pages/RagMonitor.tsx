@@ -10,6 +10,7 @@ import {
 } from '../lib/rag/monitor';
 import type { MonitorRow, IngestStatus, LatencyPoint, DownvotedQuery, RouteMode, ReviewRow, AccessTier, StatusCounts } from '../lib/rag/monitor';
 import { friendlyError } from '../lib/errors';
+import { AnswerTraceCard } from '../components/admin/AnswerTraceCard';
 
 const ROUTES: RouteMode[] = ['structured', 'document', 'hybrid'];
 
@@ -295,6 +296,8 @@ export default function RagMonitor() {
           </ul>
         </Card>
       )}
+
+      <AnswerTraceCard />
 
       {downvoted.length > 0 && (
         <Card className="p-4 space-y-3">

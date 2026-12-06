@@ -11,6 +11,7 @@ import { rupees } from '../lib/projects/heads';
 import { friendlyError } from '../lib/errors';
 import { riskScatterPoints } from '../lib/analytics/riskScatter';
 import { RiskScatter } from '../components/viz/RiskScatter';
+import { BusinessCaseChainCard } from '../components/projects/BusinessCaseChainCard';
 import type { PortfolioRow } from '../types/projectFile';
 import type { ProjectStage } from '../types';
 
@@ -151,6 +152,7 @@ export default function Portfolio() {
           </div>
         </Card>
       )}
+      <BusinessCaseChainCard />
     </div>
   );
 }

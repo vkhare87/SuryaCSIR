@@ -15,6 +15,7 @@ from config import REQUIRED
 # Extend when new post-baseline migrations land.
 _RAG_BASELINE = "20261121000008_rag_documents_views_rpcs_policies.sql"
 _HR_BASELINE = "20261121000003_hr_workforce.sql"
+_PHASE7_ASK = "20261206000004_ask_trace_verified_answers.sql"
 
 SCHEMA_PROBES = [
     ("documents", "id, ingest_attempts", _RAG_BASELINE),
@@ -23,13 +24,17 @@ SCHEMA_PROBES = [
     ("query_log", "id, latency_ms", _RAG_BASELINE),
     ("route_labels", "query_id", _RAG_BASELINE),
     ("collection_indexes", "collection_key", _RAG_BASELINE),
+    ("query_log", "doc_nodes", _PHASE7_ASK),
+    ("verified_answers", "question_norm, expires_on", _PHASE7_ASK),
     # structured-analytics sources (analytics.py reads these HR tables)
     ("mous", "status, valid_until", _HR_BASELINE),
     ("tech_transfers", "status, value_lakhs", _HR_BASELINE),
     ("phd_milestones", "milestone, due_date, completed_date", _HR_BASELINE),
 ]
 
-_MIGRATION_HINTS = {  # substring of the error -> migration that ships it
+_MIGRATION_HINTS = {  # substring of the error -> migration that ships it; first match wins
+    "doc_nodes": _PHASE7_ASK,
+    "verified_answers": _PHASE7_ASK,
     "route_labels": _RAG_BASELINE,
     "doc_pages": _RAG_BASELINE,
     "latency_ms": _RAG_BASELINE,

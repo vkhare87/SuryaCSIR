@@ -28,6 +28,19 @@ _TABLE_ORDER_KEY = {
     "metrics": "key",
     "expertise_terms": "id",
     "staff_expertise": ("staff_id", "term_id"),
+    # Phase 7.2 operations functions.
+    "equipment": "UInsID",
+    "equipment_usage_log": "id",
+    "equipment_faults": "id",
+    "equipment_calibration": "id",
+    "vacancy_applications": "id",
+    "vacancy_advertisements": "id",
+    "sanctioned_posts": "id",
+    "pms_reports": "id",
+    "appraisal_cycles": "id",
+    "action_items": "id",
+    "tickets": "id",
+    "phd_students": "EnrollmentNo",
 }
 
 
@@ -577,6 +590,192 @@ def _project_team(params, client) -> Answer:
                   data={"project": proj, "pi": pi_name, "team": team})
 
 
+# ── Phase 7.2: operations functions (equipment, recruitment, PMS, committees, helpdesk, trends) ──
+
+def _int_param(params, key, default, lo, hi):
+    try:
+        v = int(params.get(key, default))
+    except (TypeError, ValueError):
+        v = default
+    return max(lo, min(hi, v))
+
+
+def _equipment_utilisation(params, client) -> Answer:
+    days = _int_param(params, "days", 90, 1, 730)
+    since = date.today() - timedelta(days=days)
+    rows = [r for r in _rows(client, "equipment_usage_log", "equipment_id, used_on, hours")
+            if (_parse_date(r.get("used_on")) or date.min) >= since]
+    hours = {}
+    for r in rows:
+        hours[r.get("equipment_id") or "unknown"] = hours.get(r.get("equipment_id") or "unknown", 0.0) + _num(r.get("hours"))
+    top = sorted(hours.items(), key=lambda kv: -kv[1])[:10]
+    listed = ", ".join(f"{k}: {v:,.1f} h" for k, v in top) or "none"
+    return Answer(f"Instrument use in the last {days} days — {sum(hours.values()):,.1f} hours on "
+                  f"{len(hours)} instrument(s). Most used: {listed}. (source: equipment_usage_log table)",
+                  "structured", [], data={"days": days, "hours": hours})
+
+
+def _amc_horizon(params, client) -> Answer:
+    days = _int_param(params, "days", 90, 1, 730)
+    today = date.today()
+    horizon = today + timedelta(days=days)
+    rows = _rows(client, "equipment", "UInsID, Name, amc_end_date")
+    lapsed = [r for r in rows if (_parse_date(r.get("amc_end_date")) or horizon) < today]
+    due = [r for r in rows if today <= (_parse_date(r.get("amc_end_date")) or date.max) <= horizon]
+    due.sort(key=lambda r: _parse_date(r.get("amc_end_date")))
+    listed = ", ".join(f"{r.get('UInsID')} ({r.get('amc_end_date')})" for r in due[:10]) or "none"
+    return Answer(f"AMC: {len(due)} instrument(s) end within {days} days ({listed}); "
+                  f"{len(lapsed)} already lapsed. (source: equipment table)", "structured", [])
+
+
+def _instruments_down(params, client) -> Answer:
+    rows = _rows(client, "equipment", "UInsID, WorkingStatus")
+    down = [r for r in rows if re.match(r"^not\b|returned to stores", str(r.get("WorkingStatus") or "").strip().lower())
+            or "maintenance" in str(r.get("WorkingStatus") or "").lower()]
+    faults = [r for r in _rows(client, "equipment_faults", "equipment_id, severity, status")
+              if r.get("status") != "RESOLVED"]
+    return Answer(f"{len(down)} of {len(rows)} instrument(s) are not working or under maintenance; "
+                  f"{len(faults)} fault report(s) open — {_fmt_counts(_counts(faults, 'severity'))}. "
+                  "(source: equipment, equipment_faults tables)", "structured", [])
+
+
+def _calibration_due(params, client) -> Answer:
+    days = _int_param(params, "days", 30, 1, 365)
+    today = date.today()
+    latest = {}
+    for r in _rows(client, "equipment_calibration", "equipment_id, done_on, due_on"):
+        k = r.get("equipment_id")
+        if k not in latest or str(r.get("done_on")) > str(latest[k].get("done_on")):
+            latest[k] = r
+    overdue = [k for k, r in latest.items() if (_parse_date(r.get("due_on")) or date.max) < today]
+    due = [k for k, r in latest.items() if today <= (_parse_date(r.get("due_on")) or date.max) <= today + timedelta(days=days)]
+    return Answer(f"Calibration: {len(overdue)} instrument(s) overdue ({', '.join(sorted(overdue)) or 'none'}); "
+                  f"{len(due)} due within {days} days ({', '.join(sorted(due)) or 'none'}). "
+                  "(source: equipment_calibration table)", "structured", [])
+
+
+_FUNNEL = ("Received", "Shortlisted", "Interviewed", "Selected", "Rejected")
+
+
+def _recruitment_funnel(params, client) -> Answer:
+    advt = str(params.get("advertisement_id") or "").strip()
+    rows = _rows(client, "vacancy_applications", "advertisement_id, status")
+    if advt:
+        rows = [r for r in rows if str(r.get("advertisement_id")) == advt]
+    c = _counts(rows, "status")
+    steps = ", ".join(f"{k}: {c.get(k, 0)}" for k in _FUNNEL)
+    scope = f"advertisement {advt}" if advt else "all advertisements"
+    return Answer(f"Recruitment funnel for {scope} — {len(rows)} application(s); {steps}. "
+                  "(source: vacancy_applications table)", "structured", [], data={"counts": c})
+
+
+def _recruitment_drives(params, client) -> Answer:
+    rows = _rows(client, "vacancy_advertisements", "drive_stage, staff_category, status")
+    open_rows = [r for r in rows if r.get("status") not in ("Closed", "Cancelled")]
+    return Answer(f"Recruitment drives — {len(open_rows)} open of {len(rows)}; open drives by stage: "
+                  f"{_fmt_counts(_counts(open_rows, 'drive_stage'))}. (source: vacancy_advertisements table)",
+                  "structured", [])
+
+
+def _vacant_posts(params, client) -> Answer:
+    rows = _rows(client, "sanctioned_posts", "staff_group, state")
+    vacant = [r for r in rows if r.get("state") in ("VACANT", "ADVERTISED")]
+    return Answer(f"Sanctioned posts — {_fmt_counts(_counts(rows, 'state'))}. Vacant or advertised by group: "
+                  f"{_fmt_counts(_counts(vacant, 'staff_group'))}. (source: sanctioned_posts table)", "structured", [])
+
+
+def _pms_submission_counts(params, client) -> Answer:
+    cycles = _rows(client, "appraisal_cycles", "id, name, start_date")
+    want = str(params.get("cycle") or "").strip().lower()
+    if want:
+        cycles = [c for c in cycles if want in str(c.get("name") or "").lower()]
+    else:
+        cycles = sorted(cycles, key=lambda c: str(c.get("start_date") or ""))[-1:]
+    if not cycles:
+        return Answer("No appraisal cycle matches. (source: appraisal_cycles table)", "structured", [])
+    ids = {c.get("id") for c in cycles}
+    rows = [r for r in _rows(client, "pms_reports", "cycle_id, status") if r.get("cycle_id") in ids]
+    names = ", ".join(str(c.get("name")) for c in cycles)
+    return Answer(f"PMS reports in {names} — {len(rows)} total; {_fmt_counts(_counts(rows, 'status'))}. "
+                  "(source: pms_reports table)", "structured", [])
+
+
+def _age_buckets(days_list):
+    b = {"0-7 days": 0, "8-30 days": 0, "31-90 days": 0, "over 90 days": 0}
+    for d in days_list:
+        key = "0-7 days" if d <= 7 else "8-30 days" if d <= 30 else "31-90 days" if d <= 90 else "over 90 days"
+        b[key] += 1
+    return ", ".join(f"{k}: {v}" for k, v in b.items())
+
+
+def _committee_action_ageing(params, client) -> Answer:
+    today = date.today()
+    rows = [r for r in _rows(client, "action_items", "deadline, status")
+            if str(r.get("status") or "").lower() not in ("completed", "done", "cancelled")]
+    late = [(today - d).days for d in (_parse_date(r.get("deadline")) for r in rows) if d and d < today]
+    return Answer(f"Committee action items — {len(rows)} open, {len(late)} past deadline. Past deadline by "
+                  f"days late: {_age_buckets(late)}. (source: action_items table)", "structured", [])
+
+
+def _helpdesk_ageing(params, client) -> Answer:
+    today = date.today()
+    rows = [r for r in _rows(client, "tickets", "status, created_at")
+            if r.get("status") not in ("Resolved", "Closed")]
+    ages = [(today - d).days for d in (_parse_date(str(r.get("created_at") or "")[:10]) for r in rows) if d]
+    return Answer(f"Helpdesk — {len(rows)} open ticket(s); by age: {_age_buckets(ages)}. "
+                  "(source: tickets table)", "structured", [])
+
+
+def _yoy(counts, years):
+    parts = []
+    for y in years:
+        n, prev = counts.get(y, 0), counts.get(y - 1, 0)
+        change = f" ({(n - prev) / prev * 100:+.0f}%)" if prev else ""
+        parts.append(f"{y}: {n}{change}")
+    return ", ".join(parts)
+
+
+def _outputs_year_on_year(params, client) -> Answer:
+    n = _int_param(params, "years", 5, 2, 15)
+    counts = {}
+    for r in _rows(client, "scientific_outputs", "year"):
+        try:
+            counts[int(r.get("year"))] = counts.get(int(r.get("year")), 0) + 1
+        except (TypeError, ValueError):
+            continue
+    if not counts:
+        return Answer("No publications are recorded. (source: scientific_outputs table)", "structured", [])
+    last = max(counts)
+    return Answer(f"Publications year on year — {_yoy(counts, range(last - n + 1, last + 1))}. "
+                  "(source: scientific_outputs table)", "structured", [], data={"counts": counts})
+
+
+def _projects_year_on_year(params, client) -> Answer:
+    n = _int_param(params, "years", 5, 2, 15)
+    counts = {}
+    for r in _rows(client, "projects", "StartDate"):
+        d = _parse_date(r.get("StartDate"))
+        if d:
+            counts[d.year] = counts.get(d.year, 0) + 1
+    if not counts:
+        return Answer("No project start dates are recorded. (source: projects table)", "structured", [])
+    last = max(counts)
+    return Answer(f"Projects started year on year — {_yoy(counts, range(last - n + 1, last + 1))}. "
+                  "(source: projects table)", "structured", [], data={"counts": counts})
+
+
+def _phd_by_status(params, client) -> Answer:
+    rows = _rows(client, "phd_students", "CurrentStatus")
+    return Answer(f"PhD students — {len(rows)} total; {_fmt_counts(_counts(rows, 'CurrentStatus'))}. "
+                  "(source: phd_students table)", "structured", [])
+
+
+def _ip_by_type(params, client) -> Answer:
+    rows = _rows(client, "ip_intelligence", "type, status")
+    return Answer(f"IP records by type — {_fmt_counts(_counts(rows, 'type'))}. "
+                  "(source: ip_intelligence table)", "structured", [])
+
+
 ANALYTICS = {
     "count_documents_by_status": _count_documents_by_status,
     "count_projects_by_division": _count_projects_by_division,
@@ -596,6 +795,20 @@ ANALYTICS = {
     "projects_for_staff": _projects_for_staff,
     "division_summary": _division_summary,
     "project_team": _project_team,
+    "equipment_utilisation": _equipment_utilisation,
+    "amc_horizon": _amc_horizon,
+    "instruments_down": _instruments_down,
+    "calibration_due": _calibration_due,
+    "recruitment_funnel": _recruitment_funnel,
+    "recruitment_drives": _recruitment_drives,
+    "vacant_posts": _vacant_posts,
+    "pms_submission_counts": _pms_submission_counts,
+    "committee_action_ageing": _committee_action_ageing,
+    "helpdesk_ageing": _helpdesk_ageing,
+    "outputs_year_on_year": _outputs_year_on_year,
+    "projects_year_on_year": _projects_year_on_year,
+    "phd_by_status": _phd_by_status,
+    "ip_by_type": _ip_by_type,
 }
 
 # One-line descriptions shown to the router LLM. Keys must mirror ANALYTICS
@@ -619,6 +832,20 @@ CATALOG = {
     "projects_for_staff": "Projects a named staff member leads (as PI) or works on as team member; required param 'name'. Answers 'what is X working on'.",
     "division_summary": "One division's summary — head of division, current/sanctioned strength, staff count, project counts by status; required param 'division_code'.",
     "project_team": "PI and team members of one project; param 'project_no' (exact) or 'project_name' (fragment). Answers 'who works on project X'.",
+    "equipment_utilisation": "Hours each instrument was used, most used first; optional param 'days' (default 90).",
+    "amc_horizon": "Instruments whose AMC (maintenance contract) ends soon or has lapsed; optional param 'days' (default 90).",
+    "instruments_down": "How many instruments are not working or under maintenance, and open fault reports by severity.",
+    "calibration_due": "Instruments with calibration overdue or due soon; optional param 'days' (default 30).",
+    "recruitment_funnel": "Job applications by stage (received, shortlisted, interviewed, selected, rejected); optional param 'advertisement_id'.",
+    "recruitment_drives": "Open recruitment drives by stage (advertised, screening, interviews ...).",
+    "vacant_posts": "Sanctioned posts by state (filled, vacant, advertised) and vacant posts by staff group.",
+    "pms_submission_counts": "PMS appraisal reports by status for one cycle; optional param 'cycle' (name fragment, default latest).",
+    "committee_action_ageing": "Open committee action items and how many days past deadline they are.",
+    "helpdesk_ageing": "Open helpdesk tickets grouped by age in days.",
+    "outputs_year_on_year": "Publications per year with change from the year before; optional param 'years' (default 5).",
+    "projects_year_on_year": "Projects started per year with change from the year before; optional param 'years' (default 5).",
+    "phd_by_status": "PhD students by current status (ongoing, submitted, awarded ...).",
+    "ip_by_type": "IP records (patents, copyrights, designs ...) counted by type.",
 }
 
 

@@ -200,7 +200,7 @@ export default function AskSuryaDrawer() {
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-semibold text-text">{turn.question}</p>
                 <Badge variant={turn.answer.mode === 'structured' ? 'info' : turn.answer.mode === 'hybrid' ? 'warning' : 'success'}>
-                  {turn.answer.mode}
+                  {turn.answer.verifiedUntil ? `verified · until ${turn.answer.verifiedUntil}` : turn.answer.mode}
                 </Badge>
               </div>
               <p className="text-sm leading-relaxed text-text whitespace-pre-wrap">{turn.answer.answer}</p>

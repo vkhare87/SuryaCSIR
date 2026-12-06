@@ -85,10 +85,6 @@ export function ScientistView() {
     () => projects.filter((p) => ownStaffId && p.piStaffId === ownStaffId).map((p) => p.ProjectID),
     [projects, ownStaffId],
   );
-  const ownProjectStaff = useMemo(() => {
-    const nos = new Set(ownProjects.map((p) => p.ProjectNo));
-    return projectStaff.filter((ps) => nos.has(ps.ProjectNo));
-  }, [projectStaff, ownProjects]);
 
   const reportTimers = useMemo(() => {
     if (liveReportTimers && liveReportTimers.length > 0) {
@@ -458,7 +454,7 @@ export function ScientistView() {
           </p>
         </Card>
 
-        <MyTeamBlock students={supervisedPhDs} projectIds={ownPiProjectIds} projectStaffCount={ownProjectStaff.length} />
+        <MyTeamBlock students={supervisedPhDs} projectIds={ownPiProjectIds} />
       </div>
     </div>
   );

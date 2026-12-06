@@ -492,6 +492,15 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 
 ---
 
+### Phase 7 additions
+- **Fault fixed.** A Down fault from the instrument in-charge marks the instrument not working. The "Fixed" button on the technician home puts the old status back.
+- **Answer trace and verified answers.** RAG Monitor shows each question's route, function, parameters, document nodes and refusal. An admin can promote a good cited answer to "verified" with an expiry date. Ask SURYA then shows "verified · until X".
+- **Explain this.** A small button on Director and HoD numbers opens Ask SURYA with that number's question.
+- **Recruitment case file.** Click a vacancy for one dossier: post, committee, selection meeting, COI declarations you can see, orders, and what is missing.
+- **Outside experts.** `/staff/outside` lists outsourced and retired-expert orders (6 months at most) with renewal alerts at 60 and 30 days.
+- **Proposal chain.** `/portfolio` shows each proposal → project → technology transfer, and why it stopped.
+- **Arrange cards and saved views.** Director home cards can be moved and hidden. The bookmark in the top bar saves any page with its filters.
+
 ## 8. Developer & Operations Commands
 
 | Command | Where | Purpose |

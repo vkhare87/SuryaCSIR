@@ -50,6 +50,8 @@ export const fetchReportInputs = async (reportIds: string[]) => reportIds.length
 export const fetchMyOpenInputs = async (staffId: string) => rows<ReportInput & { report: { kind: string; due_on: string | null; division_code: string } | null }>(
   sb().from('division_report_inputs').select('report_id, staff_id, received_at, report:division_reports(kind, due_on, division_code)')
     .eq('staff_id', staffId).is('received_at', null));
+/** Window event fired after the caller marks an input done, so the HoD report card recounts. */
+export const REPORT_INPUT_DONE = 'surya:report-input-done';
 export const markInputDone = async (reportId: string) => rpc('division_report_input_done', { p_report_id: reportId });
 export const nudgeReport = async (reportId: string) => rpc<number>('division_report_nudge', { p_report_id: reportId });
 

@@ -10,7 +10,7 @@ import {
   type DirectorWatchRow,
   type DivisionReportRow,
 } from '../../../lib/home/stage5Api';
-import { fetchReportInputs, nudgeReport, type ReportInput } from '../../../lib/home/leadersApi';
+import { REPORT_INPUT_DONE, fetchReportInputs, nudgeReport, type ReportInput } from '../../../lib/home/leadersApi';
 import { downloadLetter } from '../../../lib/pdf/downloadLetter';
 
 export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionCode: string; todayIso: string }) {
@@ -32,6 +32,9 @@ export function DivisionUpwardReportCard({ divisionCode, todayIso }: { divisionC
 
   useEffect(() => {
     void load();
+    const onDone = () => { void load(); };
+    window.addEventListener(REPORT_INPUT_DONE, onDone);
+    return () => window.removeEventListener(REPORT_INPUT_DONE, onDone);
   }, [load]);
 
   if (!divisionCode) return null;

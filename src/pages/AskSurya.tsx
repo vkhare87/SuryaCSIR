@@ -174,7 +174,7 @@ export default function AskSurya() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Badge variant={turn.answer.mode === 'structured' ? 'info' : turn.answer.mode === 'hybrid' ? 'warning' : 'success'}>
-                {turn.answer.mode}
+                {turn.answer.verifiedUntil ? `verified · until ${turn.answer.verifiedUntil}` : turn.answer.mode}
               </Badge>
               {(() => {
                 const g = groundingOf(turn.answer);
