@@ -1,3 +1,5 @@
+-- Prefer a local or branch database. If run on live, the Director and desk accounts see real data:
+-- run the cleanup straight after the test.
 -- Live click-through test setup (2026-12-05). Undo with live-test-users-cleanup.sql.
 -- Needs these 7 auth users made first in Dashboard → Authentication → Users
 -- (Add user, "Auto Confirm User" on; the owner sets the passwords):

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
-import { addDaysIso } from '../../../lib/home/roleHomesApi';
 import {
   fetchEndingContracts, fetchVacantPosts, type EndingContract, type VacantPost,
 } from '../../../lib/home/leadersApi';
@@ -17,7 +16,7 @@ export function DivisionPeopleBlock({ divisions, projects, staff, todayIso }: Pr
   const projectKey = projects.map((p) => p.ProjectID).join(',');
   const divKey = divisions.join(',');
   useEffect(() => {
-    fetchEndingContracts(projectKey ? projectKey.split(',') : [], todayIso, addDaysIso(todayIso, 90)).then(setEnding, () => setEnding([]));
+    (projectKey ? fetchEndingContracts(90) : Promise.resolve([])).then(setEnding, () => setEnding([]));
     (divKey ? fetchVacantPosts(divKey.split(',')) : Promise.resolve([])).then(setVacant, () => setVacant([]));
   }, [projectKey, divKey, todayIso]);
 
@@ -42,7 +41,7 @@ export function DivisionPeopleBlock({ divisions, projects, staff, todayIso }: Pr
         <ul className="space-y-1 text-xs">
           {ending.map((e) => (
             <li key={e.id} className="flex justify-between gap-2">
-              <span className="truncate text-text">{e.person?.name ?? 'Project staff'} · contract ends</span>
+              <span className="truncate text-text">{e.name} · contract ends</span>
               <span className="font-mono text-turmeric shrink-0">{e.to_on}</span>
             </li>
           ))}

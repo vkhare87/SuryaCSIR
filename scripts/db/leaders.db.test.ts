@@ -54,7 +54,7 @@ describe('division records (HH5, HH6)', () => {
 });
 
 describe('HoD people exceptions (HH1)', () => {
-  it('the division head reads project staff contracts in their division only', async () => {
+  it('the division head lists ending contracts in their division only, without the person record', async () => {
     await db.exec(`
       INSERT INTO public.projects ("ProjectID", "DivisionCode") VALUES ('F6-P1', 'D1'), ('F6-P2', 'D2');
       INSERT INTO public.project_staff_persons (id, name) VALUES
@@ -63,10 +63,10 @@ describe('HoD people exceptions (HH1)', () => {
         ('f6000000-0000-0000-0000-0000000000a1', 'F6-P1', 'PA-I', '2025-01-01', public.ist_today() + 40),
         ('f6000000-0000-0000-0000-0000000000a2', 'F6-P2', 'PA-I', '2025-01-01', public.ist_today() + 40);
       UPDATE public.user_profiles SET active_role = 'HOD' WHERE user_id = '${U.hod}';`);
-    const seen = await q<{ name: string }>(db, U.hod, `
-      SELECT p.name FROM public.project_engagements e JOIN public.project_staff_persons p ON p.id = e.person_id`);
+    const seen = await q<{ name: string }>(db, U.hod, `SELECT name FROM public.division_ending_contracts(90)`);
     expect(seen.rows.map((r) => r.name)).toEqual(['Ending One']);
-    expect((await q(db, U.out, `SELECT 1 FROM public.project_engagements WHERE project_id = 'F6-P1'`)).rows.length).toBe(0);
+    expect((await q(db, U.hod, `SELECT 1 FROM public.project_staff_persons WHERE name = 'Ending One'`)).rows.length).toBe(0);
+    await expect(q(db, U.out, `SELECT * FROM public.division_ending_contracts(90)`)).rejects.toThrow(/division head/);
   });
 });
 

@@ -1,9 +1,12 @@
+-- Prefer a local or branch database; this pair was run once on live (2026-12-05).
 -- Removes everything live-test-users-setup.sql made, plus rows the click-through created.
 -- Division TST and ids starting TEST- exist only for this test (TST had 0 rows on 2026-12-05).
 DO $$
 DECLARE
     r record;
-    v_users uuid[] := ARRAY(SELECT id FROM auth.users WHERE email LIKE '%@surya.test');
+    v_users uuid[] := ARRAY(SELECT id FROM auth.users WHERE email IN (
+        't.director@surya.test', 't.hod@surya.test', 't.scientist@surya.test', 't.tech@surya.test',
+        't.desk@surya.test', 't.student@surya.test', 't.projstaff@surya.test'));
 BEGIN
     -- Any public row filed under division TST (technologies, threads, reports, …).
     FOR r IN
