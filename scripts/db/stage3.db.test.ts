@@ -351,3 +351,22 @@ describe('Phase 1A wiring fixes (20261203000001)', () => {
     expect(row.rows[0].answered).toBe(true);
   });
 });
+
+describe('my_decisions FINANCE steps (20261205000401)', () => {
+  it('reach FinanceAdmin, not other staff', async () => {
+    const fin = u('07');
+    await db.exec(`
+      INSERT INTO auth.users (id, email) VALUES ('${fin}', 'fin@s3');
+      INSERT INTO public.user_roles (user_id, role) VALUES ('${fin}', 'FinanceAdmin');
+      INSERT INTO public.proposals (id, title, pi_user_id, pi_name, created_by, status)
+      VALUES ('b0000000-0000-0000-0000-0000000000f1', 'Finance step proposal', '${U.sci1}', 'Dr. Sci One', '${U.sci1}', 'UNDER_REVIEW');
+      INSERT INTO public.proposal_review_steps (proposal_id, round, seq, kind)
+      VALUES ('b0000000-0000-0000-0000-0000000000f1', 1, 1, 'FINANCE');
+    `);
+    const finance = async (uid: string) =>
+      (await q<{ title: string }>(uid, `SELECT title FROM public.my_decisions() WHERE kind = 'FINANCE'`)).rows;
+
+    expect((await finance(fin)).map((r) => r.title)).toEqual(['Finance step proposal']);
+    expect(await finance(U.sci2)).toEqual([]);
+  });
+});

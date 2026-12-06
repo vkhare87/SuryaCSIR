@@ -54,11 +54,8 @@ export const markInputDone = async (reportId: string) => rpc('division_report_in
 export const nudgeReport = async (reportId: string) => rpc<number>('division_report_nudge', { p_report_id: reportId });
 
 // ── Division exceptions (HH1) ──
-export interface EndingContract { id: string; project_id: string; to_on: string; person: { name: string } | null }
-export const fetchEndingContracts = async (projectIds: string[], todayIso: string, untilIso: string) => projectIds.length === 0
-  ? Promise.resolve([] as EndingContract[])
-  : rows<EndingContract>(sb().from('project_engagements').select('id, project_id, to_on, person:project_staff_persons(name)')
-      .in('project_id', projectIds).gte('to_on', todayIso).lte('to_on', untilIso).order('to_on'));
+export interface EndingContract { id: string; project_id: string; to_on: string; name: string }
+export const fetchEndingContracts = async (days = 90) => rpc<EndingContract[]>('division_ending_contracts', { p_days: days });
 export interface VacantPost { id: string; post_code: string; designation: string; division_code: string; state: string }
 export const fetchVacantPosts = async (divs: string[]) => rows<VacantPost>(
   sb().from('sanctioned_posts').select('id, post_code, designation, division_code, state')
