@@ -47,6 +47,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { path: '/staff',          label: 'Human Capital',      icon: Users,         keywords: ['scientists', 'employees', 'directory'] },
       { path: '/staff/project',  label: 'Project Staff',      icon: UserCog,       keywords: ['contract', 'jrf', 'srf', 'pa'] },
+      { path: '/staff/outside',  label: 'Outside Experts',    icon: Briefcase,     keywords: ['outsourced', 'retired expert', 'consultant'] },
       { path: '/staff/posts',    label: 'Sanctioned Posts',   icon: ClipboardList, keywords: ['vacancies', 'cadre'] },
       { path: '/staff/planning', label: 'Workforce Planning', icon: TrendingUp,    keywords: ['retirement', 'forecast'] },
       { path: '/expertise',      label: 'Expertise Finder',   icon: GraduationCap, keywords: ['skills', 'domain', 'experts'] },

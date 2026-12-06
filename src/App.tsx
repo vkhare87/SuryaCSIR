@@ -22,6 +22,7 @@ const SetupWizard       = lazy(() => import('./pages/SetupWizard'));
 const ChangePassword    = lazy(() => import('./pages/ChangePassword'));
 const HumanCapital      = lazy(() => import('./pages/HumanCapital'));
 const ProjectStaffRoster = lazy(() => import('./pages/ProjectStaffRoster'));
+const OutsideEngagements = lazy(() => import('./pages/OutsideEngagements'));
 const PostRegister      = lazy(() => import('./pages/PostRegister'));
 const WorkforcePlanning = lazy(() => import('./pages/WorkforcePlanning'));
 const Expertise = lazy(() => import('./pages/Expertise'));
@@ -191,6 +192,7 @@ function App() {
             <Route path="/staff" element={<ProtectedRoute accessPath="/staff"><HumanCapital /></ProtectedRoute>} />
             <Route path="/staff/analytics" element={<ProtectedRoute accessPath="/staff/analytics"><StaffAnalytics /></ProtectedRoute>} />
             <Route path="/staff/project" element={<ProtectedRoute accessPath="/staff/project"><ProjectStaffRoster /></ProtectedRoute>} />
+            <Route path="/staff/outside" element={<ProtectedRoute accessPath="/staff/outside"><OutsideEngagements /></ProtectedRoute>} />
             <Route path="/staff/posts" element={<ProtectedRoute desktopOnly accessPath="/staff/posts"><PostRegister /></ProtectedRoute>} />
             <Route path="/staff/planning" element={<ProtectedRoute accessPath="/staff/planning"><WorkforcePlanning /></ProtectedRoute>} />
             <Route path="/expertise" element={<ProtectedRoute accessPath="/expertise"><Expertise /></ProtectedRoute>} />

@@ -687,7 +687,7 @@ Model choice and key removal go straight to the database (`platform_settings` un
 
 **Liveness.** The Health tab calls `GET /health` from the browser (5 s timeout) for Ask SURYA. The worker has no HTTP port, so each loop it upserts `platform_heartbeats` (`rag-worker`: model, documents processed, poll interval; `rag-briefs` after each hourly run) with its service key; admins read it under RLS. A worker row older than three polls (at least 5 min), or a briefs row older than 2 h, shows as a warning.
 
-## C.6 Structured analytics catalog (18 functions)
+## C.6 Structured analytics catalog (32 functions)
 
 The router may only invoke a function present in `analytics.CATALOG` (`rag/analytics.py`). That membership check is the no-free-form-SQL guarantee; a name outside the catalog falls back to the document route.
 
@@ -711,6 +711,20 @@ The router may only invoke a function present in `analytics.CATALOG` (`rag/analy
 | `projects_for_staff` | `name` **(required)** | "What is X working on" — from `staff_profile_facts` (keys, not names) |
 | `division_summary` | `division_code` **(required)** | One division's head, strength, staff, project counts |
 | `project_team` | `project_no` \| `project_name` | "Who works on project X" |
+| `equipment_utilisation` | `days?` (90) | Hours each instrument was used, most used first |
+| `amc_horizon` | `days?` (90) | Instruments whose AMC ends soon or has lapsed |
+| `instruments_down` | — | Instruments not working or under maintenance, and open faults by severity |
+| `calibration_due` | `days?` (30) | Calibration overdue or due soon |
+| `recruitment_funnel` | `advertisement_id?` | Applications by stage |
+| `recruitment_drives` | — | Open recruitment drives by stage |
+| `vacant_posts` | — | Sanctioned posts by state, and vacant posts by staff group |
+| `pms_submission_counts` | `cycle?` (latest) | PMS reports by status for one cycle |
+| `committee_action_ageing` | — | Open committee actions and days past deadline |
+| `helpdesk_ageing` | — | Open tickets by age in days |
+| `outputs_year_on_year` | `years?` (5) | Publications per year, with change |
+| `projects_year_on_year` | `years?` (5) | Projects started per year, with change |
+| `phd_by_status` | — | PhD students by status |
+| `ip_by_type` | — | IP records by type |
 
 All catalog functions read through the caller's RLS-scoped client, so a structured answer is scoped identically to an equivalent direct query. A function that raises returns `None`, falling through to the document path rather than surfacing a `500`.
 
@@ -805,3 +819,15 @@ Internal helper `caller_is_in_division(div)` (EXECUTE revoked): the division's h
 | `director_briefing` | `p_since date` | `TABLE(kind, title, at, link)` | Director, admins. HQ letters, active projects past their end date, safety incidents, new private grievances (count only, never ones naming the caller) |
 | `succession_note_set` | `(p_staff_id, p_successor_staff_id, p_note)` | `void` | Director, HRAdmin, admins. Upserts `succession_notes` (DH9) |
 | `director_look_ahead` | `p_months integer` | `TABLE(kind, on_date, title, ref, link, flags)` | Director, admins. Project closures, scheduled committee meetings, retirements (DOB + 60) flagged `SOLE_EXPERT` / `NO_SUCCESSOR`. The hand-over pack PDF (DH8) is built in the browser from this, open decisions, HQ letters and the watch list |
+
+### Phase 7 RPCs (`20261206000002`–`20261206000005`)
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `equipment_fault_resolve` | `p_fault_id` | `void` | Now in-charge, Director or admin only. Restores `WorkingStatus` when no open DOWN fault is left |
+| `verified_answer_promote` | `(p_query_id uuid, p_expires_on date)` | `uuid` | SystemAdmin / MasterAdmin. Document answers with citations and no refusal only. Upsert on `question_norm` |
+| `outside_engagement_record` | `(p_kind, p_person_name, p_division_code, p_purpose, p_from_on, p_to_on, p_order_ref, p_agency?, p_monthly_amount?)` | `uuid` | `caller_is_admin()`. HR records an order approved off-system; at most 6 months |
+| `outside_engagement_renew` | `(p_id, p_to_on, p_order_ref)` | `uuid` | `caller_is_admin()`. New row with `renewed_from` |
+| `outside_engagement_sweep` | — | `integer` | Cron. Notifies HR at 60 and 30 days, the division HoD at 30 |
+
+`/query` and `/query/stream` answer from `verified_answers` first when the question has no history and no entity (`trace.route = 'verified'`, with `verified_at` and `expires_on`). Refusals now carry `trace.nodes`; `query_log.doc_nodes` stores them.

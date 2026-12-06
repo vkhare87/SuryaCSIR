@@ -4,13 +4,15 @@ blocked (dev laptop WDAC)."""
 
 from concurrent.futures import ThreadPoolExecutor
 import dataclasses
+from datetime import date
 import os
+import re
 import subprocess
 
-from answer import Answer
+from answer import Answer, Citation
 from llm import NOT_FOUND, REFUSAL_TEXT
 from router import decide
-from retrieval import traverse, pick_context, flatten, select_docs, section_label
+from retrieval import traverse, pick_context, flatten, select_docs, section_label, node_refs
 from analytics import run_analytics, CATALOG, AGGREGATE
 from scope import scope_of, verdict, looks_like_self, SCOPE_REFUSAL_TEXT
 
@@ -318,10 +320,46 @@ def _prepare(question, client, llm, history, entity):
     return full_q, route_q, decision
 
 
+def normalize_question(question) -> str:
+    """Must match verified_answers.question_norm (20261206000004): lower case, single spaces,
+    no trailing ? . ! - so 'What is X?' and 'what is  x' hit the same verified answer."""
+    s = re.sub(r"\s+", " ", (question or "").strip().lower())
+    return re.sub(r"[?.!\s]+$", "", s)
+
+
+_CITATION_FIELDS = ("document_id", "title", "node_title", "page_start", "page_end", "storage_path")
+
+
+def verified_answer(client, question):
+    """A scientist-checked answer to this exact question, if one is live (7.2). RLS on
+    verified_answers serves it only to a caller who can read every cited document, so a
+    verified answer never shows text from a document the caller may not open."""
+    try:
+        rows = (client.table("verified_answers")
+                .select("answer, citations, verified_at, expires_on")
+                .eq("question_norm", normalize_question(question))
+                .gte("expires_on", date.today().isoformat())
+                .limit(1).execute().data)
+    except Exception:
+        return None
+    if not rows:
+        return None
+    r = rows[0]
+    cits = [Citation(**{k: c.get(k, 0 if k.startswith("page_") else "") for k in _CITATION_FIELDS})
+            for c in (r.get("citations") or [])]
+    return Answer(r["answer"], "document", cits,
+                  trace={"route": "verified", "function": None, "params": None,
+                         "verified_at": r.get("verified_at"), "expires_on": r.get("expires_on")})
+
+
 def handle_query(question, client, llm, history=None, entity=None):
     """Route, check scope, answer. client must be the caller's RLS-scoped client.
     history: optional [{'question','answer'}] recent turns for follow-ups.
     entity: optional {'type','id'}, the record the question was asked from."""
+    if not history and not entity:
+        hit = verified_answer(client, question)
+        if hit is not None:
+            return hit
     question, route_q, decision = _prepare(question, client, llm, history, entity)
     gated = _scope_gate(decision, client, route_q)
     if gated is not None:
@@ -346,7 +384,7 @@ def _answer(question, entity_docs, decision, client, llm):
             return merged
         trace["fallback"] = True
     answer = traverse(entity_docs or select_corpus(question, client, llm), question, llm, fetch_texts)
-    answer.trace = trace
+    answer.trace = {**trace, **(answer.trace or {})}
     return answer
 
 
@@ -355,6 +393,12 @@ def stream_query(question, client, llm, history=None, entity=None):
     ('done', Answer). Only the document path truly streams; structured/hybrid
     answers arrive as a single token. Grounding invariant matches traverse:
     NOT_FOUND / blank answers become the refusal with zero citations."""
+    if not history and not entity:
+        hit = verified_answer(client, question)
+        if hit is not None:
+            yield ("token", hit.text)
+            yield ("done", hit)
+            return
     q, route_q, decision = _prepare(question, client, llm, history, entity)
     gated = _scope_gate(decision, client, route_q)
     if gated is not None:
@@ -389,6 +433,7 @@ def stream_query(question, client, llm, history=None, entity=None):
             yield ("token", buf)
     text = buf.strip()
     if not text or text == NOT_FOUND or not citations:
+        trace["nodes"] = node_refs(citations)
         yield ("token", REFUSAL_TEXT)
         yield ("done", Answer(REFUSAL_TEXT, "document", [], trace=trace))
         return
@@ -442,6 +487,7 @@ def log_query(client, question, answer, latency_ms=None):
             "refusal_reason": trace.get("refusal")
                               or ("no_grounded_answer" if answer.text == REFUSAL_TEXT else None),
             "catalog_version": CATALOG_VERSION,
+            "doc_nodes": trace.get("nodes") or node_refs(answer.citations),
         }).execute().data)
         return row[0]["id"] if row else None
     except Exception:

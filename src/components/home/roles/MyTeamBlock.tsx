@@ -3,27 +3,30 @@ import clsx from 'clsx';
 import { Users } from 'lucide-react';
 import { useHome } from '../../../contexts/HomeContext';
 import {
-  addDaysIso, answerExtension, confirmSupervisorMeeting, daysBetween, fetchEndingEngagements, fetchExtensionAnswers,
+  addDaysIso, answerExtension, confirmSupervisorMeeting, countActiveEngagements, daysBetween, fetchEndingEngagements, fetchExtensionAnswers,
   fetchSupervisorMeetings, gapTone, type EndingEngagement, type ExtensionAnswerRow, type SupervisorMeetingRow,
 } from '../../../lib/home/roleHomesApi';
 import type { PhDStudent } from '../../../types';
 
-interface Props { students: PhDStudent[]; projectIds: string[]; projectStaffCount: number }
+interface Props { students: PhDStudent[]; projectIds: string[] }
 
-export function MyTeamBlock({ students, projectIds, projectStaffCount }: Props) {
+export function MyTeamBlock({ students, projectIds }: Props) {
   const { todayIso } = useHome();
   const [meetings, setMeetings] = useState<SupervisorMeetingRow[]>([]);
   const [ending, setEnding] = useState<EndingEngagement[]>([]);
   const [answers, setAnswers] = useState<ExtensionAnswerRow[]>([]);
+  const [projectStaffCount, setProjectStaffCount] = useState(0);
   const [error, setError] = useState('');
 
   const idsKey = projectIds.join(',');
   const load = async () => {
-    const [m, e] = await Promise.all([
+    const ids = idsKey ? idsKey.split(',') : [];
+    const [m, e, n] = await Promise.all([
       students.length ? fetchSupervisorMeetings() : Promise.resolve([]),
-      fetchEndingEngagements(idsKey ? idsKey.split(',') : [], addDaysIso(todayIso, 90), todayIso),
+      fetchEndingEngagements(ids, addDaysIso(todayIso, 90), todayIso),
+      countActiveEngagements(ids, todayIso),
     ]);
-    setMeetings(m); setEnding(e);
+    setMeetings(m); setEnding(e); setProjectStaffCount(n);
     setAnswers(await fetchExtensionAnswers(e.map((x) => x.id)));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the inputs change
