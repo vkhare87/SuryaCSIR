@@ -66,7 +66,7 @@ export function DocumentUploader({ meetingId, committeeId, canUpload }: Document
     const { data, error } = await supabase!
       .storage.from('committee-docs')
       .download(storagePath);
-    if (error || !data) { console.error('Download failed:', error); return; }
+    if (error || !data) { setUploadError(friendlyError(error, 'Download failed')); return; }
     const url = URL.createObjectURL(data);
     const a = document.createElement('a');
     a.href = url;
@@ -78,8 +78,10 @@ export function DocumentUploader({ meetingId, committeeId, canUpload }: Document
   }, []);
 
   const handleDelete = useCallback(async (doc: MeetingDocument) => {
+    setUploadError(null);
+    const { error } = await supabase!.from('meeting_documents').delete().eq('id', doc.id);
+    if (error) { setUploadError(friendlyError(error, 'Not deleted')); return; }
     await supabase!.storage.from('committee-docs').remove([doc.storage_path]);
-    await supabase!.from('meeting_documents').delete().eq('id', doc.id);
     void unregisterDocument('committee-docs', doc.storage_path);
     await refreshSlice?.('committees');
   }, [refreshSlice]);

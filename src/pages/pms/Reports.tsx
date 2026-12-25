@@ -13,7 +13,7 @@ import { friendlyError } from '../../lib/errors';
 
 export default function Reports() {
   const { user } = useAuth();
-  const { cycles, reports, isLoading, setDutyDays, markNotAssessed, recordNonSubmission, condoneDelay } = usePMS();
+  const { cycles, reports, isLoading, setDutyDays, markNotAssessed, recordNonSubmission, condoneDelay, personName } = usePMS();
   const navigate = useNavigate();
   const isAdmin = user ? canAdmin(user) : false;
 
@@ -125,8 +125,8 @@ export default function Reports() {
                     : 'Period not set'}
                 </p>
                 {isAdmin && (
-                  <p className="text-xs text-text-muted/60 font-mono mt-0.5">
-                    Scientist: {r.scientistId.slice(0, 8)}…
+                  <p className="text-xs text-text-muted mt-0.5">
+                    {personName(r.scientistId)}
                     {r.dutyDays != null && (
                       <span className={r.dutyDays < MIN_DUTY_DAYS ? ' text-danger' : ''}>
                         {' '}· {r.dutyDays} duty days

@@ -81,6 +81,7 @@ const IrinsSync         = lazy(() => import('./pages/IrinsSync'));
 const RagMonitor        = lazy(() => import('./pages/RagMonitor'));
 const AskSurya          = lazy(() => import('./pages/AskSurya'));
 const HolidaysAdmin     = lazy(() => import('./pages/admin/HolidaysAdmin'));
+const InstituteSetup    = lazy(() => import('./pages/admin/InstituteSetup'));
 const FeatureControlsAdmin = lazy(() => import('./pages/admin/FeatureControls'));
 const CsirRules         = lazy(() => import('./pages/admin/CsirRules'));
 const ControlPlane      = lazy(() => import('./pages/admin/ControlPlane'));
@@ -268,6 +269,7 @@ function App() {
             <Route path="/irins-sync" element={<ProtectedRoute desktopOnly accessPath="/irins-sync"><IrinsSync /></ProtectedRoute>} />
             <Route path="/admin/rag" element={<ProtectedRoute desktopOnly accessPath="/admin/rag"><RagMonitor /></ProtectedRoute>} />
             <Route path="/admin/holidays" element={<ProtectedRoute desktopOnly accessPath="/admin/holidays"><HolidaysAdmin /></ProtectedRoute>} />
+            <Route path="/admin/setup" element={<ProtectedRoute desktopOnly accessPath="/admin/setup"><InstituteSetup /></ProtectedRoute>} />
             <Route path="/admin/access-requests" element={<ProtectedRoute accessPath="/admin/access-requests"><AccessRequests /></ProtectedRoute>} />
             <Route path="/admin/features" element={<ProtectedRoute desktopOnly accessPath="/admin/features"><FeatureControlsAdmin /></ProtectedRoute>} />
             <Route path="/admin/rules" element={<ProtectedRoute desktopOnly accessPath="/admin/rules"><CsirRules /></ProtectedRoute>} />

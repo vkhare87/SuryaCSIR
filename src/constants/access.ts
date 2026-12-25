@@ -100,6 +100,8 @@ export const ACCESS_MAP = {
   '/admin/rag':               PLATFORM,
   '/admin/platform':          PLATFORM,
   '/admin/holidays':          PLATFORM,
+  // Desk officers, rooms, labs, scheme leaders. RLS: caller_is_admin() or Director; labs and schemes are narrower.
+  '/admin/setup':             ['Director', ...DATA_ADMINS] as Role[],
 } as const satisfies Record<string, Role[]>;
 
 export type AccessPath = keyof typeof ACCESS_MAP;
@@ -162,6 +164,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/admin/rag':               'RAG Ingestion',
   '/admin/platform':          'Control Plane',
   '/admin/holidays':          'Holidays',
+  '/admin/setup':             'Desks & Setup',
 };
 
 // What each role sees first in the sidebar ("For you"). Order only — never

@@ -1,7 +1,8 @@
 import { useState, useEffect, type FC } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { GripVertical, X, Plus, Check, Pencil } from 'lucide-react';
-import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
+import { friendlyError } from '../../lib/errors';
 import type { AgendaItem } from '../../types';
 
 interface AgendaEditorProps {
@@ -46,9 +47,10 @@ const AgendaItemRow: FC<AgendaItemRowProps> = ({ item, index, onDelete }) => {
 
 export function AgendaEditor({ items, onSave, canEdit }: AgendaEditorProps) {
   const [editMode, setEditMode] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [localItems, setLocalItems] = useState(items);
   const [newItemText, setNewItemText] = useState('');
-  const { staff } = useData();
+  const staff = useCommitteePeople();
 
   useEffect(() => { setLocalItems(items); }, [items]);
 
@@ -105,8 +107,13 @@ export function AgendaEditor({ items, onSave, canEdit }: AgendaEditorProps) {
 
   const handleSave = async () => {
     const sequenced = localItems.map((item, i) => ({ ...item, sequence: i + 1 }));
-    await onSave(sequenced);
-    setEditMode(false);
+    setSaveError('');
+    try {
+      await onSave(sequenced);
+      setEditMode(false);
+    } catch (e) {
+      setSaveError(friendlyError(e, 'The agenda was not saved'));
+    }
   };
 
   const handleCancel = () => {
@@ -116,6 +123,7 @@ export function AgendaEditor({ items, onSave, canEdit }: AgendaEditorProps) {
 
   return (
     <div>
+      {saveError && <p role="alert" className="text-sm text-danger mb-2">{saveError}</p>}
       <Reorder.Group
         axis="y"
         values={localItems}

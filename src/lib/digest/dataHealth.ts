@@ -90,7 +90,7 @@ function daysAgoText(days: number): string {
 /**
  * Upload-recency alerts — the "who hasn't uploaded" half of Phase A, distinct
  * from buildDataHealthDigest's content-recency signal above. Institute-wide
- * only (import_events isn't per-division yet — see TODOS.md). Scoped to roles
+ * only. Scoped to roles
  * that can open Data Management: only they load import_events, so for anyone
  * else every domain would read as never uploaded. A domain with records but no
  * import event was filled another way (seed, form, sync) — reported as

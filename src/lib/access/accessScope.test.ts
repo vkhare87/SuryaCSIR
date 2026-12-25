@@ -22,7 +22,7 @@ describe('least-privilege role scope', () => {
 
   it('SystemAdmin is platform-only', () => {
     expect(paths('SystemAdmin').sort()).toEqual([
-      '/', '/admin/access-requests', '/admin/holidays', '/admin/platform', '/admin/rag', '/ask', '/calendar',
+      '/', '/admin/access-requests', '/admin/holidays', '/admin/platform', '/admin/rag', '/admin/setup', '/ask', '/calendar',
       '/committees', '/data', '/data/links', '/desk', '/helpdesk', '/irins-sync',
       '/me', '/meetings', '/verify', '/work',
     ]);

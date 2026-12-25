@@ -183,6 +183,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Searchable, filterable staff roster with CRUD modal (`StaffFormModal`) for authorized HR/admins and CSV/table export.
   - Staff detail dossier (`/staff/:id`) displays career timeline, linked research record, expertise tab, PMS record (strictly scoped), documents, and PDF exports.
   - `/staff/analytics` presents interactive ReCharts breakdowns (division, group/cadre, gender, age & tenure distribution, retirement horizon) using the connected chart-to-list filter pattern.
+  - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back.
 
 ### Divisions & Scorecards
 - **What it does:** Organizes divisions, division heads, strength vs. sanctioned posts, and monthly snapshot scorecards for Research Council / Annual Report packs.
@@ -220,6 +221,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Tracks contract tenure, project attachments, leave balances, and analytics.
   - **Engagements:** Before recording a project-staff engagement, validates CSIR §3.3 rules (age limit with category relaxation, 6-year maximum tenure minus PhD period, selection committee quorum, NCS posting, waitlist validity, direct engagement rules, and antecedents).
   - Automatically links historical project-staff rows where names are unique, routing ambiguous matches to PME.
+  - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back.
 
 ### PhD Scholar Tracker
 - **What it does:** Tracks AcSIR/PhD scholars from registration through coursework, synopsis, and thesis defence with overdue milestone detection.
@@ -470,6 +472,12 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 - **Who uses it:** `MasterAdmin` (editable); read automatically by proposals, project changes, compliance, project-staff engagements, and committees.
 - **Where to find it:** `/admin/rules` (`desktopOnly`)
 - **How it works:** Stores each rule as versioned effective-dated rows (e.g., ₹5 lakh major equipment limit, cost overrun DG limit %, project-staff tenure/age limits, CPD half-yearly dates) with Office Memorandum references and verification badges; past files continue using the value active on their date.
+
+### Desks & Setup
+- **What it does:** One page for the setup lists the operations screens depend on: desk officers, meeting rooms, labs and scheme leaders.
+- **Who uses it:** `Director`, `HRAdmin`, `SystemAdmin`, `MasterAdmin`.
+- **Where to find it:** `/admin/setup` (`desktopOnly`)
+- **How it works:** Writes `module_desks`, `rooms`, `labs` and scheme leaders through `src/lib/admin/setupApi.ts`. Only `SystemAdmin` and `MasterAdmin` add labs; only `MasterAdmin` names scheme leaders. Instrument in-charges are set on each instrument's own page.
 
 ### IRINS / Vidwan Sync
 - **What it does:** Mirrors research output, patent, and citation metadata from CSIR-AMPRI's IRINS/Vidwan research profiles.

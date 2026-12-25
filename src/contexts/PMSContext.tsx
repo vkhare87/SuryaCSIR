@@ -90,6 +90,8 @@ interface PMSContextType {
   representations: PMSRepresentation[];
   notifications: PMSNotification[];
   appNotifications: AppNotification[];
+  /** Name of an appraisee or evaluator; the start of the login id when it is not known. */
+  personName: (userId: string) => string;
   isLoading: boolean;
   error: string | null;
 
@@ -166,6 +168,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<PMSReport[]>([]);
   const [committees, setCommittees] = useState<PMSEvaluationCommittee[]>([]);
   const [empoweredMembers, setEmpoweredMembers] = useState<PMSEmpoweredCommitteeMember[]>([]);
+  const [peopleNames, setPeopleNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [grievanceMembers, setGrievanceMembers] = useState<PMSGrievanceMember[]>([]);
   const [evaluations, setEvaluations] = useState<PMSEvaluation[]>([]);
   const [representations, setRepresentations] = useState<PMSRepresentation[]>([]);
@@ -235,6 +238,12 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       setEmpoweredMembers(empoweredRes.data ? empoweredRes.data.map(r => mapEmpoweredMemberRow(r as Record<string, unknown>)) : []);
       setGrievanceMembers(grievanceRes.data ? grievanceRes.data.map(r => mapGrievanceMemberRow(r as Record<string, unknown>)) : []);
       setRepresentations(reprRes.data ? reprRes.data.map(r => mapRepresentationRow(r as Record<string, unknown>)) : []);
+
+      const { data: people, error: peopleErr } = await supabase.rpc('pms_people');
+      if (!isCurrent()) return;
+      if (peopleErr) console.error('Appraisal names did not load', peopleErr);
+      setPeopleNames(new Map(((people ?? []) as { user_id: string; name: string; designation: string | null }[])
+        .map(p => [p.user_id, p.designation ? `${p.name}, ${p.designation}` : p.name])));
     } catch (err) {
       if (!isCurrent()) return;
       setError(friendlyError(err, 'Failed to load PMS data'));
@@ -788,7 +797,10 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     setAppNotifications(prev => prev.map(n => n.id === id ? { ...n, status } : n));
   }, []);
 
+  const personName = useCallback((id: string) => peopleNames.get(id) ?? `${id.slice(0, 8)}…`, [peopleNames]);
+
   const value = useMemo(() => ({
+    personName,
     cycles, reports, committees, empoweredMembers, grievanceMembers,
     evaluations, representations, notifications, appNotifications, isLoading, error,
     createCycle, updateCycle,
@@ -806,6 +818,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     markNotificationRead, setAppNotificationStatus, acceptAppNotification,
     refreshData: loadData,
   }), [
+    personName,
     cycles, reports, committees, empoweredMembers, grievanceMembers, evaluations, representations,
     notifications, appNotifications, isLoading, error, createCycle, updateCycle, createCommittee,
     addCommitteeMember, removeCommitteeMember, addEmpoweredMember, removeEmpoweredMember,

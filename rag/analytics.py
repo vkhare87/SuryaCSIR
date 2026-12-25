@@ -59,6 +59,10 @@ def _rows(client, table, columns, build_query=None):
     if isinstance(order_cols, str):
         order_cols = (order_cols,)
     q = client.table(table).select(columns)
+    if table == "staff" and hasattr(q, "is_"):
+        # People who left stay in the table, marked archived_on.
+        inner = build_query or (lambda x: x)
+        build_query = lambda x: inner(x.is_("archived_on", "null"))  # noqa: E731
     can_filter = build_query is not None and hasattr(q, "eq")
     if can_filter:
         q = build_query(q)

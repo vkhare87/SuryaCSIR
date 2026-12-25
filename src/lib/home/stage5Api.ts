@@ -302,3 +302,10 @@ export async function fetchMyDesks(userId: string): Promise<string[]> {
   if (error) throw error;
   return (data ?? []).map((r: { desk: string }) => r.desk);
 }
+
+export interface BookableInstrument { id: string; name: string; division: string | null; location: string | null; working_status: string | null }
+export async function fetchBookableInstruments(): Promise<BookableInstrument[]> {
+  const { data, error } = await requireSb().rpc('bookable_instruments');
+  if (error) throw error;
+  return (data ?? []) as BookableInstrument[];
+}

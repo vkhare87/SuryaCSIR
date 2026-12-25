@@ -8,6 +8,8 @@ import { DocumentPanel } from '../components/ui/DocumentPanel';
 import { supabase } from '../utils/supabaseClient';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
+import { friendlyError } from '../lib/errors';
 import { FILE_TYPE_LABELS, type FileType } from '../utils/fileTypes';
 import type { DivisionInfo, ProjectStaff, PhDStudent, ContractStaff } from '../types';
 
@@ -41,6 +43,7 @@ interface StaffMappingPanelProps {
 }
 
 function StaffMappingPanel({ divisions, staff, projectStaff, phDStudents, contractStaff, onSaved }: StaffMappingPanelProps) {
+  const { push: pushToast } = useToast();
   const [subTab, setSubTab] = useState<MappingSubTab>('projectStaff');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -52,23 +55,29 @@ function StaffMappingPanel({ divisions, staff, projectStaff, phDStudents, contra
   };
   const closeRow = () => { setExpandedId(null); setDraftDivision(''); setDraftAttached(''); };
 
+  const finishSave = async (error: unknown) => {
+    setSavingId(null);
+    if (error) { pushToast(`Not saved: ${friendlyError(error)}`, 'error'); return; }
+    await onSaved(); closeRow();
+  };
+
   const saveProjectStaff = async (id: string) => {
     if (!supabase) return;
     setSavingId(id);
-    await supabase.from('project_staff').update({ DivisionCode: draftDivision, PIName: draftAttached }).eq('id', id);
-    await onSaved(); setSavingId(null); closeRow();
+    const { error } = await supabase.from('project_staff').update({ DivisionCode: draftDivision, PIName: draftAttached }).eq('id', id);
+    await finishSave(error);
   };
   const savePhD = async (enrollmentNo: string) => {
     if (!supabase) return;
     setSavingId(enrollmentNo);
-    await supabase.from('phd_students').update({ DivisionCode: draftDivision, SupervisorName: draftAttached }).eq('EnrollmentNo', enrollmentNo);
-    await onSaved(); setSavingId(null); closeRow();
+    const { error } = await supabase.from('phd_students').update({ DivisionCode: draftDivision, SupervisorName: draftAttached }).eq('EnrollmentNo', enrollmentNo);
+    await finishSave(error);
   };
   const saveContract = async (id: string) => {
     if (!supabase) return;
     setSavingId(id);
-    await supabase.from('contract_staff').update({ Division: draftDivision, AttachedToStaffID: draftAttached }).eq('id', id);
-    await onSaved(); setSavingId(null); closeRow();
+    const { error } = await supabase.from('contract_staff').update({ Division: draftDivision, AttachedToStaffID: draftAttached }).eq('id', id);
+    await finishSave(error);
   };
 
   const SUB_TABS: { key: MappingSubTab; label: string; count: number }[] = [

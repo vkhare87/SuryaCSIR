@@ -45,3 +45,13 @@ export const fetchVisitors = (fromIso: string) =>
 export const registerVisitor = (name: string, org: string, purpose: string, on: string) =>
   call('visitor_register', { p_name: name, p_org: org, p_purpose: purpose, p_expected_on: on });
 export const moveVisitor = (id: string, to: 'IN' | 'OUT' | 'CANCELLED') => call('visitor_move', { p_id: id, p_to: to });
+
+export interface RefreshmentRequest {
+  id: string; headcount: number; items: string; status: 'REQUESTED' | 'APPROVED';
+  meetings: { title: string; meeting_date: string; venue: string } | null;
+}
+export const fetchRefreshmentRequests = () =>
+  select<RefreshmentRequest>('hospitality_requests', 'id, headcount, items, status, meetings(title, meeting_date, venue)',
+    (q) => q.in('status', ['REQUESTED', 'APPROVED']).order('created_at'));
+export const decideRefreshments = (id: string, status: 'APPROVED' | 'SERVED' | 'CANCELLED') =>
+  call('hospitality_request_decide', { p_request_id: id, p_status: status });

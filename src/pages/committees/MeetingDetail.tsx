@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { supabase } from '../../utils/supabaseClient';
 import { canEditActionItems, canWriteMinutes, canUploadDocuments } from '../../lib/committees/permissions';
+import { saveAgenda } from '../../lib/committees/meetingsApi';
+import { useToast } from '../../contexts/ToastContext';
+import { friendlyError } from '../../lib/errors';
 import { AgendaEditor } from '../../components/committees/AgendaEditor';
 import { DocumentUploader } from '../../components/committees/DocumentUploader';
 import { ActionItemModal } from '../../components/committees/ActionItemModal';
@@ -75,7 +79,9 @@ export default function MeetingDetail() {
   const { id, meetId } = useParams<{ id: string; meetId: string }>();
   const navigate = useNavigate();
   const goBack = useBack(`/committees/${id}`);
-  const { committees, committeeMembers, meetings, agendaItems, actionItems, meetingDocs, staff, isLoading, refreshSlice } = useData();
+  const { committees, committeeMembers, meetings, agendaItems, actionItems, meetingDocs, isLoading, refreshSlice } = useData();
+  const staff = useCommitteePeople();
+  const { push: pushToast } = useToast();
   const { user } = useAuth();
   const [showActionModal, setShowActionModal] = useState(false);
   const [openAction, setOpenAction] = useState<string | null>(null);
@@ -131,6 +137,9 @@ export default function MeetingDetail() {
     [staff, user?.id],
   );
   const canAgendaEdit = !!(user && committee && canWriteMinutes(user, committee, myStaffId));
+  const canEditActions = !!(user && canEditActionItems(user, committee ?? undefined, myStaffId));
+  // agenda_can_edit(): signed minutes lock the agenda.
+  const agendaLocked = stageIndex(meeting?.stage) >= stageIndex('MINUTES_SIGNED');
   const canUpload = !!(user && canUploadDocuments(user));
   const isMember = !!(myStaffId && committee && (
     committee.chairperson_id === myStaffId || committee.secretary_id === myStaffId
@@ -168,7 +177,7 @@ export default function MeetingDetail() {
 
   // D-12: Cycle action item status Pending -> InProgress -> Completed -> Pending
   const cycleStatus = async (item: ActionItem) => {
-    if (!user || !canEditActionItems(user)) return;
+    if (!canEditActions) return;
     const next: Record<string, ActionItem['status']> = {
       Pending: 'InProgress',
       InProgress: 'Completed',
@@ -176,16 +185,17 @@ export default function MeetingDetail() {
     };
     const newStatus = next[item.status];
     try {
-      await supabase!
+      const { error } = await supabase!
         .from('action_items')
         .update({
           status: newStatus,
           completed_at: newStatus === 'Completed' ? new Date().toISOString() : null,
         })
         .eq('id', item.id);
+      if (error) throw error;
       await refreshSlice('committees');
     } catch (err) {
-      console.error('Failed to cycle action item status', err);
+      pushToast(`Not saved: ${friendlyError(err)}`, 'error');
     }
   };
 
@@ -306,20 +316,10 @@ export default function MeetingDetail() {
         <AgendaEditor
           items={meetingAgendaItems}
           onSave={async (items) => {
-            if (items.length > 0) {
-              const payload = items.map((item) => ({
-                id: item.id,
-                meeting_id: meetId,
-                sequence: item.sequence,
-                description: item.description,
-                proposed_by: item.proposed_by,
-                status: item.status,
-              }));
-              await supabase!.from('agenda_items').upsert(payload, { onConflict: 'id' });
-            }
+            await saveAgenda(meetId!, meetingAgendaItems.map((i) => i.id), items);
             await refreshSlice('committees');
           }}
-          canEdit={canAgendaEdit}
+          canEdit={canAgendaEdit && !agendaLocked}
         />
       </Card>
 
@@ -334,7 +334,7 @@ export default function MeetingDetail() {
       {/* --- Section 4: Action Items --- */}
       <Card>
         <SectionHeader icon={CheckSquare} title="Action Items" count={meetingActionItems.length}>
-          {user && canEditActionItems(user) && (
+          {canEditActions && (
             <Button variant="primary" size="sm" onClick={() => setShowActionModal(true)}>
               <Plus size={14} className="mr-1" /> Add Action Item
             </Button>
@@ -343,7 +343,7 @@ export default function MeetingDetail() {
         {meetingActionItems.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-6">
             <p className="text-sm text-text-muted italic">No action items for this meeting.</p>
-            {user && canEditActionItems(user) && (
+            {canEditActions && (
               <Button variant="primary" size="sm" onClick={() => setShowActionModal(true)}>
                 <Plus size={14} className="mr-1" /> Add Action Item
               </Button>
@@ -368,7 +368,7 @@ export default function MeetingDetail() {
                   </div>
                 </div>
                 {/* D-12: Clickable status badge */}
-                {user && canEditActionItems(user) ? (
+                {canEditActions ? (
                   <button
                     onClick={() => cycleStatus(item)}
                     className="shrink-0 cursor-pointer"

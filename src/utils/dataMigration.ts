@@ -15,6 +15,8 @@ import {
   type FieldMeta,
 } from './fileTypes';
 import { friendlyError } from '../lib/errors';
+import { fetchAll } from '../lib/data/fetchAll';
+import { parseDate } from './dateUtils';
 export { FILE_TYPE_LABELS, TABLE_NAMES, EXAMPLE_SENTINEL, FIELD_META };
 export type { FileType, FieldMeta };
 
@@ -54,6 +56,7 @@ export const SCHEMA_MAPS: Record<FileType, Record<string, string>> = {
     'DOB':                   'DOB',
     'Cat':                   'Cat',
     'Ext':                   'Ext',
+    'Ext.':                  'Ext',
     'VidwanID':              'VidwanID',
     'ReportingID':           'ReportingID',
     'HighestQualification':  'HighestQualification',
@@ -163,6 +166,7 @@ export const SCHEMA_MAPS: Record<FileType, Record<string, string>> = {
     'Manufacturer':               'manufacturer',
     'Year of Manufacture':        'year_of_manufacture',
     'End Use':                    'EndUse',
+    'End_Use':                    'EndUse',
     'Lab ID':                     'lab_id',
     'Division':                   'Division',
     'Indenter Name':              'IndenterName',
@@ -477,6 +481,40 @@ function blanksToNull(row: Record<string, any>): Record<string, any> {
   return out;
 }
 
+/** Tables whose text `id` has no database default and is never in the source file. */
+const ID_MATCH_COLUMNS: Record<string, string[]> = {
+  project_staff: ['StaffName', 'ProjectNo', 'DateOfJoining'],
+  contract_staff: ['Name', 'DateOfBirth', 'DateOfJoining'],
+};
+
+function matchKey(row: Record<string, any>, columns: string[]): string {
+  return columns.map((c) => {
+    const text = String(row[c] ?? '').trim();
+    const date = c.startsWith('Date') ? parseDate(text) : null;
+    return date ? toISODate(date) : text.toLowerCase().replace(/\s+/g, ' ');
+  }).join('|');
+}
+
+/**
+ * Gives every row an id: the id of the record it matches, else a new one.
+ * Without this the insert fails on the missing id, and a second upload of the
+ * same file would add every person again.
+ */
+async function assignRowIds(client: any, tableName: string, rows: Record<string, any>[]) {
+  const columns = ID_MATCH_COLUMNS[tableName];
+  if (!columns || rows.every((r) => r.id)) return { rows, error: null };
+  const { data, error } = await fetchAll<Record<string, any>>(
+    client.from(tableName).select(['id', ...columns].join(',')).order('id'),
+  );
+  if (error) return { rows, error };
+  const free = new Map<string, string[]>();
+  for (const r of data) free.set(matchKey(r, columns), [...(free.get(matchKey(r, columns)) ?? []), r.id]);
+  return {
+    rows: rows.map((r) => (r.id ? r : { ...r, id: free.get(matchKey(r, columns))?.shift() ?? crypto.randomUUID() })),
+    error: null,
+  };
+}
+
 export const MAX_UPSERT_ROWS = 5_000;
 export const MAX_UPSERT_PAYLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -512,7 +550,12 @@ export async function pushToSupabase(
     return { upserted: 0, failed: rows.length };
   }
 
-  const payload = rows.map(blanksToNull);
+  const withIds = await assignRowIds(client, tableName, rows);
+  if (withIds.error) {
+    onLog(`Import stopped before saving — ${friendlyError(withIds.error)}`);
+    return { upserted: 0, failed: rows.length };
+  }
+  const payload = withIds.rows.map(blanksToNull);
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payload)).length;
   if (payloadBytes > MAX_UPSERT_PAYLOAD_BYTES) {
     onLog(

@@ -28,9 +28,10 @@ export function canWriteMinutes(user: UserAccount, committee: Committee, staffId
   return canScheduleMeeting(user, committee, staffId);
 }
 
-export function canEditActionItems(user: UserAccount): boolean {
-  const allowed: string[] = ['DivisionHead', 'HOD', 'Director', 'SystemAdmin', 'MasterAdmin'];
-  return allowed.includes(user.activeRole);
+/** Whoever runs the committee; without one (standalone item), admins only. Same rule as the action_items policies. */
+export function canEditActionItems(user: UserAccount, committee?: Committee, staffId?: string | null): boolean {
+  if (committee) return canScheduleMeeting(user, committee, staffId);
+  return (ADMIN_ROLES as readonly string[]).includes(user.activeRole);
 }
 
 export function canUploadDocuments(user: UserAccount): boolean {

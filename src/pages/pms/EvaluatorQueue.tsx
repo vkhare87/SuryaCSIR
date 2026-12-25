@@ -14,7 +14,7 @@ const EVAL_STATUS_COLORS: Record<string, { bg: string; text: string; label: stri
 
 export default function EvaluatorQueue() {
   const { user } = useAuth();
-  const { evaluations, reports, isLoading } = usePMS();
+  const { evaluations, reports, isLoading, personName } = usePMS();
   const navigate = useNavigate();
 
   if (!user) return null;
@@ -55,11 +55,9 @@ export default function EvaluatorQueue() {
               >
                 <div className="space-y-1">
                   <p className="font-medium text-text text-sm">
-                    {report?.cycle?.name ?? ev.reportId.slice(0, 8) + '…'}
+                    {report ? personName(report.scientistId) : `Report ${ev.reportId.slice(0, 8)}…`}
                   </p>
-                  <p className="text-xs text-text-muted font-mono">
-                    Report: {ev.reportId.slice(0, 8)}…
-                  </p>
+                  <p className="text-xs text-text-muted">{report?.cycle?.name}</p>
                   {report && <StatusBadge status={report.status} />}
                 </div>
                 <div className="flex items-center gap-3">

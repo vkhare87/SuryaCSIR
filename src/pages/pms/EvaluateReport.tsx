@@ -19,7 +19,7 @@ type ReportDetail = PMSReport & { sections: PMSReportSection[]; annexures: PMSAn
 export default function EvaluateReport() {
   const { evaluationId } = useParams<{ evaluationId: string }>();
   const { user } = useAuth();
-  const { evaluations, reports, saveEvaluationScores, completeEvaluation, savePenPicture, getReport } = usePMS();
+  const { evaluations, reports, saveEvaluationScores, completeEvaluation, savePenPicture, getReport, personName } = usePMS();
   const navigate = useNavigate();
 
   const evaluation = evaluations.find(e => e.id === evaluationId);
@@ -165,7 +165,10 @@ export default function EvaluateReport() {
   if (report?.proformaVersion === '2026' && !isCompleted) {
     return (
       <div className="space-y-6 max-w-3xl">
-        <h1 className="text-2xl font-serif font-medium text-text">Evaluation Committee Appraisal</h1>
+        <div>
+          <h1 className="text-2xl font-serif font-medium text-text">Evaluation Committee Appraisal</h1>
+          <p className="text-sm text-text-muted mt-1">{personName(report.scientistId)} · {report.cycle?.name}</p>
+        </div>
         <PanelScore2026 report={report} />
       </div>
     );
@@ -176,7 +179,7 @@ export default function EvaluateReport() {
       <div>
         <h1 className="text-2xl font-serif font-medium text-text">Evaluation Committee Appraisal</h1>
         <p className="text-sm text-text-muted mt-1">
-          {report?.cycle?.name ?? 'Report'} · ID: {evaluation.reportId.slice(0, 8)}…
+          {report?.cycle?.name ?? 'Report'} · {report ? personName(report.scientistId) : ''}
         </p>
         {isCompleted && (
           <p className="mt-2 text-sm text-archive-green bg-archive-green/10 px-3 py-1.5 rounded-lg inline-block">

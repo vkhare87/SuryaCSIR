@@ -836,3 +836,23 @@ Internal helper `caller_is_in_division(div)` (EXECUTE revoked): the division's h
 | `outside_engagement_sweep` | — | `integer` | Cron. Notifies HR at 60 and 30 days, the division HoD at 30 |
 
 `/query` and `/query/stream` answer from `verified_answers` first when the question has no history and no entity (`trace.route = 'verified'`, with `verified_at` and `expires_on`). Refusals now carry `trace.nodes`; `query_log.doc_nodes` stores them.
+
+### Earlier staff (`20261225000300`)
+
+People who leave are marked, not deleted. `staff` and `project_staff` carry `archived_on`, `exit_reason`
+(`RESIGNED`, `TENURE_COMPLETED`, `TERMINATED`, `SUPERANNUATED`, `TRANSFERRED`, `OTHER`, or `NULL` = not known yet),
+`left_on` and `exit_note`. No RPC: the client sends a plain `PATCH`, and the existing update policies decide
+(`staff`: HRAdmin / SystemAdmin / MasterAdmin; `project_staff`: the same plus PME). `archived_on = null` puts a person back.
+Current-staff lists filter on `archived_on is null`; the head-count, roll-up, outlook and leaving-soon functions do the same.
+Trigger `trg_project_staff_exit_sync` ends the person's imported engagement on `left_on`, or on the archive date when that is not known.
+
+### Go-live gaps (`20261225000200`)
+
+| Function | Parameters | Returns | Authorization + effect |
+|---|---|---|---|
+| `bookable_instruments` | — | `TABLE(id, name, division, location, working_status)` | Any verified user. Scientists, students and project staff cannot read `equipment` rows, so the booking form had no choices |
+| `agenda_can_edit` | `p_meeting_id` | `boolean` | Policy helper: chair, secretary or convener (`committee_can_run`), until the minutes are signed |
+| `committee_people` | — | `TABLE(ID, Name, Designation, Division, user_id)` | People on committees the caller may read |
+| `pms_people` | — | `TABLE(user_id, name, designation)` | Appraisees whose report the caller may read, and the evaluators of those reports (never on the caller's own report) |
+
+The same file takes EXECUTE on every `SECURITY DEFINER` function away from `PUBLIC` and `anon`, and links an action item to its owner by staff ID.

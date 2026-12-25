@@ -7,7 +7,7 @@ import { Card } from '../components/ui/Cards';
 import { Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
 import { EntityLink } from '../components/EntityLink';
-import { Search, Filter, Users, Plus, BarChart3 } from 'lucide-react';
+import { Search, Filter, Users, Plus, BarChart3, History } from 'lucide-react';
 import { useFeatureControls } from '../contexts/FeatureControlContext';
 import { FilterChip } from '../components/viz/FilterChip';
 import { useChartFilter } from '../utils/useChartFilter';
@@ -15,8 +15,12 @@ import { matchesStaffFilter, STAFF_DIM_LABELS } from '../lib/staff/staffFilter';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import { useCanEdit } from '../lib/permissions/canEdit';
 import { StaffFormModal } from '../components/StaffFormModal';
+import { EarlierStaffPanel } from '../components/EarlierStaffPanel';
+import { useUrlTab } from '../utils/useUrlTab';
 import { QuickInspectorSheet, type InspectTarget } from '../components/QuickInspectorSheet';
 import type { StaffMember } from '../types';
+
+const STAFF_TABS = ['current', 'earlier'] as const;
 
 export default function HumanCapital() {
   const { staff, divisions, error, isLoading: loading } = useData();
@@ -26,6 +30,8 @@ export default function HumanCapital() {
   const canUpload = hasPermission(['HRAdmin', 'SystemAdmin', 'MasterAdmin']);
   const canEdit = useCanEdit('hr');
   const navigate = useNavigate();
+  const [tab, setTab] = useUrlTab(STAFF_TABS);
+  const showEarlier = canEdit && tab === 'earlier';
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [showCreate, setShowCreate] = useState(false);
@@ -159,12 +165,21 @@ export default function HumanCapital() {
           )}
           {canEdit && (
             <button
+              onClick={() => setTab(showEarlier ? 'current' : 'earlier')}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-surface border border-border rounded-lg text-sm font-medium text-text hover:bg-surface-hover transition-colors"
+            >
+              <History size={14} /> {showEarlier ? 'Current staff' : 'Earlier staff'}
+            </button>
+          )}
+          {canEdit && !showEarlier && (
+            <button
               onClick={() => setShowCreate(true)}
               className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-terracotta text-ivory rounded-lg text-sm font-medium hover:bg-terracotta-hover transition-colors"
             >
               <Plus size={14} /> New Staff
             </button>
           )}
+          {!showEarlier && <>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
             <input aria-label="Search staff, ID" 
@@ -189,9 +204,11 @@ export default function HumanCapital() {
               ))}
             </select>
           </div>
+          </>}
         </div>
       </div>
 
+      {showEarlier ? <EarlierStaffPanel table="staff" /> : <>
       <FilterChip filter={filter} onClear={clearFilter} labelMap={STAFF_DIM_LABELS} />
 
       <Card className="p-0 overflow-hidden">
@@ -230,6 +247,7 @@ export default function HumanCapital() {
           </>
         )}
       </Card>
+      </>}
 
       <QuickInspectorSheet target={inspected} onClose={() => setInspected(null)} />
 

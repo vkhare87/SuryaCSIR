@@ -32,7 +32,7 @@ const STATUS_LABEL: Record<ReportStatus, string> = {
 
 export default function CommitteeQueue() {
   const { user } = useAuth();
-  const { reports, isLoading, getReportEvaluations, getReport, finalizeReport, finalizeSeniorReport } = usePMS();
+  const { reports, isLoading, personName, getReportEvaluations, getReport, finalizeReport, finalizeSeniorReport } = usePMS();
 
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [reportEvaluations, setReportEvaluations] = useState<PMSEvaluation[]>([]);
@@ -193,8 +193,8 @@ export default function CommitteeQueue() {
             >
               <div>
                 <p className="font-medium text-text text-sm">{r.cycle?.name ?? r.cycleId}</p>
-                <p className="text-xs text-text-muted mt-0.5 font-mono">
-                  Scientist: {r.scientistId.slice(0, 8)}…
+                <p className="text-xs text-text-muted mt-0.5">
+                  {personName(r.scientistId)}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -212,7 +212,7 @@ export default function CommitteeQueue() {
         title="Empowered Committee Decision"
       >
         <div className="space-y-4 p-4">
-          <p className="text-sm font-medium text-text-muted">{selectedReport?.cycle?.name}</p>
+          <p className="text-sm font-medium text-text-muted">{selectedReport && personName(selectedReport.scientistId)} · {selectedReport?.cycle?.name}</p>
 
           {selectedReport?.proformaVersion === '2026' ? (
             <div className="space-y-4">
@@ -230,7 +230,7 @@ export default function CommitteeQueue() {
                   <div className="space-y-1.5">
                     {reportEvaluations.map(ev => (
                       <p key={ev.id} className="text-sm text-text">
-                        <span className="font-mono text-xs text-text-muted">{ev.evaluatorId.slice(0, 8)}…</span>{' '}
+                        <span className="text-xs text-text-muted">{personName(ev.evaluatorId)}</span>{' '}
                         {ev.totalScore != null
                           ? <>scored <strong>{ev.totalScore}</strong> ({getGrade(ev.totalScore)})</>
                           : 'no total score recorded'}

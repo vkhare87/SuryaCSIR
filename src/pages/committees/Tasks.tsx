@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -9,7 +10,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 const CLOSED = ['Completed', 'Verified', 'Dropped'];
 
 export default function CommitteeTasks() {
-  const { actionItems, meetings, committees, staff } = useData();
+  const { actionItems, meetings, committees } = useData();
+  const staff = useCommitteePeople();
   const { user } = useAuth();
   const [filter, setFilter] = useState<'all' | 'mine' | 'overdue'>('all');
   const today = new Date().toISOString().slice(0, 10);

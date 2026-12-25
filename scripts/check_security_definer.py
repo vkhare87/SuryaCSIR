@@ -59,6 +59,7 @@ AUTHZ_MARKERS = (
 # Functions that legitimately need no caller check. Every entry states why —
 # an exemption without a reason is how the original bug would come back.
 EXEMPT: dict[str, str] = {
+    "agenda_can_edit": "answers only through committee_can_run(), the one rule for who runs a committee",
     # Trigger functions: fire on a write the caller was already authorized to
     # make. The gate is the RLS policy on the table, not the trigger.
     "pms_set_updated_at": "trigger; sets updated_at on an already-authorized write",
@@ -202,6 +203,7 @@ EXEMPT: dict[str, str] = {
         "without recursing into publication_author_consents RLS."
     ),
     "pms_caller_report_seat": "caller-identity resolver: the caller's own seat (Evaluation Committee role or EMPOWERED) on one report's committees. Keyed on auth.uid(); answers only about the caller (20261203000003)",
+    "project_staff_exit_sync": "trigger on project_staff: only a caller who may already update the row fires it; it sets the end date of that row's own engagement (20261225000300)",
     "ticket_caller_is_subject": "caller-identity resolver: is the caller the person this confidential ticket is against. Keyed on auth.uid(); answers only about the caller; definer so it can see a ticket tickets_select hides from that caller (20261203000002)",
 }
 

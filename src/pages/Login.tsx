@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  Sun, Lock, ArrowRight, Mail, ExternalLink, Newspaper,
+  Lock, ArrowRight, Mail, ExternalLink, Newspaper,
   Eye, Scale, Users, Clock, Map, Compass, BookOpen,
   FolderX, Layers, Lightbulb, Pause, Play,
 } from 'lucide-react';
@@ -10,8 +10,10 @@ import { ROLE_ROUTES } from '../constants/roleRoutes';
 import { resolvePostLoginPath } from '../lib/auth/postLogin';
 import { NetworkCanvas } from '../components/NetworkCanvas';
 import { useCountUp } from '../utils/useCountUp';
-import csirLogo from '../assets/csir-logo.jpg';
+import { SuryaMark } from '../components/ui/SuryaMark';
+import csirLogo from '../assets/csir-logo.png';
 import ampriLogo from '../assets/ampri-logo.png';
+import suryaLogo from '../assets/surya-logo.png';
 
 const TAGLINE =
   'One living record of the institute — its people, its work, and what it makes possible.';
@@ -163,25 +165,23 @@ export default function Login() {
 
   const slideContent = [
     /* ---- Slide 1: SURYA hero ---- */
-    <div key="hero" className="relative h-full flex flex-col justify-center">
+    <div key="hero" className="relative min-h-full flex flex-col justify-center">
       <NetworkCanvas className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />
       <div className="relative z-10 flex flex-col gap-6">
-        <div className="relative flex items-center gap-6">
+        <div className="relative flex items-center gap-3 lg:gap-6">
           <div
             className="absolute -left-16 top-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full pointer-events-none animate-amber-glow"
             style={{ background: 'radial-gradient(circle, rgba(201,100,66,0.45) 0%, rgba(201,100,66,0.12) 35%, transparent 70%)' }}
           />
-          <h1 className="relative text-7xl lg:text-[9rem] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
-          <div className="relative text-coral animate-sun">
-            <Sun size={72} strokeWidth={3} />
-          </div>
+          <SuryaMark alt="" className="relative h-16 w-16 rounded-xl p-1 lg:h-24 lg:w-24 lg:rounded-2xl lg:p-2" />
+          <h1 className="relative text-7xl lg:text-[clamp(4.5rem,10vw,9rem)] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
         </div>
 
         <p className="relative max-w-2xl text-sm lg:text-base text-warm-silver leading-relaxed font-medium border-l-2 border-terracotta pl-4">
           {TAGLINE}
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4 max-w-3xl">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 mt-4 max-w-3xl">
           {ACRONYM.map(item => (
             <div
               key={item.letter}
@@ -201,7 +201,7 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 2: The concept — an institute that remembers ---- */
-    <div key="concept" className="relative h-full flex flex-col justify-center">
+    <div key="concept" className="relative min-h-full flex flex-col justify-center">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-terracotta/5 pointer-events-none" />
       <div className="relative z-10 max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Concept</div>
@@ -231,7 +231,7 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 3: The leverage ---- */
-    <div key="leverage" className="relative h-full flex flex-col justify-center">
+    <div key="leverage" className="relative min-h-full flex flex-col justify-center">
       <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-terracotta/5 rounded-full -translate-x-1/3 translate-y-1/3 pointer-events-none" />
       <div className="relative z-10 max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Leverage</div>
@@ -262,7 +262,7 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 4: Future possibilities for CSIR ---- */
-    <div key="future" className="relative h-full flex flex-col justify-center">
+    <div key="future" className="relative min-h-full flex flex-col justify-center">
       <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-terracotta/5 rounded-full translate-x-1/3 -translate-y-1/3 pointer-events-none" />
       <div className="relative z-10 max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Road Ahead</div>
@@ -293,7 +293,7 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 5: CSIR today + launchpad ---- */
-    <div key="csir" className="relative h-full flex flex-col justify-center">
+    <div key="csir" className="relative min-h-full flex flex-col justify-center">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-terracotta/5 pointer-events-none" />
       <div className="relative z-10">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">Council of Scientific & Industrial Research</div>
@@ -382,14 +382,14 @@ export default function Login() {
         onMouseLeave={() => setPaused(false)}
       >
         {/* Persistent chrome: branding */}
-        <div className="flex items-start gap-6 relative z-20 p-10 pb-0 lg:p-12 lg:pb-0">
-          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-28 scale-90 lg:scale-100">
-            <img src={csirLogo} alt="CSIR" className="w-12 h-12 object-contain rounded" />
+        <div className="flex items-stretch gap-6 relative z-20 p-10 pb-0 lg:p-12 lg:pb-0">
+          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-32 scale-90 lg:scale-100">
+            <img src={csirLogo} alt="CSIR" className="h-20 object-contain mix-blend-multiply" />
             <div className="text-[8px] font-semibold leading-tight text-center text-charcoal-warm uppercase">Council of Scientific & Industrial Research</div>
           </div>
 
-          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-28 scale-90 lg:scale-100">
-            <img src={ampriLogo} alt="CSIR-AMPRI" className="w-12 h-12 object-contain" />
+          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-32 scale-90 lg:scale-100">
+            <img src={ampriLogo} alt="CSIR-AMPRI" className="h-20 object-contain mix-blend-multiply" />
             <div className="text-[8px] font-semibold leading-tight text-center text-charcoal-warm uppercase">Advanced Materials & Processes Research Institute</div>
           </div>
 
@@ -403,7 +403,7 @@ export default function Login() {
         <div className="relative flex-1 min-h-0">
           <div
             key={slide}
-            className="absolute inset-0 overflow-y-auto scrollbar-hide p-10 pt-6 lg:p-12 lg:pt-6 animate-slide-in"
+            className="absolute inset-0 overflow-y-auto overflow-x-hidden scrollbar-hide p-10 pt-6 lg:p-12 lg:pt-6 animate-slide-in"
           >
             {slideContent[slide]}
           </div>
@@ -446,13 +446,15 @@ export default function Login() {
       </div>
 
       {/* ============ RIGHT: fixed auth panel ============ */}
-      <div className="lg:w-[500px] lg:h-screen bg-ivory flex flex-col items-center justify-center p-8 lg:p-16 relative lg:overflow-y-auto">
+      <div className="order-first lg:order-none lg:w-[500px] lg:h-screen bg-ivory flex flex-col items-center justify-center-safe p-8 lg:px-16 lg:py-10 relative lg:overflow-y-auto">
         <div className="w-full max-w-sm space-y-10">
 
           {/* Header */}
           <div className="flex flex-col items-center text-center">
-            <div className="w-20 h-20 bg-ivory rounded-[16px] p-3 mb-6 shadow-[0px_0px_0px_1px_#f0eee6] flex items-center justify-center">
-              <img src={ampriLogo} alt="CSIR-AMPRI" className="w-full h-full object-contain" />
+            <div className="w-full mb-6 flex items-center justify-between">
+              <img src={csirLogo} alt="CSIR" className="h-24 object-contain mix-blend-multiply" />
+              <img src={suryaLogo} alt="SURYA" className="h-32 object-contain" />
+              <img src={ampriLogo} alt="CSIR-AMPRI" className="h-24 object-contain mix-blend-multiply" />
             </div>
             <h2 className="text-2xl lg:text-[1.75rem] font-[500] text-near-black tracking-tight mb-2 font-serif leading-tight">Sign in to SURYA</h2>
             <div className="flex flex-col items-center">
@@ -463,13 +465,6 @@ export default function Login() {
             {/* Contextual greeting */}
             <div className="mt-6 w-full rounded-xl border border-border-cream bg-parchment px-4 py-3">
               <div className="text-sm font-semibold text-near-black">{greeting()}</div>
-              <div className="flex items-center justify-center gap-1.5 mt-1">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-archive-green opacity-75 animate-ping" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-archive-green" />
-                </span>
-                <span className="text-[10px] font-medium text-stone-gray uppercase tracking-widest">CSIR-AMPRI Strategic Network Active</span>
-              </div>
             </div>
           </div>
 
@@ -523,7 +518,7 @@ export default function Login() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="login-password" className="text-[10px] font-semibold text-stone-gray uppercase tracking-widest ml-1">Secure Passphrase</label>
+                <label htmlFor="login-password" className="text-[10px] font-semibold text-stone-gray uppercase tracking-widest ml-1">Password</label>
                 <div className="relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-warm-silver group-focus-within:text-terracotta transition-colors">
                     <Lock size={18} />
@@ -535,7 +530,7 @@ export default function Login() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-12 pr-4 py-4 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-terracotta focus:border-terracotta outline-none text-near-black font-medium transition-all placeholder:text-warm-silver"
-                    placeholder="Secure Passphrase"
+                    placeholder="Password"
                     required
                   />
                 </div>
