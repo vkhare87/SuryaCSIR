@@ -4,8 +4,16 @@ from answer import Answer, Citation
 from llm import NOT_FOUND, REFUSAL_TEXT
 
 
-def _refusal() -> Answer:
-    return Answer(REFUSAL_TEXT, "document", [])
+def _refusal(read=None) -> Answer:
+    """read: citations of the nodes the model read before refusing. Kept on the trace
+    (logged as query_log.doc_nodes) so a refusal can be debugged; never shown as citations."""
+    return Answer(REFUSAL_TEXT, "document", [], trace={"nodes": node_refs(read)} if read else None)
+
+
+def node_refs(citations) -> list:
+    """Compact {document_id, node_title, page_start, page_end} rows for query_log.doc_nodes."""
+    return [{"document_id": c.document_id, "node_title": c.node_title,
+             "page_start": c.page_start, "page_end": c.page_end} for c in citations or []]
 
 
 # Candidates handed to one pick call. Above this, a cheap term-overlap score narrows the
@@ -162,7 +170,7 @@ def traverse(docs, question: str, llm, fetch_texts=None) -> Answer:
 
     text = llm.answer(question, context)
     if not text or text.strip() == NOT_FOUND:
-        return _refusal()
+        return _refusal(citations)
     if not citations:  # belt-and-braces: non-refusal text must carry citations
         return _refusal()
     return Answer(text, "document", citations)

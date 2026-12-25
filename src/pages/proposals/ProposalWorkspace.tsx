@@ -149,7 +149,7 @@ function Workspace({ id }: { id: string }) {
     if (!draft) return [];
     const draftDone = draft.title.trim().length > 0 && sectionState(draft, ctx, 'idea') === 'done';
     const budgetDone = ctx.lines.length > 0 && sectionState(draft, ctx, 'budget') === 'done';
-    const readinessDone = missing.filter((m) => m.section !== 'submit').length === 0;
+    const readinessDone = missing.filter((m) => m.column !== 'signed_scan').length === 0;
     const signedDone = ctx.hasSignedScan;
     const submitDone = draft.status !== 'DRAFT' && draft.status !== 'REVISION_REQUESTED';
 
@@ -176,14 +176,14 @@ function Workspace({ id }: { id: string }) {
       {
         key: 'signed',
         label: 'Signed PDF',
-        state: signedDone ? 'done' : section === 'submit' && !ctx.hasSignedScan ? 'current' : 'upcoming',
+        state: signedDone ? 'done' : section === 'documents' && readinessDone ? 'current' : 'upcoming',
       },
       {
         key: 'submit',
         label: 'Submit',
         state: submitDone
           ? 'done'
-          : section === 'submit' && ctx.hasSignedScan && missing.length === 0
+          : ctx.hasSignedScan && missing.length === 0
             ? 'current'
             : 'upcoming',
       },

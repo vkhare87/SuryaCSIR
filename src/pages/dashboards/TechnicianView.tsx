@@ -4,9 +4,10 @@ import { AlertTriangle, ArrowRight, Microscope, Wrench } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { useHome } from '../../contexts/HomeContext';
-import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { InstrumentQueueBlock } from '../../components/home/roles/InstrumentQueueBlock';
+import { fetchInChargeIds } from '../../lib/home/roleHomesApi';
 
 export function TechnicianView() {
   const { user } = useAuth();
@@ -20,15 +21,8 @@ export function TechnicianView() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!supabase || !ownStaffId) return;
-    supabase
-      .from('equipment_in_charge')
-      .select('equipment_id')
-      .eq('staff_id', ownStaffId)
-      .then(({ data, error }) => {
-        if (cancelled || error || !Array.isArray(data)) return;
-        setInChargeIds(new Set(data.map((r) => String(r.equipment_id))));
-      });
+    if (!ownStaffId) return;
+    fetchInChargeIds(ownStaffId).then((ids) => { if (!cancelled) setInChargeIds(new Set(ids)); }, () => undefined);
     return () => { cancelled = true; };
   }, [ownStaffId]);
 
@@ -38,6 +32,8 @@ export function TechnicianView() {
     }
     return user?.divisionCode ? equipment.filter((e) => e.Division === user.divisionCode) : equipment;
   }, [equipment, inChargeIds, user?.divisionCode]);
+
+  const inChargeOf = useMemo(() => equipment.filter((e) => inChargeIds.has(e.UInsID)), [equipment, inChargeIds]);
 
   const downList = useMemo(
     () => myInstruments.filter((e) => /down|fault|non/i.test(e.WorkingStatus)),
@@ -75,6 +71,8 @@ export function TechnicianView() {
           </Link>
         </Card>
       )}
+
+      <InstrumentQueueBlock instruments={inChargeOf} />
 
       {/* Phone-first quick actions */}
       <Card className="p-4 space-y-3">

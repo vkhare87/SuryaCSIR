@@ -1,11 +1,14 @@
 import { Building2, Users, Briefcase, Microscope } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
+import { useHome } from '../../contexts/HomeContext';
+import { NoticesBlock } from '../../components/home/common/NoticesBlock';
 import { KpiCard } from '../../components/ui/KpiCard';
 import { Card } from '../../components/ui/Cards';
 import { isActiveProject } from '../../lib/projects/stage';
 
 export function GuestView() {
   const { divisions, staff, projects, scientificOutputs } = useData();
+  const { notices = [] } = useHome();
 
   const activeDivisions = divisions.filter(d => d.divStatus === 'Active').length;
   const activeProjects = projects.filter(isActiveProject).length;
@@ -62,6 +65,7 @@ export function GuestView() {
           </table>
         </div>
       </Card>
+      {notices.length > 0 && <NoticesBlock />}
     </div>
   );
 }

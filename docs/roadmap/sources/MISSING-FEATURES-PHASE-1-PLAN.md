@@ -128,7 +128,9 @@ Migration: `supabase/migrations/20261203000001_phase1_wiring_fixes.sql`. Test fi
 
 ---
 
-## Part B — Delegation dial in approval RPCs (`DH3`) — **needs owner decisions first**
+## Part B — Delegation dial in approval RPCs (`DH3`) — **deferred (owner decision, 2026-12-03)**
+
+> **Decision 2026-12-03:** not built now. HoDs hold little approval power in the CSIR system, so a dial that hands them approvals is not worth designing yet. When an HoD is on leave, the item goes to the **Director** (not the acting HoD). The list of target approval steps is still open. Revisit only if CSIR rules give HoDs more approval power.
 
 Today `decision_record()` (`20261121000013:574`) is called by nothing, and `my_decisions()` ignores `delegation_rules`. Wiring it changes who may approve real work, so three answers are needed before tasks can be written:
 

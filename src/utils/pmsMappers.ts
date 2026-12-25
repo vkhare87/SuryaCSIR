@@ -1,5 +1,6 @@
 import type {
   AppraisalCycle,
+  EcAction,
   PenPicture,
   PmsTrack,
   PMSReport,
@@ -148,6 +149,8 @@ export function mapCommitteeDecisionRow(row: Record<string, unknown>): PMSCommit
     reasonsForOutstanding:     (row.reasons_for_outstanding as string) ?? null,
     reasonsBelowThreshold:     (row.reasons_below_threshold as string) ?? null,
     suggestionsForImprovement: (row.suggestions_for_improvement as string) ?? null,
+    panelScore:    row.panel_score != null ? Number(row.panel_score) : null,
+    ecAction:      (row.ec_action as EcAction) ?? null,
     createdAt:     row.created_at as string,
   };
 }
@@ -176,6 +179,10 @@ export function mapRepresentationRow(row: Record<string, unknown>): PMSRepresent
     resolution:  (row.resolution as string) ?? null,
     resolvedBy:  (row.resolved_by as string) ?? null,
     resolvedAt:  (row.resolved_at as string) ?? null,
+    ecObservation:        (row.ec_observation as string) ?? null,
+    empoweredObservation: (row.empowered_observation as string) ?? null,
+    malaFide:             row.mala_fide === true,
+    malaFideReasons:      (row.mala_fide_reasons as string) ?? null,
   };
 }
 

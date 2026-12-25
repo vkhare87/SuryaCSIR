@@ -31,7 +31,7 @@ export interface DossierProps {
   /** A side column beside the tabs (identity card, key dates). */
   aside?: ReactNode;
   tabs: DossierTab[];
-  /** Adds a Timeline tab from entity_timeline. */
+  /** Adds a History tab from entity_timeline (pages may own a Timeline tab). */
   timeline?: { entityType: string; entityId: string };
 }
 
@@ -72,7 +72,7 @@ function Timeline({ entityType, entityId }: { entityType: string; entityId: stri
 export function Dossier({ kicker, title, subtitle, onBack, actions, askAbout, numbers, aside, tabs, timeline }: DossierProps) {
   const tabId = useId();
   const all = useMemo(() => timeline
-    ? [...tabs, { key: 'timeline', label: 'Timeline', content: <Timeline {...timeline} /> }]
+    ? [...tabs, { key: 'history', label: 'History', content: <Timeline {...timeline} /> }]
     : tabs, [tabs, timeline]);
   const keys = useMemo(() => all.map(t => t.key), [all]);
   const [tab, setTab] = useUrlTab(keys);
@@ -131,7 +131,7 @@ export function Dossier({ kicker, title, subtitle, onBack, actions, askAbout, nu
                     active ? 'text-text font-medium' : 'text-text-muted hover:text-text',
                   )}
                 >
-                  {t.key === 'timeline' && <History size={13} />}
+                  {t.key === 'history' && <History size={13} />}
                   {t.label}
                   {active && (
                     <motion.span

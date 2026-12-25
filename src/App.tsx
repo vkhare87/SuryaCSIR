@@ -22,6 +22,7 @@ const SetupWizard       = lazy(() => import('./pages/SetupWizard'));
 const ChangePassword    = lazy(() => import('./pages/ChangePassword'));
 const HumanCapital      = lazy(() => import('./pages/HumanCapital'));
 const ProjectStaffRoster = lazy(() => import('./pages/ProjectStaffRoster'));
+const OutsideEngagements = lazy(() => import('./pages/OutsideEngagements'));
 const PostRegister      = lazy(() => import('./pages/PostRegister'));
 const WorkforcePlanning = lazy(() => import('./pages/WorkforcePlanning'));
 const Expertise = lazy(() => import('./pages/Expertise'));
@@ -44,10 +45,12 @@ const InstrumentDetail  = lazy(() => import('./pages/InstrumentDetail'));
 const CommitteeList     = lazy(() => import('./pages/committees/CommitteeList'));
 const CommitteeDetail   = lazy(() => import('./pages/committees/CommitteeDetail'));
 const MeetingDetail     = lazy(() => import('./pages/committees/MeetingDetail'));
+const CommitteeTasks    = lazy(() => import('./pages/committees/Tasks'));
+const CommitteeMonitor  = lazy(() => import('./pages/committees/Monitor'));
 const RoomsAdmin        = lazy(() => import('./pages/committees/RoomsAdmin'));
 const VerifySignature   = lazy(() => import('./pages/verify/VerifySignature'));
 const OperationsDesk    = lazy(() => import('./pages/desk/OperationsDesk'));
-const RoleDepthHub      = lazy(() => import('./pages/depth/RoleDepthHub'));
+const GeneralMeetings   = lazy(() => import('./pages/GeneralMeetings'));
 const Recruitment       = lazy(() => import('./pages/Recruitment'));
 const DataManagement    = lazy(() => import('./pages/DataManagement'));
 const AccessRequests    = lazy(() => import('./pages/AccessRequests'));
@@ -195,6 +198,7 @@ function App() {
             <Route path="/staff" element={<ProtectedRoute accessPath="/staff"><HumanCapital /></ProtectedRoute>} />
             <Route path="/staff/analytics" element={<ProtectedRoute accessPath="/staff/analytics"><StaffAnalytics /></ProtectedRoute>} />
             <Route path="/staff/project" element={<ProtectedRoute accessPath="/staff/project"><ProjectStaffRoster /></ProtectedRoute>} />
+            <Route path="/staff/outside" element={<ProtectedRoute accessPath="/staff/outside"><OutsideEngagements /></ProtectedRoute>} />
             <Route path="/staff/posts" element={<ProtectedRoute desktopOnly accessPath="/staff/posts"><PostRegister /></ProtectedRoute>} />
             <Route path="/staff/planning" element={<ProtectedRoute accessPath="/staff/planning"><WorkforcePlanning /></ProtectedRoute>} />
             <Route path="/expertise" element={<ProtectedRoute accessPath="/expertise"><Expertise /></ProtectedRoute>} />
@@ -203,7 +207,7 @@ function App() {
             {/* Detail routes — linked from many pages; any verified role, RLS scopes the row */}
             <Route path="/staff/:id" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/staff"><StaffDetail /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute accessPath="/projects"><Projects /></ProtectedRoute>} />
-            <Route path="/projects/:id" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/projects"><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/projects/*" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/projects"><ProjectDetail /></ProtectedRoute>} />
             <Route path="/phd" element={<ProtectedRoute accessPath="/phd"><PhDTracker /></ProtectedRoute>} />
             <Route path="/divisions" element={<ProtectedRoute accessPath="/divisions"><Divisions /></ProtectedRoute>} />
             <Route path="/intelligence" element={<ProtectedRoute accessPath="/intelligence"><Intelligence /></ProtectedRoute>} />
@@ -215,16 +219,22 @@ function App() {
             <Route path="/rnd-monitor" element={<ProtectedRoute accessPath="/rnd-monitor"><RnDMonitor /></ProtectedRoute>} />
             <Route path="/facilities/:uInsID" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/facilities"><InstrumentDetail /></ProtectedRoute>} />
             {/* Committee Management — specific routes first (Pitfall 6) */}
+            <Route path="/committees/tasks" element={<ProtectedRoute accessPath="/committees"><CommitteeTasks /></ProtectedRoute>} />
+            <Route path="/committees/monitor" element={<ProtectedRoute accessPath="/committees/monitor"><CommitteeMonitor /></ProtectedRoute>} />
             <Route path="/committees/:id/meetings/:meetId" element={<ProtectedRoute accessPath="/committees"><MeetingDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/meetings" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees/:id/actions" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
+            <Route path="/committees/:id/members" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
+            <Route path="/committees/:id/timeline" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees/:id" element={<ProtectedRoute accessPath="/committees"><CommitteeDetail /></ProtectedRoute>} />
             <Route path="/committees" element={<ProtectedRoute accessPath="/committees"><CommitteeList /></ProtectedRoute>} />
             <Route path="/rooms" element={<ProtectedRoute accessPath="/rooms"><RoomsAdmin /></ProtectedRoute>} />
             <Route path="/verify/:code" element={<ProtectedRoute accessPath="/verify"><VerifySignature /></ProtectedRoute>} />
             <Route path="/verify" element={<ProtectedRoute accessPath="/verify"><VerifySignature /></ProtectedRoute>} />
             <Route path="/desk" element={<ProtectedRoute accessPath="/desk"><OperationsDesk /></ProtectedRoute>} />
-            <Route path="/depth" element={<ProtectedRoute accessPath="/depth"><RoleDepthHub /></ProtectedRoute>} />
+            <Route path="/meetings" element={<ProtectedRoute accessPath="/meetings"><GeneralMeetings /></ProtectedRoute>} />
+            {/* Phase 6: the Role Depth Hub moved onto the HoD, Director, technician and profile pages. */}
+            <Route path="/depth" element={<Navigate to="/" replace />} />
             {/* Helpdesk — specific routes first (Pitfall 6) */}
             <Route path="/helpdesk/new" element={<ProtectedRoute accessPath="/helpdesk"><TicketForm /></ProtectedRoute>} />
             <Route path="/helpdesk/:id" element={<ProtectedRoute accessPath="/helpdesk"><TicketDetail /></ProtectedRoute>} />

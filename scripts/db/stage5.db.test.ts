@@ -65,6 +65,9 @@ describe('Stage 5 database layer', () => {
       q(db, U.hod1, `SELECT public.instrument_book('EQ-SEM-1', '2026-12-01T11:00:00Z', '2026-12-01T13:00:00Z', 'Overlap')`),
     ).rejects.toThrow(/overlapping/i);
 
+    // Phase 5 (TS2): only the instrument in-charge decides.
+    await db.exec(`INSERT INTO public.equipment ("UInsID") VALUES ('EQ-SEM-1') ON CONFLICT DO NOTHING;
+      INSERT INTO public.equipment_in_charge (equipment_id, staff_id, from_on) VALUES ('EQ-SEM-1', 'S5-TECH', CURRENT_DATE - 1)`);
     await q(db, U.tech, `SELECT public.instrument_booking_decide('${b1.rows[0].id}', 'APPROVED', 'Slot confirmed')`);
     const row = await db.query<{ status: string }>(`SELECT status FROM public.instrument_bookings WHERE id = '${b1.rows[0].id}'`);
     expect(row.rows[0].status).toBe('APPROVED');
@@ -76,7 +79,8 @@ describe('Stage 5 database layer', () => {
       U.pj1,
       `SELECT public.project_leave_apply('CL', CURRENT_DATE + 2, CURRENT_DATE + 3, 'Personal work') AS id`,
     );
-    await q(db, U.hod1, `SELECT public.project_leave_decide('${l1.rows[0].id}', 'APPROVED')`);
+    // Phase 5 (PJ2): only the project PI, division head, Director or HR decide; PI path is in roleHomesSecurity.db.test.ts.
+    await q(db, U.dir, `SELECT public.project_leave_decide('${l1.rows[0].id}', 'APPROVED')`);
     const lRow = await db.query<{ status: string; days_count: number }>(`SELECT status, days_count FROM public.project_leave_requests WHERE id = '${l1.rows[0].id}'`);
     expect(lRow.rows[0].status).toBe('APPROVED');
     expect(lRow.rows[0].days_count).toBe(2);
@@ -126,9 +130,12 @@ describe('Stage 5 database layer', () => {
     );
     expect(w.rows[0].id).toBeTruthy();
 
-    await q(db, U.hod1, `SELECT public.action_item_verify('${actionItemId}')`);
+    // Phase 3: only completed work is verified, by the committee's runners or the Director (not an HoD).
+    await expect(q(db, U.hod1, `SELECT public.action_item_verify('${actionItemId}')`)).rejects.toThrow(/Not authorized/);
+    await db.exec(`UPDATE public.action_items SET status = 'Completed' WHERE id = '${actionItemId}'`);
+    await q(db, U.dir, `SELECT public.action_item_verify('${actionItemId}')`);
     const aiRow = await db.query<{ status: string; verified_at: string | null }>(`SELECT status, verified_at FROM public.action_items WHERE id = '${actionItemId}'`);
-    expect(aiRow.rows[0].status).toBe('Completed');
+    expect(aiRow.rows[0].status).toBe('Verified');
     expect(aiRow.rows[0].verified_at).not.toBeNull();
   });
 });

@@ -18,6 +18,7 @@ import { LegacyPanel } from '../components/projects/LegacyPanel';
 import { needsLegacyCompletion } from '../lib/projects/legacy';
 import { loadProjectFile } from '../lib/projects/projectFileApi';
 import { StageGatePanel } from '../components/projects/StageGatePanel';
+import { WatchButton } from '../components/home/leaders/WatchButton';
 import { friendlyError } from '../lib/errors';
 import type { ProjectFile } from '../types/projectFile';
 import { parseDate, diffInDays, isWithinMonths } from '../utils/dateUtils';
@@ -41,7 +42,8 @@ const normalizePersonName = (name?: string | null) =>
   (name ?? '').toLowerCase().replace(/^(dr\.|sh\.|smt\.)\s+/i, '').trim();
 
 export default function ProjectDetail() {
-  const { id } = useParams<{ id: string }>();
+  // A splat, not :id — project ids hold slashes, and links built in SQL do not encode them.
+  const id = useParams()['*'];
   const navigate = useNavigate();
   const goBack = useBack('/projects');
   const { projects, projectStaff, phDStudents, staff, divisions, refreshSlice } = useData();
@@ -533,6 +535,7 @@ export default function ProjectDetail() {
         onBack={goBack}
         askAbout={{ type: 'project', id: project.ProjectID }}
         actions={<>
+          <WatchButton tag="PROJECT" subjectType="project" subjectId={project.ProjectID} title={`${project.ProjectNo} ${project.ProjectName}`} />
           <RequestUpdateButton
             domain="projects"
             recordRef={project.ProjectID}
@@ -550,6 +553,7 @@ export default function ProjectDetail() {
           )}
         </>}
         tabs={tabs}
+        timeline={{ entityType: 'project', entityId: project.ProjectID }}
       />
       {canEdit && editOpen && (
         <Suspense fallback={null}>

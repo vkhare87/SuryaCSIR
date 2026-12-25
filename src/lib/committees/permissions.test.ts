@@ -10,7 +10,6 @@ import {
   canEditActionItems,
   canUploadDocuments,
   canManageMembers,
-  canUnlockMinutes,
 } from './permissions';
 
 // ---------------------------------------------------------------------------
@@ -196,19 +195,5 @@ describe('canManageMembers', () => {
 
   it('returns false for HOD', () => {
     expect(canManageMembers(makeUser({ activeRole: 'HOD' }))).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// canUnlockMinutes
-// ---------------------------------------------------------------------------
-
-describe('canUnlockMinutes', () => {
-  it.each(ADMIN_ROLES)('returns true for admin role %s', (role) => {
-    expect(canUnlockMinutes(makeUser({ activeRole: role }))).toBe(true);
-  });
-
-  it('returns false for Scientist', () => {
-    expect(canUnlockMinutes(makeUser({ activeRole: 'Scientist' }))).toBe(false);
   });
 });

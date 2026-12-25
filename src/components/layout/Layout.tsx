@@ -2,13 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Search, Menu, AlertCircle, ChevronRight, LayoutDashboard,
-  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2, CheckSquare, Shield,
+  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2, Plus, CheckSquare, Shield,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { NotificationBell } from './NotificationBell';
+import { SavedViewsMenu } from './SavedViewsMenu';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUI } from '../../contexts/UIContext';
 import { useData } from '../../contexts/DataContext';
@@ -214,6 +215,17 @@ export function Layout() {
                 <kbd className="hidden lg:inline-block bg-background border border-border rounded px-1.5 py-0.5 text-[10px] font-mono">⌘K</kbd>
               </button>
 
+              {/* CD0: one door for every request */}
+              <Link
+                to="/helpdesk/new"
+                aria-label="Raise a request"
+                title="Raise a request"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-text-muted hover:text-text hover:border-terracotta/60 text-xs font-medium transition-colors"
+              >
+                <Plus size={14} className="shrink-0" />
+                <span className="hidden xl:inline">Raise a request</span>
+              </Link>
+
               {/* Ambient Ask SURYA Copilot trigger */}
               {canAsk && copilot && (
                 <button
@@ -242,6 +254,7 @@ export function Layout() {
                 </button>
               )}
 
+              <SavedViewsMenu />
               <NotificationBell />
 
               {/* Unified Account, Role, Appearance & Density popover */}

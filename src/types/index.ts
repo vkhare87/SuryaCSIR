@@ -82,6 +82,7 @@ export type Project = ProjectInfo;
 
 export interface ProjectStaff {
   projectId?: string | null;
+  staffId?: string | null;
   id: string; // Generated UUID
   ProjectNo: string; // References ProjectInfo.ProjectNo
   StaffName: string;
@@ -107,6 +108,10 @@ export interface PhDStudent {
   ThesisTitle: string;
   ProjectNo: string; // Optional reference to ProjectInfo
   DivisionCode: string;
+  /** Login of the student, when HR has linked it. */
+  userId?: string | null;
+  supervisorStaffId?: string | null;
+  coSupervisorStaffId?: string | null;
 }
 
 export type PhDMilestoneName =

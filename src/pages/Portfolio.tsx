@@ -11,6 +11,9 @@ import { DECISION_LABELS, portfolioHealth, type Health } from '../lib/projects/m
 import { STAGE_LABELS } from '../lib/projects/stage';
 import { rupees } from '../lib/projects/heads';
 import { friendlyError } from '../lib/errors';
+import { riskScatterPoints } from '../lib/analytics/riskScatter';
+import { RiskScatter } from '../components/viz/RiskScatter';
+import { BusinessCaseChainCard } from '../components/projects/BusinessCaseChainCard';
 import type { PortfolioRow } from '../types/projectFile';
 import type { ProjectStage } from '../types';
 
@@ -100,6 +103,8 @@ export default function Portfolio() {
     .sort((a, b) => RANK[a.health] - RANK[b.health] || b.r.overdue - a.r.overdue || a.r.projectNo.localeCompare(b.r.projectNo)),
   [rows, track, onlyAttention]);
 
+  const scatter = useMemo(() => riskScatterPoints(view.map(({ r }) => r)), [view]);
+
   const counts = useMemo(() => {
     const all = (rows ?? []).map(portfolioHealth);
     return { behind: all.filter(h => h === 'behind').length, watch: all.filter(h => h === 'watch').length, total: all.length };
@@ -157,6 +162,16 @@ export default function Portfolio() {
           Only those needing attention
         </label>
       </div>
+
+      {rows && rows.length > 0 && (
+        <Card className="p-4 space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Time against money</h2>
+          <p className="text-xs text-text-muted">
+            Each dot is a project. Bigger dots have bigger budgets. Dots above the dashed line spend faster than time passes.
+          </p>
+          <RiskScatter points={scatter} />
+        </Card>
+      )}
 
       {error && (
         <div className="space-y-3">
@@ -219,6 +234,7 @@ export default function Portfolio() {
           </div>
         </Card>
       )}
+      <BusinessCaseChainCard />
     </div>
   );
 }

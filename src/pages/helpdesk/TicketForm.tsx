@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Building2, Monitor, FileText, Users, DollarSign,
@@ -10,7 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Cards';
 import { ResolvedFaqPanel } from '../../components/helpdesk/ResolvedFaqPanel';
-import { createTicket } from '../../lib/helpdesk/ticketRPCs';
+import { createTicket, listRequestCatalog, type RequestCatalogEntry } from '../../lib/helpdesk/ticketRPCs';
 import { CATEGORY_CONFIG, URGENCY_COLORS } from '../../lib/helpdesk/constants';
 import { resolveRoutingPreview } from '../../lib/helpdesk/routing';
 import { missingTicketFields, type TicketField } from '../../lib/helpdesk/ticketValidation';
@@ -22,6 +22,18 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
 };
 
 const URGENCY_OPTIONS: TicketUrgency[] = ['Critical', 'High', 'Medium', 'Low'];
+
+// Seeded request_catalog rows (20261121000011); shown until the live list loads.
+const ONE_DOOR_FALLBACK: RequestCatalogEntry[] = [
+  { key: 'leave',     label: 'Leave / tour query',                 category: 'HRGrievance',    desk: 'HR Section' },
+  { key: 'letter',    label: 'Certificate or official letter',     category: 'Administrative', desk: 'Administration' },
+  { key: 'repair',    label: 'Lab / facility repair',              category: 'Infrastructure', desk: 'Engineering' },
+  { key: 'it',        label: 'IT, network or portal help',         category: 'EquipmentIT',    desk: 'IT Cell' },
+  { key: 'room',      label: 'Meeting room, vehicle or guest house', category: 'Administrative', desk: 'Room Desk' },
+  { key: 'complaint', label: 'Confidential grievance / complaint', category: 'HRGrievance',    desk: 'Grievance Cell' },
+  { key: 'safety',    label: 'Safety hazard or incident',          category: 'LabResearch',    desk: 'Safety Officer' },
+  { key: 'other',     label: 'Something else',                     category: 'Administrative', desk: 'Helpdesk' },
+];
 
 const ERROR_FALLBACK = 'Failed to create ticket. Please try again. If the problem persists, contact your system administrator.';
 
@@ -38,30 +50,32 @@ export default function TicketForm() {
   const [searchParams] = useSearchParams();
   const initialKey = searchParams.get('key');
 
-  const ONE_DOOR_PRESETS: Array<{ key: string; label: string; category: TicketCategory; desk: string }> = useMemo(() => [
-    { key: 'leave',     label: 'Leave / tour query',               category: 'HRGrievance',    desk: 'HR Section' },
-    { key: 'letter',    label: 'Certificate or official letter',   category: 'Administrative', desk: 'Administration' },
-    { key: 'repair',    label: 'Lab / facility repair',            category: 'Infrastructure', desk: 'Engineering' },
-    { key: 'it',        label: 'IT, network or portal help',       category: 'EquipmentIT',    desk: 'IT Cell' },
-    { key: 'room',      label: 'Room, vehicle or guest house',     category: 'Administrative', desk: 'Room Desk' },
-    { key: 'complaint', label: 'Confidential grievance / complaint', category: 'HRGrievance',  desk: 'Grievance Cell' },
-    { key: 'safety',    label: 'Safety hazard or incident',        category: 'LabResearch',    desk: 'Safety Officer' },
-    { key: 'other',     label: 'Something else',                   category: 'Administrative', desk: 'Helpdesk' },
-  ], []);
-
-  const [selectedDoorKey, setSelectedDoorKey] = useState<string | null>(initialKey);
-  const [category, setCategory] = useState<TicketCategory | null>(() => {
-    const match = ONE_DOOR_PRESETS.find((p) => p.key === initialKey);
-    return match ? match.category : null;
-  });
+  const [catalog, setCatalog] = useState<RequestCatalogEntry[]>(ONE_DOOR_FALLBACK);
   useEffect(() => {
-    if (!initialKey) return;
-    const match = ONE_DOOR_PRESETS.find((p) => p.key === initialKey);
-    if (match) {
-      setSelectedDoorKey(match.key);
-      setCategory(match.category);
-    }
-  }, [initialKey, ONE_DOOR_PRESETS]);
+    let live = true;
+    listRequestCatalog().then((rows) => { if (live && rows.length > 0) setCatalog(rows); });
+    return () => { live = false; };
+  }, []);
+
+  const [selectedDoorKey, setSelectedDoorKey] = useState<string | null>(null);
+  const [category, setCategory] = useState<TicketCategory | null>(null);
+  const [confidential, setConfidential] = useState(false);
+  const [againstStaffId, setAgainstStaffId] = useState('');
+  const pickDoor = useCallback((entry: RequestCatalogEntry) => {
+    setSelectedDoorKey(entry.key);
+    setCategory(entry.category as TicketCategory);
+    setConfidential(entry.key === 'complaint');
+  }, []);
+  useEffect(() => {
+    const match = catalog.find((p) => p.key === initialKey);
+    if (match) pickDoor(match);
+  }, [initialKey, catalog, pickDoor]);
+
+  const linkedStaff = useMemo(
+    () => staff.filter((s) => s.user_id && s.user_id !== user?.id)
+      .sort((a, b) => a.Name.localeCompare(b.Name)),
+    [staff, user?.id],
+  );
   const [urgency, setUrgency] = useState<TicketUrgency>('Medium');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -82,6 +96,9 @@ export default function TicketForm() {
 
   const resetForm = () => {
     setCategory(null);
+    setSelectedDoorKey(null);
+    setConfidential(false);
+    setAgainstStaffId('');
     setUrgency('Medium');
     setSubject('');
     setDescription('');
@@ -116,6 +133,11 @@ export default function TicketForm() {
         urgency,
         description: description.trim(),
         submitted_by: user.id,
+        request_key: selectedDoorKey,
+        is_confidential: confidential,
+        against_user_id: confidential
+          ? linkedStaff.find((s) => s.ID === againstStaffId)?.user_id ?? null
+          : null,
       });
 
       if (result.success) {
@@ -190,13 +212,12 @@ export default function TicketForm() {
           One Door — what do you need?
         </p>
         <div className="flex flex-wrap gap-2">
-          {ONE_DOOR_PRESETS.map((preset) => (
+          {catalog.map((preset) => (
             <button
               key={preset.key}
               type="button"
               onClick={() => {
-                setSelectedDoorKey(preset.key);
-                setCategory(preset.category);
+                pickDoor(preset);
                 setFieldErrors((f) => f.filter((e) => e !== 'category'));
               }}
               className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
@@ -308,6 +329,44 @@ export default function TicketForm() {
               );
             })}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input
+              type="checkbox"
+              checked={confidential}
+              onChange={(e) => {
+                setConfidential(e.target.checked);
+                if (!e.target.checked) setAgainstStaffId('');
+              }}
+              disabled={submitting}
+              className="accent-terracotta"
+            />
+            Confidential
+          </label>
+          {confidential && (
+            <div>
+              <label htmlFor="ticket-against" className="block text-xs font-semibold text-text-muted mb-1">
+                About a person (optional)
+              </label>
+              <select
+                id="ticket-against"
+                value={againstStaffId}
+                onChange={(e) => setAgainstStaffId(e.target.value)}
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm focus:ring-2 focus:ring-focus-blue outline-none disabled:opacity-60"
+              >
+                <option value="">Nobody in particular</option>
+                {linkedStaff.map((s) => (
+                  <option key={s.ID} value={s.ID}>{s.Name} · {s.Designation}</option>
+                ))}
+              </select>
+              <p className="text-xs text-text-muted mt-1">
+                The person you name will not be able to see this ticket.
+              </p>
+            </div>
+          )}
         </div>
 
         <div>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Sparkles } from 'lucide-react';
+import { Bell, Sparkles, X } from 'lucide-react';
 import { usePMS } from '../../contexts/PMSContext';
 import { mergeNotificationFeeds, type BellItem } from '../../lib/notifications/notifications';
 
@@ -100,12 +100,10 @@ export function NotificationBell() {
                   </div>
                 </div>
               ) : (
+                <div key={n.id} className={`flex items-start hover:bg-surface-hover transition-colors ${!n.read ? 'bg-terracotta/5' : ''}`}>
                 <button
-                  key={n.id}
                   onClick={() => handleClick(n)}
-                  className={`w-full text-left px-4 py-3 hover:bg-surface-hover transition-colors ${
-                    !n.read ? 'bg-terracotta/5' : ''
-                  }`}
+                  className="flex-1 min-w-0 text-left px-4 py-3"
                 >
                   <div className="flex items-start gap-2">
                     {!n.read && (
@@ -120,6 +118,14 @@ export function NotificationBell() {
                     </div>
                   </div>
                 </button>
+                {/* Dismissals feed the notice report (Control Plane), which shows the rules people ignore. */}
+                {n.source === 'app' && (
+                  <button onClick={() => void dismiss(n)} aria-label={`Dismiss: ${n.title}`} title="Not useful — dismiss"
+                    className="p-3 text-text-muted hover:text-text">
+                    <X size={14} />
+                  </button>
+                )}
+                </div>
               ))}
             </div>
           )}

@@ -20,6 +20,7 @@ interface Health {
 }
 
 interface Heartbeat { service: 'rag-worker' | 'rag-briefs'; seen_at: string; info: { model?: string; processed?: number; posted?: number; poll_s?: number } }
+interface NoticeRule { kind: string; rule_version: number; sent: number; unopened: number; dismissed: number; dismiss_pct: number }
 type RagState = { ok: true; model: string; ms: number } | { ok: false; why: string } | null;
 
 // A worker polls every poll_s; three missed polls (at least 5 min) means it stopped.
@@ -76,20 +77,23 @@ export function PlatformHealth() {
   const [loading, setLoading] = useState(false);
   const [beats, setBeats] = useState<Heartbeat[]>([]);
   const [rag, setRag] = useState<RagState>(null);
+  const [notices, setNotices] = useState<NoticeRule[]>([]);
   const ragUrl = import.meta.env.VITE_RAG_URL;
 
   const load = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    const [{ data, error: err }, hb, ping] = await Promise.all([
+    const [{ data, error: err }, hb, ping, nr] = await Promise.all([
       supabase.rpc('platform_health'),
       supabase.from('platform_heartbeats').select('service, seen_at, info'),
       ragUrl ? pingRag(ragUrl) : Promise.resolve(null),
+      supabase.rpc('notification_rule_report', { p_days: 90 }),
     ]);
     if (err) setError(friendlyError(err));
     else { setHealth(data as Health); setError(''); }
     setBeats((hb.data ?? []) as Heartbeat[]);
     setRag(ping);
+    setNotices((nr.data ?? []) as NoticeRule[]);
     setLoading(false);
   }, [ragUrl]);
 
@@ -205,6 +209,26 @@ export function PlatformHealth() {
             </Card>
           </div>
         </>
+      )}
+
+      {notices.length > 0 && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold text-text-muted uppercase tracking-wide">Notices people ignore · last 90 days</h2>
+          <p className="text-xs text-text-muted">A rule that people often dismiss needs a change or must stop. Each new version of a rule gets its own line.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-text-muted"><th className="py-1">Notice</th><th>Version</th><th>Sent</th><th>Not opened</th><th>Dismissed</th></tr></thead>
+              <tbody>
+                {notices.map(r => (
+                  <tr key={`${r.kind}:${r.rule_version}`} className="border-t border-border">
+                    <td className="py-1.5 text-text">{r.kind}</td><td>{r.rule_version}</td><td>{r.sent}</td><td>{r.unopened}</td>
+                    <td>{r.dismissed} ({r.dismiss_pct}%)</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
     </div>
   );

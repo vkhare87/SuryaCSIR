@@ -114,7 +114,8 @@ top-level plan document.
 - `useMemo` for **all** derived/computed data in pages (filter + aggregate). This is the primary perf pattern.
 - `useState(() => localStorage.getItem(...))` lazy initializer for persisted state.
 - `useEffect` with cleanup for event listeners.
-- Pages consume data via `useData()` only — **never** call Supabase directly from a page.
+- Pages consume data via `useData()` only — **never** call Supabase directly from a page. Tables load when a mounted component first reads the field, so destructure only what you show.
+- Match people with `refersToStaff()` (`src/utils/analytics.ts`): the staff link decides, never a part of a name.
 - ESLint disables: `react-refresh/only-export-components` (top of context files), `react-hooks/exhaustive-deps` (only when omission is intentional and infinite-loop preventing).
 
 ### Naming
@@ -205,7 +206,7 @@ No path aliases. Always relative imports.
 - typecheck: `npm run build` — **`npx tsc --noEmit` passes vacuously** under the
   project-references layout, so it proves nothing. `npm run build` runs `tsc -b`.
 - lint: `npm run lint` (`eslint .` — covers `scripts/` and configs too, not just `src/`)
-- test: `npm test` — 171 files, 1,457 tests (as of 2026-11-22; includes ~40 PGlite DB test files). Every
+- test: `npm test` — 228 files, 1,640 tests (as of 2026-12-25; includes ~40 PGlite DB test files). Every
   migration applied to an in-process Postgres (PGlite + Supabase shims, `scripts/db/pgliteHarness.ts`),
   then RLS/RPC tests and `supabase/tests/*.sql` — no Docker or Supabase CLI needed
 - python: `.venv/Scripts/python.exe -m pytest` inside `rag/` (308 tests) and `ingest/` (45 tests) — use the 3.12 venvs, not the default 3.14 (PyMuPDF has no 3.14 wheel)
@@ -231,10 +232,6 @@ Read the relevant `.claude/skills/*` before working on PMS, RLS, or new UI primi
 - **HR column casing**: `"divCode"`, `"DOJ"`, `"CompletioDate"` (typo) etc. — quoted CamelCase, mirrors source Excel. Renaming to snake_case is a coordinated DB-migration + code-change task; out of scope for now.
 - **RAG production host not yet stood up.** The full loop *is* proven E2E — document row → worker → parse → PageIndex tree → `indexed` → Ask SURYA answers with a page-level citation, on real institute data (2026-08-05, `docs/project/VIVA-PLAN.md`). What remains is host provisioning: migrations applied, `SUPABASE_SERVICE_KEY`, native DLLs allowed past WDAC, and **a GPU** — CPU-only Ollama measured 3–4 min/question. Runbook: `deploy/README.md`.
 - **M4b duplication precision below target** — 0.38–0.41 vs a 0.60 target (`rag/eval/eval_report.md`). Recall (0.90) and citation hit-rate (0.93–1.00) are met.
-
-**Deferred:**
-- Error-variant `<EmptyState>` rollout beyond Projects/HumanCapital/PhDTracker — apply per page as touched.
-- Code-split admin-only routes (`/data`, `/pms/audit`, `/audit`) so non-admin sessions don't ship those bundles.
 
 ---
 

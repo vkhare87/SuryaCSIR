@@ -32,6 +32,8 @@ export default function IdentityLinks() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  // The full staff list goes only into the box in use: in every row it made about 790,000 characters of options.
+  const [openKey, setOpenKey] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,7 +107,7 @@ export default function IdentityLinks() {
               const isTableLink = LINKABLE_TABLE_KINDS.has(g.kind);
               const canPick = g.pos !== null || isTableLink;
               const matchedIds = new Set(matched.map(s => s.ID));
-              const otherStaff = isTableLink ? staff.filter(s => !matchedIds.has(s.ID)) : [];
+              const otherStaff = isTableLink && openKey === key ? staff.filter(s => !matchedIds.has(s.ID)) : [];
               return (
                 <tr key={`${key}:${i}`}>
                   <td className="px-6 py-2"><Badge variant="neutral">{KIND_LABEL[g.kind] ?? g.kind}</Badge></td>
@@ -118,8 +120,9 @@ export default function IdentityLinks() {
                       <span className="text-xs text-text-muted">Link login in Access Requests / Manage Users</span>
                     ) : (
                       <select aria-label={`Staff member for ${g.name}`} disabled={busy === key} defaultValue=""
+                        onPointerEnter={() => setOpenKey(key)} onFocus={() => setOpenKey(key)}
                         onChange={e => void link(g, e.target.value)}
-                        className="rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text">
+                        className="w-64 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text">
                         <option value="" disabled>Choose…</option>
                         {matched.map(s => <option key={s.ID} value={s.ID}>{s.Name} · {s.ID}{s.Division ? ` · ${s.Division}` : ''}</option>)}
                         {otherStaff.length > 0 && (

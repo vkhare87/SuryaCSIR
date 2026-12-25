@@ -150,6 +150,9 @@ export interface PMSCommitteeDecision {
   reasonsForOutstanding: string | null;
   reasonsBelowThreshold: string | null;
   suggestionsForImprovement: string | null;
+  /** 2026 path: Evaluation Committee panel score and Empowered action. Null on LEGACY. */
+  panelScore: number | null;
+  ecAction: EcAction | null;
   createdAt: string;
 }
 
@@ -176,6 +179,10 @@ export interface PMSRepresentation {
   resolution: string | null;
   resolvedBy: string | null;
   resolvedAt: string | null;
+  ecObservation: string | null;
+  empoweredObservation: string | null;
+  malaFide: boolean;
+  malaFideReasons: string | null;
 }
 
 export type NotificationType =

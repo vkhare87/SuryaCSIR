@@ -1,7 +1,7 @@
 -- ═══════════════════════════════════════════════════════════════════════
 -- rls_production_readiness.sql — Security, headcount, extensions, work
 -- reports, materialized view isolation, and integration inbox RLS tests.
--- Migrations under test: 20261215000001..20261215000003.
+-- Migrations under test: 20261225000103..20261225000105.
 --
 --   supabase db reset
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_production_readiness.sql

@@ -8,6 +8,8 @@ import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { KanbanBoard } from '../../components/committees/KanbanBoard';
 import { CommitteeFormModal } from '../../components/committees/CommitteeFormModal';
+import { MinutesBookButton } from '../../components/committees/MinutesBookButton';
+import { CommitteeMembersTab, CommitteeTimelineTab } from '../../components/committees/CommitteeConstitutionTabs';
 import { MeetingFormModal } from '../../components/committees/MeetingFormModal';
 import {
   ArrowLeft,
@@ -47,10 +49,11 @@ export default function CommitteeDetail() {
   const navigate = useNavigate();
   const goBack = useBack('/committees');
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showReconstitute, setShowReconstitute] = useState(false);
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const location = useLocation();
 
-  const { committees, meetings, actionItems, committeeMembers, staff, isLoading } = useData();
+  const { committees, meetings, actionItems, committeeMembers, staff, isLoading, refreshSlice } = useData();
   const { user } = useAuth();
 
   // --- Derived State ---
@@ -107,9 +110,11 @@ export default function CommitteeDetail() {
 
   // --- Tab Detection ---
 
-  const activeTab: 'overview' | 'meetings' | 'actions' =
+  const activeTab: 'overview' | 'meetings' | 'actions' | 'members' | 'timeline' =
     location.pathname.endsWith('/meetings') ? 'meetings'
     : location.pathname.endsWith('/actions') ? 'actions'
+    : location.pathname.endsWith('/members') ? 'members'
+    : location.pathname.endsWith('/timeline') ? 'timeline'
     : 'overview';
 
   // --- Loading State ---
@@ -443,6 +448,8 @@ export default function CommitteeDetail() {
             <p className="text-text-muted text-sm">{committee.committee_type === 'AdHoc' ? 'Ad Hoc' : committee.committee_type} Committee</p>
           </div>
         </div>
+        <div className="flex items-start gap-2">
+        <MinutesBookButton committeeId={committee.id} committeeName={committee.name} />
         {showEdit && (
           <button
             onClick={() => setShowEditModal(true)}
@@ -452,6 +459,7 @@ export default function CommitteeDetail() {
             Edit
           </button>
         )}
+        </div>
       </div>
 
       {/* Tab Navigation */}
@@ -493,14 +501,39 @@ export default function CommitteeDetail() {
         >
           Action Tracker
         </NavLink>
+        <NavLink to={`/committees/${id}/members`} className={({ isActive }) =>
+            `px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+              isActive
+                ? 'border-terracotta text-terracotta'
+                : 'border-transparent text-text-muted hover:text-text'
+            }`
+          }>
+          Members &amp; terms
+        </NavLink>
+        <NavLink to={`/committees/${id}/timeline`} className={({ isActive }) =>
+            `px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+              isActive
+                ? 'border-terracotta text-terracotta'
+                : 'border-transparent text-text-muted hover:text-text'
+            }`
+          }>
+          Timeline
+        </NavLink>
       </div>
 
       {/* Tab Content */}
       {activeTab === 'overview' && renderOverview(committee)}
       {activeTab === 'meetings' && renderMeetings()}
       {activeTab === 'actions' && renderActions()}
+      {activeTab === 'members' && (
+        <CommitteeMembersTab committeeId={committee.id} active={committee.status === 'Active'} staff={staff}
+          canManage={!!showManageMembers} onReconstitute={() => setShowReconstitute(true)}
+          onChanged={() => refreshSlice('committees')} />
+      )}
+      {activeTab === 'timeline' && <CommitteeTimelineTab committeeId={committee.id} />}
     </div>
     <CommitteeFormModal isOpen={showEditModal} onClose={() => setShowEditModal(false)} committee={committee ?? null} />
+    <CommitteeFormModal isOpen={showReconstitute} onClose={() => setShowReconstitute(false)} committee={committee ?? null} reconstitute />
     <MeetingFormModal isOpen={showMeetingModal} onClose={() => setShowMeetingModal(false)} committeeId={id!} />
     </>
   );

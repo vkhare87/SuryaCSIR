@@ -92,6 +92,9 @@ describe('Stage 4 database layer', () => {
     expect(ver.rows[0].valid).toBe(true);
     expect(ver.rows[0].signer_name).toBe('Dr. HoD');
 
+    // CHAIR_SECRETARY policy: the secretary's signature completes it
+    await q(db, U.sci1, `SELECT public.signature_attest('minutes_version', '${verId}', 'abcdef0123456789abcdef0123456789', 'ATTEST')`);
+
     // Signed minutes lock proceedings against further edits
     await expect(
       q(db, U.sci1, `SELECT public.meeting_proceeding_upsert('${meetingId}', '${agendaItemId}', 'Tamper', 'Tamper', 'APPROVED', '')`),

@@ -8,12 +8,15 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { supabase } from '../../utils/supabaseClient';
 import { canEditActionItems, canWriteMinutes, canUploadDocuments } from '../../lib/committees/permissions';
 import { AgendaEditor } from '../../components/committees/AgendaEditor';
-import { MinutesEditor } from '../../components/committees/MinutesEditor';
 import { DocumentUploader } from '../../components/committees/DocumentUploader';
 import { ActionItemModal } from '../../components/committees/ActionItemModal';
 import { DeclarationsPanel } from '../../components/committees/DeclarationsPanel';
 import { MeetingLivePanel } from '../../components/committees/MeetingLivePanel';
 import { MinutesWorkflowPanel } from '../../components/committees/MinutesWorkflowPanel';
+import { MeetingControls } from '../../components/committees/MeetingControls';
+import { ActionProgress } from '../../components/committees/ActionProgress';
+import { ProceedingsEditor } from '../../components/committees/ProceedingsEditor';
+import { stageIndex } from '../../lib/committees/stage';
 import type { ActionItem } from '../../types';
 import { useBack } from '../../utils/useBack';
 import {
@@ -75,6 +78,7 @@ export default function MeetingDetail() {
   const { committees, committeeMembers, meetings, agendaItems, actionItems, meetingDocs, staff, isLoading, refreshSlice } = useData();
   const { user } = useAuth();
   const [showActionModal, setShowActionModal] = useState(false);
+  const [openAction, setOpenAction] = useState<string | null>(null);
 
   // --- Derived state ---
 
@@ -89,6 +93,17 @@ export default function MeetingDetail() {
       return committees.find((c) => c.id === meeting.committee_id);
     },
     [meeting, committees],
+  );
+
+  // The held meeting N+1 that may confirm this meeting's minutes.
+  const nextMeeting = useMemo(
+    () => {
+      const no = meeting?.meeting_no;
+      if (!meeting || no == null) return null;
+      return meetings.find((m) => m.committee_id === meeting.committee_id && m.meeting_no === no + 1
+        && stageIndex(m.stage) >= stageIndex('HELD')) ?? null;
+    },
+    [meetings, meeting],
   );
 
   const meetingAgendaItems = useMemo(
@@ -117,6 +132,9 @@ export default function MeetingDetail() {
   );
   const canAgendaEdit = !!(user && committee && canWriteMinutes(user, committee, myStaffId));
   const canUpload = !!(user && canUploadDocuments(user));
+  const isMember = !!(myStaffId && committee && (
+    committee.chairperson_id === myStaffId || committee.secretary_id === myStaffId
+    || committeeMembers.some((m) => m.committee_id === committee.id && m.staff_id === myStaffId)));
 
   // --- Helpers ---
 
@@ -252,6 +270,8 @@ export default function MeetingDetail() {
         ) : null}
       </Card>
 
+      <MeetingControls meeting={meeting} committeeName={committee?.name ?? 'Committee'} items={meetingAgendaItems}canRun={canAgendaEdit} isMember={isMember} myUserId={user?.id ?? null} />
+
       {committee && (
         <DeclarationsPanel meeting={meeting} committee={committee}
           members={committeeMembers.filter(m => m.committee_id === committee.id)} staff={staff} />
@@ -267,7 +287,12 @@ export default function MeetingDetail() {
         />
       )}
 
-      <MinutesWorkflowPanel meetingId={meeting.id} canRun={canAgendaEdit} />
+      <ProceedingsEditor meetingId={meeting.id} items={meetingAgendaItems} canEdit={canAgendaEdit}
+        locked={stageIndex(meeting.stage) >= stageIndex('MINUTES_SIGNED')} />
+
+      <MinutesWorkflowPanel meeting={meeting} committeeName={committee?.name ?? 'Committee'} canRun={canAgendaEdit}
+        canApprove={!!(user && (user.roles.includes('Director') || (myStaffId && committee?.chairperson_id === myStaffId)))}
+        isMember={isMember} myUserId={user?.id ?? null} nextMeeting={nextMeeting} />
 
       {/* --- Section 2: Agenda Items --- */}
       <Card className="p-4">
@@ -298,24 +323,11 @@ export default function MeetingDetail() {
         />
       </Card>
 
-      {/* --- Section 3: Minutes --- */}
-      {committee && user ? (
+      {/* --- Section 3: Minutes recorded before versioning (read-only) --- */}
+      {meeting.summary && (
         <Card className="p-4">
-          <MinutesEditor
-            meeting={meeting}
-            committee={committee}
-            user={user}
-            onUpdate={() => refreshSlice('committees')}
-          />
-        </Card>
-      ) : (
-        <Card className="p-4">
-          <h3 className="text-sm font-medium text-text mb-3">Meeting Minutes</h3>
-          {meeting.summary ? (
-            <p className="text-sm text-text whitespace-pre-wrap">{meeting.summary}</p>
-          ) : (
-            <p className="text-sm text-text-muted italic">No minutes recorded yet.</p>
-          )}
+          <h3 className="text-sm font-medium text-text mb-3">Minutes before versioning</h3>
+          <p className="text-sm text-text whitespace-pre-wrap">{meeting.summary}</p>
         </Card>
       )}
 
@@ -340,10 +352,8 @@ export default function MeetingDetail() {
         ) : (
           <div className="space-y-3">
             {meetingActionItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 border border-border rounded-lg hover:bg-surface-hover transition-colors"
-              >
+              <div key={item.id} className="p-4 border border-border rounded-lg">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-text truncate">{item.task}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
@@ -369,6 +379,15 @@ export default function MeetingDetail() {
                 ) : (
                   <Badge variant={actionStatusVariant(item.status)}>{item.status}</Badge>
                 )}
+                <button type="button" onClick={() => setOpenAction(openAction === item.id ? null : item.id)}
+                  className="shrink-0 text-xs text-terracotta hover:underline">
+                  {openAction === item.id ? 'Hide progress' : 'Progress'}
+                </button>
+              </div>
+              {openAction === item.id && (
+                <ActionProgress action={item} canUpdate={canAgendaEdit || item.assigned_staff_id === myStaffId}
+                  canVerify={canAgendaEdit && item.assigned_staff_id !== myStaffId} onChanged={() => refreshSlice('committees')} />
+              )}
               </div>
             ))}
           </div>

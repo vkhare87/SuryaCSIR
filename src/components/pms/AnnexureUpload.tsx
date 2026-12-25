@@ -3,6 +3,7 @@ import { Upload, Trash2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import type { PMSAnnexure } from '../../types/pms';
 import { friendlyError } from '../../lib/errors';
+import { MAX_ANNEXURE_BYTES } from '../../lib/pms/constants';
 
 interface Props {
   annexures: PMSAnnexure[];
@@ -26,6 +27,10 @@ export function AnnexureUpload({ annexures, onUpload, onDelete }: Props) {
   const handleFile = async (file: File) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
       setError('Allowed: PDF, Word, JPEG, PNG');
+      return;
+    }
+    if (file.size > MAX_ANNEXURE_BYTES) {
+      setError('Files must be 10 MB or smaller.');
       return;
     }
     setError(null);
@@ -73,7 +78,7 @@ export function AnnexureUpload({ annexures, onUpload, onDelete }: Props) {
         <Button variant="secondary" size="sm" isLoading={uploading} onClick={() => ref.current?.click()}>
           <Upload size={14} className="mr-1" /> Add Annexure
         </Button>
-        <span className="text-xs text-text-muted">PDF, Word, JPEG, PNG</span>
+        <span className="text-xs text-text-muted">PDF, Word, JPEG, PNG · up to 10 MB</span>
       </div>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>

@@ -3,12 +3,12 @@ import clsx from 'clsx';
 import { Card, Badge } from '../ui/Cards';
 import { Button } from '../ui/Button';
 import {
-  addMilestone, decideMilestone, reportMilestone, uploadProjectDocument, type MilestoneDecision,
+  addMilestone, decideMilestone, reportMilestone, setMilestoneDate, uploadProjectDocument, type MilestoneDecision,
 } from '../../lib/projects/projectFileApi';
 import { friendlyError } from '../../lib/errors';
 import { subStage } from '../../lib/projects/milestones';
 import type { ProjectInfo } from '../../types';
-import type { MilestoneStatus, ProjectMilestone } from '../../types/projectFile';
+import type { MilestoneDate, MilestoneStatus, ProjectMilestone } from '../../types/projectFile';
 
 const inputCls = 'w-full px-3 py-2 bg-surface-hover border border-border rounded-lg text-sm text-text';
 
@@ -18,6 +18,12 @@ const STATUS: Record<MilestoneStatus, { label: string; variant: 'neutral' | 'inf
   REPORTED: { label: 'Reported done', variant: 'warning' },
   ACHIEVED: { label: 'Achieved', variant: 'success' },
   DROPPED: { label: 'Dropped', variant: 'neutral' },
+};
+
+const DATE_SOURCE: Record<MilestoneDate['source'], string> = {
+  BASELINE: 'first date',
+  TARGET: 'agreed date moved',
+  FORECAST: 'team expects',
 };
 
 interface MilestonesPanelProps {
@@ -85,7 +91,7 @@ function MilestoneRow({ m, project, block, late, isOffice, isParty, onChanged }:
   m: ProjectMilestone; project: ProjectInfo; block: number | null; late: boolean;
   isOffice: boolean; isParty: boolean; onChanged: () => Promise<void>;
 }) {
-  const [mode, setMode] = useState<'report' | MilestoneDecision | null>(null);
+  const [mode, setMode] = useState<'report' | 'date' | MilestoneDecision | null>(null);
   const [note, setNote] = useState('');
   const [date, setDate] = useState('');
   const [scan, setScan] = useState<File | null>(null);
@@ -98,6 +104,10 @@ function MilestoneRow({ m, project, block, late, isOffice, isParty, onChanged }:
     catch (e) { setError(friendlyError(e)); }
     finally { setBusy(false); }
   }
+  // The agreed date is PME's once the milestone is planned; the team then forecasts.
+  const movesDate = isOffice || m.status === 'PROPOSED';
+  const history = (m.dates ?? []).length > 1 ? m.dates! : [];
+  const forecast = m.status === 'PLANNED' ? [...history].reverse().find(d => d.source !== 'BASELINE') : undefined;
   const decide = (d: MilestoneDecision) => run(() => decideMilestone(m.id, d, note));
   const report = () => run(async () => {
     if (!scan) throw new Error('Attach the evidence (PDF).');
@@ -114,6 +124,17 @@ function MilestoneRow({ m, project, block, late, isOffice, isParty, onChanged }:
           {block && <span className="ml-2 text-[11px] text-text-muted">sub-stage {block}</span>}
           {m.achievedOn && <span className="block text-xs text-text-muted">Done {m.achievedOn}{m.reportNote ? ` · ${m.reportNote}` : ''}</span>}
           {m.decisionNote && <span className="block text-xs text-text-muted">PME: {m.decisionNote}</span>}
+          {forecast?.source === 'FORECAST' && <span className="block text-xs text-terracotta">Team expects {forecast.date}{forecast.reason ? ` · ${forecast.reason}` : ''}</span>}
+          {history.length > 0 && (
+            <details className="text-xs text-text-muted">
+              <summary className="cursor-pointer">Date history ({history.length})</summary>
+              <ul className="mt-1 space-y-0.5">
+                {history.map(d => (
+                  <li key={d.id}><span className="font-mono">{d.date}</span> · {DATE_SOURCE[d.source]} · recorded {d.reportedOn}{d.reason ? ` · ${d.reason}` : ''}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </span>
         <span className="flex items-center gap-2">
           {late && <span className={clsx('text-[11px]', 'text-danger')}>overdue</span>}
@@ -122,6 +143,9 @@ function MilestoneRow({ m, project, block, late, isOffice, isParty, onChanged }:
       </div>
       <div className="flex flex-wrap gap-2 pl-28">
         {isParty && m.status === 'PLANNED' && <Button size="sm" variant="secondary" onClick={() => setMode('report')}>Report done</Button>}
+        {(isOffice || isParty) && ['PROPOSED', 'PLANNED'].includes(m.status) && (
+          <Button size="sm" variant="ghost" onClick={() => { setDate(''); setNote(''); setMode('date'); }}>{movesDate ? 'Change date' : 'Report a delay'}</Button>
+        )}
         {isOffice && m.status === 'PROPOSED' && <Button size="sm" variant="secondary" onClick={() => void decide('ACCEPT')} isLoading={busy}>Accept into plan</Button>}
         {isOffice && m.status === 'REPORTED' && <Button size="sm" variant="secondary" onClick={() => void decide('CONFIRM')} isLoading={busy}>Confirm achieved</Button>}
         {isOffice && m.status === 'REPORTED' && <Button size="sm" variant="ghost" onClick={() => setMode('RETURN')}>Send back</Button>}
@@ -136,6 +160,14 @@ function MilestoneRow({ m, project, block, late, isOffice, isParty, onChanged }:
             <Button size="sm" onClick={() => void report()} isLoading={busy} disabled={!date}>Report</Button>
             <Button size="sm" variant="ghost" onClick={() => setMode(null)}>Cancel</Button>
           </div>
+        </div>
+      )}
+      {mode === 'date' && (
+        <div className="pl-28 grid sm:grid-cols-[10rem_1fr_auto_auto] gap-2">
+          <input type="date" aria-label={movesDate ? 'New date' : 'Expected date'} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+          <input aria-label="Reason" placeholder="Why?" className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button size="sm" onClick={() => void run(() => setMilestoneDate(m.id, date, note))} isLoading={busy} disabled={!date || !note.trim()}>Save</Button>
+          <Button size="sm" variant="ghost" onClick={() => setMode(null)}>Cancel</Button>
         </div>
       )}
       {(mode === 'RETURN' || mode === 'DROP') && (

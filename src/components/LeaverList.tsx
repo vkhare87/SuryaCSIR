@@ -16,6 +16,22 @@ const KIND_LABEL: Record<HandoverKind, string> = {
   STEWARD: 'Data steward',
 };
 
+const NO_DUES: Record<LeaverRow['no_dues'], { label: string; variant: 'success' | 'warning' | 'neutral' }> = {
+  CLEARED: { label: 'No-dues cleared', variant: 'success' },
+  IN_PROGRESS: { label: 'No-dues in progress', variant: 'warning' },
+  NOT_STARTED: { label: 'No-dues not started', variant: 'warning' },
+  NO_LOGIN: { label: 'No-dues on paper', variant: 'neutral' },
+};
+
+function noDuesLine(r: LeaverRow): string {
+  switch (r.no_dues) {
+    case 'CLEARED': return 'All six desks have signed.';
+    case 'IN_PROGRESS': return `Still to sign: ${r.desks_pending.join(', ')}.`;
+    case 'NOT_STARTED': return 'The person starts it on the Desk page, under Services.';
+    case 'NO_LOGIN': return 'No login is linked to this person, so SURYA cannot track it. Use the paper form.';
+  }
+}
+
 function Handover({ staffId }: { staffId: string }) {
   const [items, setItems] = useState<HandoverItem[] | null>(null);
   const [error, setError] = useState('');
@@ -59,8 +75,8 @@ export function LeaverList() {
     <Card className="p-0 overflow-hidden">
       <div className="px-5 py-3 border-b border-border flex items-center gap-3">
         <div className="flex-1">
-          <h2 className="text-base font-[500] text-text font-serif">Leaving soon — handover</h2>
-          <p className="text-xs text-text-muted">Retirements and dated transfers. Open a row to see what the person holds.</p>
+          <h2 className="text-base font-[500] text-text font-serif">Leaving soon — checklist</h2>
+          <p className="text-xs text-text-muted">Retirements, dated transfers and contract ends. Open a row to see what is left to do.</p>
         </div>
         <select aria-label="Months ahead" value={months} onChange={e => setMonths(Number(e.target.value))}
           className="rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text">
@@ -72,23 +88,33 @@ export function LeaverList() {
       {rows?.length === 0 && <p className="px-5 py-3 text-sm text-text-muted">Nobody leaves in this window.</p>}
       <ul className="divide-y divide-border">
         {rows?.map(r => {
-          const isOpen = open === r.staff_id;
+          const isOpen = open === r.ref;
           return (
-            <li key={r.staff_id}>
-              <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.staff_id)}
-                className="w-full px-5 py-2.5 flex items-center gap-3 text-left hover:bg-surface-hover transition-colors">
+            <li key={r.ref}>
+              <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.ref)}
+                className="w-full px-5 py-2.5 flex flex-wrap items-center gap-3 text-left hover:bg-surface-hover transition-colors">
                 {isOpen ? <ChevronDown size={14} className="text-text-muted" /> : <ChevronRight size={14} className="text-text-muted" />}
                 <span className="flex-1 min-w-0 text-sm text-text truncate">
                   {r.name}<span className="text-text-muted">{r.designation ? ` · ${r.designation}` : ''}{r.division ? ` · ${r.division}` : ''}</span>
                 </span>
                 <span className="text-xs text-text-muted">{r.reason}</span>
                 <span className="text-xs font-mono tabular-nums text-text">{r.leaving_on}</span>
-                <Badge variant={r.items > 0 ? 'warning' : 'neutral'}>{r.items} to hand over</Badge>
+                <Badge variant={r.items === 0 ? 'success' : r.items ? 'warning' : 'neutral'}>
+                  {r.items === null ? 'Check by hand' : `${r.items} to hand over`}
+                </Badge>
+                <Badge variant={NO_DUES[r.no_dues].variant}>{NO_DUES[r.no_dues].label}</Badge>
               </button>
               {isOpen && (
                 <>
-                  <p className="px-5 pb-1 text-xs"><Link to={`/staff/${encodeURIComponent(r.staff_id)}`} className="text-iron-gall hover:underline">Open profile</Link></p>
-                  <Handover staffId={r.staff_id} />
+                  <p className="px-5 pb-1 text-sm text-text-muted">{noDuesLine(r)}</p>
+                  {r.staff_id ? (
+                    <>
+                      <p className="px-5 pb-1 text-xs"><Link to={`/staff/${encodeURIComponent(r.staff_id)}`} className="text-iron-gall hover:underline">Open profile</Link></p>
+                      <Handover staffId={r.staff_id} />
+                    </>
+                  ) : (
+                    <p className="px-5 pb-3 text-sm text-text-muted">Contract and project staff have no staff record here. Ask the division what the person holds.</p>
+                  )}
                 </>
               )}
             </li>

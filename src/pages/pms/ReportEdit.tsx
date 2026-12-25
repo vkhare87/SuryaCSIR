@@ -7,6 +7,7 @@ import { ReportItemsPanel } from '../../components/pms/ReportItemsPanel';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { StageStepper, type StepperStep } from '../../components/ui/StageStepper';
+import { isPastSelfAppraisalDeadline } from '../../lib/pms/deadlines';
 import type { PMSReport, PMSReportSection, PMSAnnexure, PMSAWPActivity } from '../../types/pms';
 
 type FullReport = PMSReport & { sections: PMSReportSection[]; annexures: PMSAnnexure[]; awpActivities: PMSAWPActivity[] };
@@ -70,6 +71,11 @@ export default function ReportEdit() {
         )}
       </div>
       {steps.length > 0 && <StageStepper steps={steps} />}
+      {cycleOpen && cycle && isPastSelfAppraisalDeadline(cycle) && (
+        <p role="status" className="text-sm text-badge-warning-fg bg-badge-warning-bg px-3 py-2 rounded-lg">
+          The May 15 deadline has passed. You can fill in your report, but you can submit it only if the Director condones the delay.
+        </p>
+      )}
       {report.proformaVersion === '2026' && (
         <>
           <Part1Panel report={report} />

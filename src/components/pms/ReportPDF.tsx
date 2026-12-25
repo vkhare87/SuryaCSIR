@@ -1,6 +1,7 @@
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
-import type { PMSReport, PMSReportSection, PMSAnnexure } from '../../types/pms';
+import type { EcAction, PMSReport, PMSReportSection, PMSAnnexure } from '../../types/pms';
 import { getGrade } from '../../lib/pms/scoring';
+import { EC_ACTION_LABEL } from '../../lib/pms/constants';
 import { ANNEXURE_SPECS } from '../../lib/pms/annexureSpecs';
 
 const styles = StyleSheet.create({
@@ -72,11 +73,13 @@ interface ReportPDFProps {
   annexures: PMSAnnexure[];
   finalScore?: number | null;
   justification?: string | null;
+  panelScore?: number | null;
+  ecAction?: EcAction | null;
 }
 
 export function ReportPDF({
   report, sections, annexures,
-  finalScore, justification,
+  finalScore, justification, panelScore, ecAction,
 }: ReportPDFProps) {
   const title =
     report.track === 'ANNEXURE_II' ? 'Performance Mapping Proforma — Director'
@@ -115,6 +118,8 @@ export function ReportPDF({
             <View style={styles.scoreBox}>
               <Text style={styles.scoreText}>Final Score: {finalScore} / 100</Text>
               <Text style={styles.scoreLabel}>Grade: {getGrade(finalScore)}</Text>
+              {panelScore != null && <Text style={styles.scoreLabel}>Evaluation Committee: {panelScore}</Text>}
+              {ecAction && <Text style={styles.scoreLabel}>Empowered Committee: {EC_ACTION_LABEL[ecAction]}</Text>}
               {justification && <Text style={{ fontSize: 8, color: '#6b6b6a', marginTop: 4 }}>{justification}</Text>}
             </View>
           </View>

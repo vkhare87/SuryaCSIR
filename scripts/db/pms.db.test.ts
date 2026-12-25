@@ -45,7 +45,7 @@ beforeAll(async () => {
   const users = Object.values(U).map(id => `('${id}', '${id.slice(-2)}@t.local')`).join(', ');
   await db.exec(`
     INSERT INTO auth.users (id, email) VALUES ${users};
-    INSERT INTO public.user_roles (user_id, role) VALUES ('${U.admin}', 'HRAdmin'), ('${U.globalEC}', 'EmpoweredCommittee');
+    INSERT INTO public.user_roles (user_id, role) VALUES ('${U.admin}', 'HRAdmin'), ('${U.globalEC}', 'EmpoweredCommittee'), ('${U.chair}', 'Director');
     INSERT INTO public.appraisal_cycles (id, name, start_date, end_date, status)
       VALUES ('${CYCLE}', 'PMS test', '${Y - 1}-04-01', '${Y}-03-31', 'OPEN');
     INSERT INTO public.pms_evaluation_committees (id, name, cycle_id, tier)

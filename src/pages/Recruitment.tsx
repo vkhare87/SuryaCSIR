@@ -12,6 +12,7 @@ import { useChartFilter } from '../utils/useChartFilter';
 import { applyChartFilter } from '../utils/applyChartFilter';
 import { useUrlTab } from '../utils/useUrlTab';
 import { VACANCY_DIMS } from '../lib/analytics/chartDims';
+import { RecruitmentCaseFile } from '../components/RecruitmentCaseFile';
 
 const RecruitmentAnalytics = lazy(() => import('./RecruitmentAnalytics'));
 
@@ -48,6 +49,7 @@ export default function Recruitment() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission(['HRAdmin', 'SystemAdmin', 'MasterAdmin']);
   const [searchTerm, setSearchTerm] = useState('');
+  const [caseFileId, setCaseFileId] = useState<string | null>(null);
   const { filter, clearFilter } = useChartFilter();
   const [tab, setTab] = useUrlTab(TABS);
 
@@ -173,6 +175,7 @@ export default function Recruitment() {
 
         <TabsContent value="table" className="mt-4 space-y-3">
           <FilterChip filter={filter} onClear={clearFilter} labelMap={RECRUITMENT_DIM_LABELS} />
+          {caseFileId && <RecruitmentCaseFile advtId={caseFileId} onClose={() => setCaseFileId(null)} />}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 p-0 overflow-hidden">
           <div className="p-4 border-b border-border flex justify-between items-center bg-surface-hover">
@@ -198,9 +201,12 @@ export default function Recruitment() {
               {filtered.map(v => {
                 const applicants = stats.get(v.id) ?? [];
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={v.id}
-                    className="p-4 hover:bg-surface-hover transition-colors flex items-center justify-between group cursor-pointer"
+                    onClick={() => setCaseFileId(v.id)}
+                    aria-label={`Open case file for ${v.title}`}
+                    className="w-full text-left p-4 hover:bg-surface-hover transition-colors flex items-center justify-between group cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="font-semibold text-text truncate" title={v.title}>{v.title}</div>
@@ -232,7 +238,7 @@ export default function Recruitment() {
                         className="text-text-muted group-hover:text-terracotta transition-colors translate-x-0 group-hover:translate-x-1"
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

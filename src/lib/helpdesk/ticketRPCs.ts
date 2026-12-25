@@ -7,6 +7,16 @@ interface CreateTicketParams {
   urgency: string;
   description: string;
   submitted_by: string;
+  request_key?: string | null;
+  is_confidential?: boolean;
+  against_user_id?: string | null;
+}
+
+export interface RequestCatalogEntry {
+  key: string;
+  label: string;
+  desk: string;
+  category: string;
 }
 
 interface UpdateStatusParams {
@@ -46,13 +56,15 @@ export async function createTicket(params: CreateTicketParams): Promise<RpcResul
     p_urgency: params.urgency,
     p_description: params.description,
     p_submitted_by: params.submitted_by,
+    p_request_key: params.request_key ?? null,
+    p_is_confidential: params.is_confidential ?? false,
+    p_against_user_id: params.against_user_id ?? null,
   });
 
   if (error) return { success: false, error: friendlyError(error) };
 
   // RPC returns only the uuid; the human token (AMPRI-YYMMDD-XXX) lives on
-  // the row. tickets_select is USING(true) for authenticated, so this read
-  // always succeeds for a caller who could create.
+  // the row. tickets_select always lets the submitter read their own ticket.
   const { data: row } = await supabase
     .from('tickets')
     .select('token')
@@ -60,6 +72,23 @@ export async function createTicket(params: CreateTicketParams): Promise<RpcResul
     .single();
 
   return { success: true, data: { ticketId: data as string, token: row?.token ?? null } };
+}
+
+/**
+ * Active One-Door request types, in display order. Empty on any error.
+ */
+export async function listRequestCatalog(): Promise<RequestCatalogEntry[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('request_catalog')
+    .select('key, label, desk, category')
+    .eq('active', true)
+    .order('sort_order');
+  if (error) {
+    console.error('listRequestCatalog failed', error);
+    return [];
+  }
+  return (data ?? []) as RequestCatalogEntry[];
 }
 
 /**

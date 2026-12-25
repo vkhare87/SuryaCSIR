@@ -40,7 +40,3 @@ export function canUploadDocuments(user: UserAccount): boolean {
 export function canManageMembers(user: UserAccount): boolean {
   return (ADMIN_ROLES as readonly string[]).includes(user.activeRole);
 }
-
-export function canUnlockMinutes(user: UserAccount): boolean {
-  return (ADMIN_ROLES as readonly string[]).includes(user.activeRole);
-}

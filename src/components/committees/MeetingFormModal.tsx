@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../../contexts/DataContext';
 import { Modal } from '../ui/Modal';
-import { supabase } from '../../utils/supabaseClient';
+import { scheduleMeeting, updateMeetingDetails, requestHospitality, type ScheduleInput } from '../../lib/committees/meetingsApi';
+import { listRooms, type RoomRow } from '../../lib/committees/roomsApi';
 import type { Meeting } from '../../types';
 import { friendlyError } from '../../lib/errors';
 
@@ -35,6 +36,17 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState('10:00');
+  const [endTime, setEndTime] = useState('12:00');
+  const [mode, setMode] = useState<ScheduleInput['mode']>('IN_PERSON');
+  const [roomId, setRoomId] = useState('');
+  const [headcount, setHeadcount] = useState(0);
+  const [rooms, setRooms] = useState<RoomRow[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || isEdit) return;
+    listRooms().then((r) => setRooms(r.filter((x) => x.kind === 'room')), () => setRooms([]));
+  }, [isOpen, isEdit]);
 
   // --- Init from meeting prop ---
   useEffect(() => {
@@ -54,6 +66,8 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
     }
     setAgendaInput('');
     setAgendaProposer('');
+    setRoomId('');
+    setHeadcount(0);
     setErrors({});
     setSubmitError(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only on open or id change; a data refresh must not wipe edits
@@ -64,7 +78,8 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
     const newErrors: Record<string, string> = {};
     if (!title.trim()) newErrors.title = 'Meeting title is required';
     if (!meetingDate) newErrors.meetingDate = 'Meeting date is required';
-    if (!venue.trim()) newErrors.venue = 'Venue is required';
+    if (!venue.trim() && !roomId) newErrors.venue = 'Venue or room is required';
+    if (!isEdit && endTime <= startTime) newErrors.time = 'End time must be after the start time';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -89,51 +104,21 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
     setSubmitting(true);
     setSubmitError(null);
 
-    const payload = {
-      committee_id: committeeId,
-      title: title.trim(),
-      meeting_date: meetingDate,
-      venue: venue.trim(),
-      status,
-      summary: '',
-    };
-
     try {
-      let meetingId = meeting?.id ?? '';
-
       if (isEdit) {
-        const { error } = await supabase!
-          .from('meetings')
-          .update(payload)
-          .eq('id', meeting!.id);
-        if (error) throw error;
-        meetingId = meeting!.id;
-
-        // Delete existing agenda items and re-insert
-        await supabase!.from('agenda_items').delete().eq('meeting_id', meetingId);
+        // The agenda is edited on the meeting page; editing details never touches it.
+        await updateMeetingDetails(meeting!.id, { title: title.trim(), meeting_date: meetingDate, venue: venue.trim(), status });
       } else {
-        const { data, error } = await supabase!
-          .from('meetings')
-          .insert(payload)
-          .select('id')
-          .single();
-        if (error) throw error;
-        meetingId = data.id;
-      }
-
-      // Insert agenda items
-      if (agendaItems.length > 0) {
-        const agendaRows = agendaItems.map((item, index) => ({
-          meeting_id: meetingId,
-          sequence: index + 1,
-          description: item.description,
-          proposed_by: item.proposedBy,
-          status: 'Pending',
-        }));
-        const { error: agendaErr } = await supabase!
-          .from('agenda_items')
-          .insert(agendaRows);
-        if (agendaErr) throw agendaErr;
+        const id = await scheduleMeeting({
+          committeeId,
+          title: title.trim(),
+          startsAt: new Date(`${meetingDate}T${startTime}`).toISOString(),
+          endsAt: new Date(`${meetingDate}T${endTime}`).toISOString(),
+          venue: venue.trim(),
+          mode,
+          roomId: roomId || null,
+        }, agendaItems);
+        if (headcount > 0) await requestHospitality(id, headcount, 'Tea / refreshments');
       }
 
       await refreshSlice?.('committees');
@@ -220,11 +205,53 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
               />
               {fieldError('venue')}
             </div>
+
+            {!isEdit && (
+              <>
+                <div className="grid grid-cols-3 gap-4">
+                  <label className="block text-xs font-semibold text-text-muted">
+                    Starts
+                    <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm" />
+                  </label>
+                  <label className="block text-xs font-semibold text-text-muted">
+                    Ends
+                    <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm" />
+                  </label>
+                  <label className="block text-xs font-semibold text-text-muted">
+                    Mode
+                    <select value={mode} onChange={e => setMode(e.target.value as ScheduleInput['mode'])}
+                      className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm">
+                      <option value="IN_PERSON">In person</option>
+                      <option value="ONLINE">Online</option>
+                      <option value="HYBRID">Hybrid</option>
+                    </select>
+                  </label>
+                </div>
+                {fieldError('time')}
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="block text-xs font-semibold text-text-muted">
+                    Book a room (optional)
+                    <select value={roomId} onChange={e => setRoomId(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm">
+                      <option value="">No room</option>
+                      {rooms.map(r => <option key={r.id} value={r.id}>{r.name}{r.capacity ? ` (${r.capacity})` : ''}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-text-muted">
+                    Refreshments for (people)
+                    <input type="number" min={0} value={headcount} onChange={e => setHeadcount(Math.max(0, Number(e.target.value) || 0))}
+                      className="mt-1 w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm" />
+                  </label>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
         {/* --- Agenda Items --- */}
-        <section>
+        {!isEdit && <section>
           {sectionLabel('Agenda Items')}
           <div className="space-y-3">
             <div className="flex gap-2">
@@ -280,10 +307,10 @@ export function MeetingFormModal({ isOpen, onClose, committeeId, meeting }: Meet
             )}
 
             {agendaItems.length === 0 && (
-              <p className="text-sm text-text-muted">No agenda items yet. Add at least one.</p>
+              <p className="text-sm text-text-muted">No agenda items yet. From meeting 2 on, the two standing items are added for you.</p>
             )}
           </div>
-        </section>
+        </section>}
 
         {/* --- Submit Error --- */}
         {submitError && (

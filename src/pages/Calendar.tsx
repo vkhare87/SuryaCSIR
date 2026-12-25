@@ -32,6 +32,7 @@ import {
 } from '../lib/calendar/types';
 import type { Meeting, ActionItem, CalendarEvent, Holiday } from '../types';
 import { friendlyError } from '../lib/errors';
+import { groupByDay } from '../lib/calendar/listView';
 
 const DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -101,7 +102,7 @@ export default function Calendar() {
 
   const today = new Date();
   const [calDate, setCalDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
-  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'list'>('day');
   const [selectedDay, setSelectedDay] = useState<number>(today.getDate());
 
   const [personal, setPersonal] = useState<boolean>(
@@ -149,6 +150,13 @@ export default function Calendar() {
     if (kindFilter.size === 0) return events;
     return events.filter(e => !kindFilter.has(e.kind));
   }, [events, kindFilter]);
+
+  // Derived events (birthdays, closings) exist only for the shown month, so the list covers that month.
+  const listDays = useMemo(() => {
+    const first = new Date(year, month, 1);
+    const now = new Date();
+    return groupByDay(visibleEvents, now > first ? now : first, new Date(year, month + 1, 0));
+  }, [visibleEvents, year, month]);
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CalEvent[]>();
@@ -414,16 +422,44 @@ export default function Calendar() {
                 <h3 className="font-bold text-text">
                   {viewMode === 'day'
                     ? `${MONTH_NAMES[month]} ${selectedDay}, ${year}`
-                    : `Week of ${weekDays[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                    : viewMode === 'list'
+                      ? `${MONTH_NAMES[month]} ${year}`
+                      : `Week of ${weekDays[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
                 </h3>
               </div>
               <div className="flex gap-1 bg-surface border border-border p-1 rounded-md">
                 <button onClick={() => setViewMode('day')} className={clsx('px-3 py-1 text-[10px] font-bold rounded', viewMode === 'day' ? 'bg-terracotta text-ivory' : 'text-text-muted hover:text-text')}>Day</button>
                 <button onClick={() => setViewMode('week')} className={clsx('px-3 py-1 text-[10px] font-bold rounded', viewMode === 'week' ? 'bg-terracotta text-ivory' : 'text-text-muted hover:text-text')}>Week</button>
+                <button onClick={() => setViewMode('list')} className={clsx('px-3 py-1 text-[10px] font-bold rounded', viewMode === 'list' ? 'bg-terracotta text-ivory' : 'text-text-muted hover:text-text')}>List</button>
               </div>
             </div>
 
-            {viewMode === 'day' ? (
+            {viewMode === 'list' ? (
+              <div className="p-4 min-h-[320px] space-y-4">
+                {listDays.length === 0 && <p className="text-sm text-text-muted">No events left this month.</p>}
+                {listDays.map((g) => (
+                  <section key={g.day.getTime()}>
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-text-muted mb-1">
+                      {g.day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                    </h4>
+                    <ul className="divide-y divide-border">
+                      {g.events.map((e) => (
+                        <li key={e.id}>
+                          <button onClick={() => setDetailEvent(e)} className="w-full text-left flex items-center gap-3 py-2 text-sm hover:bg-surface-hover rounded">
+                            <span className={clsx('w-2 h-2 rounded-full shrink-0', EVENT_COLOR[e.kind])} />
+                            <span className="w-12 shrink-0 font-mono text-xs text-text-muted">
+                              {e.date.getHours() || e.date.getMinutes() ? e.date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'All day'}
+                            </span>
+                            <span className="flex-1 truncate text-text">{e.title}</span>
+                            {e.location && <span className="truncate text-xs text-text-muted">{e.location}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : viewMode === 'day' ? (
               <div className="p-2 min-h-[320px]">
                 {dayEvents.length > 0 ? dayEvents.map(event => (
                   <button

@@ -90,12 +90,16 @@ export default function CommitteeList() {
           <h1 className="text-2xl font-[500] text-text font-serif">Committees</h1>
           <p className="text-text-muted mt-1">Institute governance committees and meeting management</p>
         </div>
-        {showCreate && (
-          <Button variant="primary" onClick={() => setShowCreateModal(true)}>
-            <Plus size={16} className="mr-1.5" />
-            Create Committee
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => navigate('/committees/tasks')}>Tasks</Button>
+          {user && ['Director', 'MasterAdmin'].includes(user.activeRole) && <Button variant="secondary" onClick={() => navigate('/committees/monitor')}>Monitor</Button>}
+          {showCreate && (
+            <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+              <Plus size={16} className="mr-1.5" />
+              Create Committee
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards */}

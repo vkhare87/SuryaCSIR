@@ -4,7 +4,6 @@ import { usePMS } from '../../contexts/PMSContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { pmsTrack } from '../../lib/pms/permissions';
-import { isPastSelfAppraisalDeadline } from '../../lib/pms/deadlines';
 import { Button } from '../../components/ui/Button';
 
 export default function ReportNew() {
@@ -30,10 +29,8 @@ export default function ReportNew() {
       setBlocked(`PMS appraisal is not open to your designation on record ("${ownStaff.Designation}"). Contact administration if this is wrong.`);
       return;
     }
-    if (isPastSelfAppraisalDeadline(openCycle)) {
-      setBlocked('The self-appraisal and AWP submission deadline (May 15) has passed. Contact administration — a non-submission certificate flow applies.');
-      return;
-    }
+    // A late draft is still created: the Director can only condone a DRAFT
+    // (pms_condone_delay), and pms_submit_report refuses it until then.
     createReport(openCycle.id)
       .then(report => navigate(`/pms/reports/${report.id}/edit`, { replace: true }))
       .catch(() => navigate('/pms', { replace: true }));

@@ -42,7 +42,8 @@ beforeAll(async () => {
       ('${U.sciE}', 'Scientist', 'D1'), ('${U.sciC}', 'Scientist', 'D1'), ('${U.ro}', 'Scientist', 'D1'),
       ('${U.rvo}', 'Scientist', 'D1'), ('${U.ecm}', 'Scientist', 'D1'), ('${U.hod}', 'HOD', 'D1'),
       ('${U.dir}', 'Director', NULL), ('${U.hr}', 'HRAdmin', NULL), ('${U.chair}', 'Scientist', 'D1'),
-      ('${U.e1}', 'Scientist', 'D1'), ('${U.e2}', 'Scientist', 'D1'), ('${U.e3}', 'Scientist', 'D1'), ('${U.grc}', 'Scientist', 'D1');
+      ('${U.e1}', 'Scientist', 'D1'), ('${U.e2}', 'Scientist', 'D1'), ('${U.e3}', 'Scientist', 'D1'), ('${U.grc}', 'Scientist', 'D1'),
+      ('${U.chair}', 'Director', NULL); -- the Empowered chairman holds the Director role (20261203000003)
     UPDATE public.user_profiles p SET active_role = (SELECT role FROM public.user_roles r WHERE r.user_id = p.user_id LIMIT 1);
     INSERT INTO public.staff ("ID", "Name", "Division", "Designation", user_id, "DOJ") VALUES
       ('A-E', 'Asha Verma', 'D1', 'Scientist - E', '${U.sciE}', '01/07/2012'),

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { registerDocument } from '../documents/registry';
 import { logger } from '../../utils/logger';
-import type { PMSReport, PMSReportSection, PMSAnnexure } from '../../types/pms';
+import type { EcAction, PMSReport, PMSReportSection, PMSAnnexure } from '../../types/pms';
 
 interface FileFinalizedInput {
   report: PMSReport;
@@ -10,6 +10,8 @@ interface FileFinalizedInput {
   annexures: PMSAnnexure[];
   finalScore: number | null;
   justification: string | null;
+  panelScore?: number | null;
+  ecAction?: EcAction | null;
 }
 
 /**
@@ -35,6 +37,8 @@ export async function fileFinalizedReport(input: FileFinalizedInput): Promise<bo
       annexures: input.annexures,
       finalScore: input.finalScore,
       justification: input.justification,
+      panelScore: input.panelScore,
+      ecAction: input.ecAction,
     }) as unknown as Parameters<typeof pdf>[0];
 
     const blob = await pdf(doc).toBlob();

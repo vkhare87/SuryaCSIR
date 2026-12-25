@@ -341,13 +341,34 @@ describe('Phase 1A wiring fixes (20261203000001)', () => {
   });
 
   it('decision_answer refuses a question asked to someone else', async () => {
-    const asked = await q<{ id: string }>(
-      U.hod1, `SELECT public.decision_ask('project_report', 'x-1', '${U.sci1}', 'Which period?') AS id`,
-    );
+    await expect(q(U.hod1, `SELECT public.decision_ask('project_report', 'x-1', '${U.sci1}', 'Which period?')`))
+      .rejects.toThrow(/requester of an item waiting on your decision/);
+    const asked = await db.query<{ id: string }>(`
+      INSERT INTO public.decision_questions (subject_type, subject_id, asked_by, asked_to, question)
+      VALUES ('project_report', 'x-1', '${U.hod1}', '${U.sci1}', 'Which period?') RETURNING id`);
     const id = asked.rows[0].id;
     await expect(q(U.sci2, `SELECT public.decision_answer('${id}', 'Not mine')`)).rejects.toThrow(/not found for caller/);
     await q(U.sci1, `SELECT public.decision_answer('${id}', 'Q3')`);
     const row = await db.query<{ answered: boolean }>(`SELECT answered_at IS NOT NULL AS answered FROM decision_questions WHERE id = '${id}'`);
     expect(row.rows[0].answered).toBe(true);
+  });
+});
+
+describe('my_decisions FINANCE steps (20261205000401)', () => {
+  it('reach FinanceAdmin, not other staff', async () => {
+    const fin = u('07');
+    await db.exec(`
+      INSERT INTO auth.users (id, email) VALUES ('${fin}', 'fin@s3');
+      INSERT INTO public.user_roles (user_id, role) VALUES ('${fin}', 'FinanceAdmin');
+      INSERT INTO public.proposals (id, title, pi_user_id, pi_name, created_by, status)
+      VALUES ('b0000000-0000-0000-0000-0000000000f1', 'Finance step proposal', '${U.sci1}', 'Dr. Sci One', '${U.sci1}', 'UNDER_REVIEW');
+      INSERT INTO public.proposal_review_steps (proposal_id, round, seq, kind)
+      VALUES ('b0000000-0000-0000-0000-0000000000f1', 1, 1, 'FINANCE');
+    `);
+    const finance = async (uid: string) =>
+      (await q<{ title: string }>(uid, `SELECT title FROM public.my_decisions() WHERE kind = 'FINANCE'`)).rows;
+
+    expect((await finance(fin)).map((r) => r.title)).toEqual(['Finance step proposal']);
+    expect(await finance(U.sci2)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Covers 20261206000001..02 and 20261215000001..03 security, production-readiness & analytics migrations.
+// Covers 20261225000101..02 and 20261225000103..05 security, production-readiness & analytics migrations.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { as, migratedDb } from './pgliteHarness';
@@ -58,19 +58,19 @@ beforeAll(async () => {
 
 afterAll(async () => { await db?.close(); });
 
-describe('Security hardening (20261206000001 & 20261206000002)', () => {
+describe('Security hardening (20261225000101 & 20261225000102)', () => {
   it('blocks unverified callers from signature_attest', async () => {
     await expect(
-      as(db, U.guest, () =>
-        db.query(`SELECT public.signature_attest('generic', 'x', '12345678', 'ATTEST')`),
+      as(db, U.guest, (tx) =>
+        tx.query(`SELECT public.signature_attest('generic', 'x', '12345678', 'ATTEST')`),
       ),
     ).rejects.toThrow(/Not authorized/i);
   });
 
   it('blocks inserting pre-approved access_requests', async () => {
     await expect(
-      as(db, U.guest, () =>
-        db.query(
+      as(db, U.guest, (tx) =>
+        tx.query(
           `INSERT INTO public.access_requests (user_id, email, requested_roles, status)
            VALUES ($1, '05@pr.local', ARRAY['Scientist'], 'APPROVED')`,
           [U.guest],
@@ -80,19 +80,19 @@ describe('Security hardening (20261206000001 & 20261206000002)', () => {
   });
 
   it('allows verified HOD holding DefaultUser to match internal notices', async () => {
-    const res = await as(db, U.hod, () =>
-      db.query<{ ok: boolean }>(`SELECT public.notice_matches_caller('{"scope":"ALL"}'::jsonb) AS ok`),
+    const res = await as(db, U.hod, (tx) =>
+      tx.query<{ ok: boolean }>(`SELECT public.notice_matches_caller('{"scope":"ALL"}'::jsonb) AS ok`),
     );
     expect(res.rows[0].ok).toBe(true);
 
-    const guestRes = await as(db, U.guest, () =>
-      db.query<{ ok: boolean }>(`SELECT public.notice_matches_caller('{"scope":"ALL"}'::jsonb) AS ok`),
+    const guestRes = await as(db, U.guest, (tx) =>
+      tx.query<{ ok: boolean }>(`SELECT public.notice_matches_caller('{"scope":"ALL"}'::jsonb) AS ok`),
     );
     expect(guestRes.rows[0].ok).toBe(false);
   });
 });
 
-describe('Production readiness workflows (20261215000001)', () => {
+describe('Production readiness workflows (20261225000103)', () => {
   it('syncs legacy string dates and sanctioned cost via triggers', async () => {
     const staffRow = await db.query<{ doj_date: string }>(`SELECT doj_date::text FROM public.staff WHERE "ID" = 'PR-PI'`);
     expect(staffRow.rows[0].doj_date).toBe('2020-04-01');
@@ -108,15 +108,15 @@ describe('Production readiness workflows (20261215000001)', () => {
   });
 
   it('enforces sanctioned project position headcount limits', async () => {
-    await as(db, U.pme, () =>
-      db.query(`SELECT public.project_sanctioned_position_save('PR-P1', 'JRF', 1, 37000, '2026-01-01', '2028-12-31', 'OM/2026/01')`),
+    await as(db, U.pme, (tx) =>
+      tx.query(`SELECT public.project_sanctioned_position_save('PR-P1', 'JRF', 1, 37000, '2026-01-01', '2028-12-31', 'OM/2026/01')`),
     );
 
     const p2 = await db.query<{ id: string }>(
       `INSERT INTO public.project_staff_persons (name, born_on, category) VALUES ('Second JRF', '1999-06-01', 'GEN') RETURNING id`,
     );
-    const checks = await as(db, U.pme, () =>
-      db.query<{ rule: string; ok: boolean; detail: string }>(
+    const checks = await as(db, U.pme, (tx) =>
+      tx.query<{ rule: string; ok: boolean; detail: string }>(
         `SELECT rule, ok, detail FROM public.project_engagement_check($1, 'PR-P1', 'JRF', '2026-03-01', '2026-09-01', NULL)`,
         [p2.rows[0].id],
       ),
@@ -127,13 +127,13 @@ describe('Production readiness workflows (20261215000001)', () => {
 
   it('extends project staff engagements with order audit and blocks unauthorized callers', async () => {
     await expect(
-      as(db, U.ps, () =>
-        db.query(`SELECT public.project_engagement_extend($1, '2027-12-31', 'OM/EXT/1', '')`, [engagementId]),
+      as(db, U.ps, (tx) =>
+        tx.query(`SELECT public.project_engagement_extend($1, '2027-12-31', 'OM/EXT/1', '')`, [engagementId]),
       ),
     ).rejects.toThrow(/Only PME/i);
 
-    await as(db, U.pme, () =>
-      db.query(`SELECT public.project_engagement_extend($1, '2027-12-31', 'OM/EXT/1', 'Annual renewal')`, [engagementId]),
+    await as(db, U.pme, (tx) =>
+      tx.query(`SELECT public.project_engagement_extend($1, '2027-12-31', 'OM/EXT/1', 'Annual renewal')`, [engagementId]),
     );
     const eng = await db.query<{ to_on: string }>(`SELECT to_on::text FROM public.project_engagements WHERE id = $1`, [engagementId]);
     expect(eng.rows[0].to_on).toBe('2027-12-31');
@@ -143,17 +143,17 @@ describe('Production readiness workflows (20261215000001)', () => {
   });
 
   it('runs Project Staff work report draft -> submit -> PI review lifecycle', async () => {
-    const repId = await as(db, U.ps, async () => {
-      const r = await db.query<{ id: string }>(
+    const repId = await as(db, U.ps, async (tx) => {
+      const r = await tx.query<{ id: string }>(
         `SELECT public.project_staff_work_report_upsert($1, 'Q1 2026', '2026-01-01', '2026-03-31', 'Completed XRD characterization of 12 samples.', 'XRD dataset', '') AS id`,
         [engagementId],
       );
-      await db.query(`SELECT public.project_staff_work_report_submit($1)`, [r.rows[0].id]);
+      await tx.query(`SELECT public.project_staff_work_report_submit($1)`, [r.rows[0].id]);
       return r.rows[0].id;
     });
 
-    await as(db, U.pi, () =>
-      db.query(`SELECT public.project_staff_work_report_review($1, 'REVIEWED', 'Good progress')`, [repId]),
+    await as(db, U.pi, (tx) =>
+      tx.query(`SELECT public.project_staff_work_report_review($1, 'REVIEWED', 'Good progress')`, [repId]),
     );
 
     const row = await db.query<{ status: string; pi_remarks: string }>(
@@ -164,49 +164,49 @@ describe('Production readiness workflows (20261215000001)', () => {
   });
 
   it('returns RLS-scoped institute_dashboard_summary and stages idempotent integration records', async () => {
-    const summary = await as(db, U.pme, () =>
-      db.query<{ s: { projects_total: number; projects_active: number } }>(`SELECT public.institute_dashboard_summary() AS s`),
+    const summary = await as(db, U.pme, (tx) =>
+      tx.query<{ s: { projects_total: number; projects_active: number } }>(`SELECT public.institute_dashboard_summary() AS s`),
     );
     expect(summary.rows[0].s.projects_active).toBeGreaterThanOrEqual(1);
 
     await expect(
-      as(db, U.ps, () =>
-        db.query(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb)`),
+      as(db, U.ps, (tx) =>
+        tx.query(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb)`),
       ),
     ).rejects.toThrow(/Not authorized/i);
 
-    const id1 = (await as(db, U.admin, () =>
-      db.query<{ id: string }>(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb) AS id`),
+    const id1 = (await as(db, U.admin, (tx) =>
+      tx.query<{ id: string }>(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb) AS id`),
     )).rows[0].id;
-    const id2 = (await as(db, U.admin, () =>
-      db.query<{ id: string }>(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb) AS id`),
+    const id2 = (await as(db, U.admin, (tx) =>
+      tx.query<{ id: string }>(`SELECT public.integration_record_ingest('PRAVESH', 'candidate', 'C-1', '{"name":"A"}'::jsonb) AS id`),
     )).rows[0].id;
     expect(id2).toBe(id1);
   });
 
   it('refreshes materialized analytics views for admins and returns lab/RLS-scoped snapshots', async () => {
-    const lab = await as(db, U.pme, () =>
-      db.query<{ lab: string }>(`SELECT public.caller_lab_code() AS lab`),
+    const lab = await as(db, U.pme, (tx) =>
+      tx.query<{ lab: string }>(`SELECT public.caller_lab_code() AS lab`),
     );
     expect(lab.rows[0].lab).toBe('AMPRI');
 
     await expect(
-      as(db, U.ps, () => db.query(`SELECT public.refresh_analytics_views()`)),
+      as(db, U.ps, (tx) => tx.query(`SELECT public.refresh_analytics_views()`)),
     ).rejects.toThrow(/Not authorized/i);
 
-    await as(db, U.admin, () => db.query(`SELECT public.refresh_analytics_views()`));
+    await as(db, U.admin, (tx) => tx.query(`SELECT public.refresh_analytics_views()`));
 
     await expect(
-      as(db, U.guest, () => db.query(`SELECT * FROM public.division_metrics_snapshot()`)),
+      as(db, U.guest, (tx) => tx.query(`SELECT * FROM public.division_metrics_snapshot()`)),
     ).rejects.toThrow(/Not authorized/i);
 
-    const divs = await as(db, U.pme, () =>
-      db.query<{ div_code: string; active_projects: number }>(`SELECT div_code, active_projects FROM public.division_metrics_snapshot()`),
+    const divs = await as(db, U.pme, (tx) =>
+      tx.query<{ div_code: string; active_projects: number }>(`SELECT div_code, active_projects FROM public.division_metrics_snapshot()`),
     );
     expect(divs.rows.some((r) => r.div_code === 'D1' && r.active_projects >= 1)).toBe(true);
 
-    const portfolio = await as(db, U.pme, () =>
-      db.query<{ project_no: string; active_engagements: number }>(`SELECT project_no, active_engagements FROM public.portfolio_health_snapshot()`),
+    const portfolio = await as(db, U.pme, (tx) =>
+      tx.query<{ project_no: string; active_engagements: number }>(`SELECT project_no, active_engagements FROM public.portfolio_health_snapshot()`),
     );
     expect(portfolio.rows.some((r) => r.project_no === 'GAP-901' && r.active_engagements >= 1)).toBe(true);
   });

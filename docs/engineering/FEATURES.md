@@ -133,6 +133,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Displays live counts of items waiting on PME (hiding zero-count rows):
     - Submitted proposals awaiting vetting; proposals missing a track; approved/OM-issued proposals ready to sanction.
     - Sanctioned projects awaiting first funds receipt; milestones proposed/done awaiting confirmation.
+    - A milestone keeps every date it had. PME moves the agreed date; the project team reports the date it expects. Both need a reason.
     - Overdue reviews & progress reports; overdue signed minutes; change requests & completion reports awaiting PME action; closed projects ready to archive.
     - Legacy pre-SURYA projects needing opening balances; projects with unrecognized status or missing scheme track.
     - Compliance flags: committee meetings missing COI declarations, technology transfers missing Stage VI papers, and major project instruments with no usage logbook entry in 30 days.
@@ -166,8 +167,9 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Where to find it:** Notification bell in the TopBar.
 - **How it works:**
   - Combines PMS notifications and unified app notifications in one dropdown.
-  - Receives nightly deadline reminders, weekly Monday role metric digests, contribution request handoffs, and review calls.
+  - Receives nightly deadline reminders, weekly Monday role metric digests (numbers outside their normal range come first; the rest are marked as normal or as too new to judge), contribution request handoffs, and review calls.
   - Surfaces interactive **AI suggestions** (such as *"Is this paper yours?"* or *"Confirm expertise: ..."*) with one-click Accept/Dismiss buttons; accepting runs the single allowed action under the user's own identity and logs the outcome.
+  - Every app notice has a dismiss button. The Control Plane health tab shows, per rule and rule version, how many notices were sent, never opened and dismissed in 90 days.
 
 ---
 
@@ -205,7 +207,8 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `HRAdmin`, `MasterAdmin`.
 - **Where to find it:** `/staff/planning`
 - **How it works:**
-  - **Leaving soon — handover (6 / 12 / 24 months):** `leaving_staff()` lists people retiring (DOB + 60) or with a dated transfer/deputation, with a count of what each holds; opening a row runs `staff_handover()` — instruments owned or in charge of, running projects as PI, PhD students, open action items, committee seats, open proposals, assigned helpdesk tickets and data-steward duties, each linked. Both are invoker functions, so RLS decides what the caller sees.
+  - **Leaving soon — checklist (6 / 12 / 24 months):** `leavers()` puts retirements (DOB + 60), dated transfers/deputations, contract ends and project engagement ends on one list, with what is left to hand over and how far the no-dues clearance is. Opening a row names the desks still to sign and runs `staff_handover()` — instruments owned or in charge of, running projects as PI, PhD students, open action items, committee seats, open proposals, assigned helpdesk tickets and data-steward duties, each linked. Contract and project staff have no staff record, so their row says "Check by hand". RLS decides what the caller sees.
+  - **Contract notice at 180 days:** `contract_notice_sweep()` tells HR, MasterAdmin and the division head — and project staff with a linked login — with the open posts that carry the same designation. The 60-day reminder stays.
   - **Retirements & Vacancies Outlook (3 / 5 / 10 years):** Groups upcoming retirements and vacant posts by year and flags when a retiring scientist is the sole holder of a core area.
   - **Workload View:** Summarizes active projects and workload per scientist, highlighting overloaded and idle capacity.
 
@@ -492,6 +495,15 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 
 ---
 
+### Phase 7 additions
+- **Fault fixed.** A Down fault from the instrument in-charge marks the instrument not working. The "Fixed" button on the technician home puts the old status back.
+- **Answer trace and verified answers.** RAG Monitor shows each question's route, function, parameters, document nodes and refusal. An admin can promote a good cited answer to "verified" with an expiry date. Ask SURYA then shows "verified · until X".
+- **Explain this.** A small button on Director and HoD numbers opens Ask SURYA with that number's question.
+- **Recruitment case file.** Click a vacancy for one dossier: post, committee, selection meeting, COI declarations you can see, orders, and what is missing.
+- **Outside experts.** `/staff/outside` lists outsourced and retired-expert orders (6 months at most) with renewal alerts at 60 and 30 days.
+- **Proposal chain.** `/portfolio` shows each proposal → project → technology transfer, and why it stopped.
+- **Arrange cards and saved views.** Director home cards can be moved and hidden. The bookmark in the top bar saves any page with its filters.
+
 ## 8. Developer & Operations Commands
 
 | Command | Where | Purpose |
@@ -524,7 +536,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
     - **Operations Desk (`/desk`):** Unified self-service workspace (`OperationsDesk.tsx`) for Forms Shelf (`CD9`), print-friendly views (`CD14`), instrument slot booking with advisory-lock clash detection (`TS2`), project staff leave requests (`PJ2`), attested official letters/certificates (`PJ3`), Inward/Outward Dak register with CSIR HQ filter (`CD8` / `DH5`), and lab safety incidents (`CD16`).
     - **Division Upward Reports (`HH4`) & Director Watch (`DH13`, `CM6`):** `DivisionUpwardReportCard` assembles & sends division drafts from live project/output counts; `DirectorWatchCard` surfaces tagged Director watch items; `action_item_verify()` records committee closure verification.
   - **Stage 6 Role Depth, Quick-Win Polishes, Navigation & Accessibility:**
-    - **Role Depth Hub (`/depth`):** Surfaces Technologies/TRL progression (`HH5`), outside collaboration threads with 21d idle flags (`HH6`), equipment fault logs (`TS3`), No-Dues clearances (`CD12`), private grievance submission (`ST4`), portfolio health score (`C1`), division expertise counts (`B1`), and CSV export (`F5`).
+    - **Role Depth Hub (retired in Phase 6, `/depth` redirects home):** technologies / TRL and outside threads are on the HoD home; fault logging is on the technician home; no-dues and private grievances are on the Operations Desk Services tab; the MFA card is on your own profile; division expertise counts are on Divisions Analytics.
     - **Navigation & WCAG (`WP-4` / `WP-6`):** Shared `Breadcrumbs`, `useDialog` Escape/focus-restore hook, and `prefers-reduced-motion` CSS support.
   - **Stage 7 RAG UX, Helpdesk FAQ & Security Hardening:**
     - **Ask SURYA (`E2`, `E3`) & Helpdesk FAQ (`D4b`):** `extractChartData()` renders inline bar breakdowns for structured numeric answers; users can pin/reuse queries in `user_profiles.preferences`; `ResolvedFaqPanel` surfaces matching resolved tickets on `/helpdesk/new`.

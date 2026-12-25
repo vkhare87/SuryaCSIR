@@ -118,3 +118,41 @@ export async function adjournMeeting(meetingId: string, nextDate: string): Promi
   if (error) throw error;
   return String(data);
 }
+
+export type DecisionKind = 'APPROVED' | 'DEFERRED' | 'NOTED' | 'REJECTED' | 'ACTION';
+
+export interface ProceedingFields {
+  discussionNotes: string;
+  decisionText: string;
+  decisionKind: DecisionKind;
+  dissentNote: string;
+}
+
+export interface ProceedingRow {
+  agenda_item_id: string;
+  discussion_notes: string;
+  decision_text: string;
+  decision_kind: DecisionKind;
+  dissent_note: string;
+}
+
+export async function fetchProceedings(meetingId: string): Promise<ProceedingRow[]> {
+  const { data, error } = await requireSb()
+    .from('meeting_proceedings')
+    .select('agenda_item_id, discussion_notes, decision_text, decision_kind, dissent_note')
+    .eq('meeting_id', meetingId);
+  if (error) throw error;
+  return (data ?? []) as ProceedingRow[];
+}
+
+export async function saveProceeding(meetingId: string, agendaItemId: string, f: ProceedingFields): Promise<void> {
+  const { error } = await requireSb().rpc('meeting_proceeding_upsert', {
+    p_meeting_id: meetingId,
+    p_agenda_item_id: agendaItemId,
+    p_discussion_notes: f.discussionNotes,
+    p_decision_text: f.decisionText,
+    p_decision_kind: f.decisionKind,
+    p_dissent_note: f.dissentNote,
+  });
+  if (error) throw error;
+}

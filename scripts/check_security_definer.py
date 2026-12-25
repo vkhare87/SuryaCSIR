@@ -125,6 +125,9 @@ EXEMPT: dict[str, str] = {
     "project_change_log": "trigger on project_change_requests; writes the timeline. EXECUTE revoked (20261112000001)",
     "project_completion_log": "trigger on project_completion_reports; writes the timeline. EXECUTE revoked (20261112000002)",
     "renewal_watch_sweep": "scheduled sweep (pg_cron, no caller): tells inventors and heads about a patent renewal, and supervisors and heads about a fellowship end. EXECUTE revoked from clients (20261122000007)",
+    "contract_notice_sweep": "scheduled sweep (pg_cron, no caller): tells HR, the division head and the person about a contract that ends within 180 days. EXECUTE revoked from clients (20261225000004)",
+    "notification_stamp_rule_version": "trigger on notifications: stamps the current rule version on a notice already being written. EXECUTE revoked from clients (20261225000001)",
+    "project_milestone_keep_date": "trigger on project_milestones: keeps the date history for a write already authorized by its RPC. EXECUTE revoked from clients (20261225000003)",
     "amc_expiry_sweep":"scheduled sweep (pg_cron, no caller): tells the instrument owner and the head of division about an AMC near its end. EXECUTE revoked from clients (20261122000001)",
     "home_overdue_sweep": "scheduled sweep (pg_cron, no caller): tells the head of division about a progress report 7 days late. EXECUTE revoked from clients (20261122000004)",
     "ask_scope_sweep": "scheduled sweep (pg_cron, no caller): tells HRAdmin about more than 5 out-of-scope Ask SURYA refusals in a day. EXECUTE revoked from clients (20261122000002)",
@@ -192,11 +195,14 @@ EXEMPT: dict[str, str] = {
     "coi_caller_chairs": "caller-identity resolver: is the caller chair or convener of this meeting's committee. Keyed on caller_staff_id(); answers only about the caller (20261112000013)",
     "profile_consistency_sweep": "weekly cron job; reads every profile to raise requests. EXECUTE revoked from client roles (20261112000012)",
     "contribution_target_can_see": "internal scope check called only by a trigger; EXECUTE revoked from client roles",
+    "notice_fan_out": "trigger on notices INSERT; copies the notice into its audience's notifications. The insert itself is gated by notice_issue. EXECUTE revoked (20261205000003)",
     "caller_consents_to_file": (
         "RLS predicate helper for publication_files_select; checks only whether "
         "caller_staff_id() has a row in publication_author_consents for p_file_id "
         "without recursing into publication_author_consents RLS."
     ),
+    "pms_caller_report_seat": "caller-identity resolver: the caller's own seat (Evaluation Committee role or EMPOWERED) on one report's committees. Keyed on auth.uid(); answers only about the caller (20261203000003)",
+    "ticket_caller_is_subject": "caller-identity resolver: is the caller the person this confidential ticket is against. Keyed on auth.uid(); answers only about the caller; definer so it can see a ticket tickets_select hides from that caller (20261203000002)",
 }
 
 

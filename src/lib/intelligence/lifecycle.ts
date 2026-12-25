@@ -67,7 +67,7 @@ export function lifecycleThreads(
     if (linkedNos.has(p.ProjectNo)) continue; // already part of a proposal thread
     const reps = reportsByProject.get(p.ProjectNo) ?? [];
     threads.push({
-      key: `proj-${p.ProjectNo}`,
+      key: `proj-${p.ProjectID}`,
       title: p.ProjectName,
       divisionCode: p.DivisionCode,
       stage: isCompletedProject(p) ? 'Completed' : 'Execution',
