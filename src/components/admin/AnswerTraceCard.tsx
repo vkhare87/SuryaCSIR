@@ -9,7 +9,7 @@ const plus90 = () => new Date(Date.now() + 90 * 86_400_000).toISOString().slice(
 /** 7.2: how each recent answer was made (route, function, params, nodes read, refusal), and
  * "Verify" to serve a checked answer to the same question until a chosen date. */
 export function AnswerTraceCard() {
-  const [rows, setRows] = useState<TraceRow[]>([]);
+  const [rows, setRows] = useState<TraceRow[] | null>(null);
   const [until, setUntil] = useState(plus90);
   const [msg, setMsg] = useState('');
 
@@ -22,7 +22,7 @@ export function AnswerTraceCard() {
     try {
       await promoteVerified(r.id, until);
       setMsg(`Verified until ${until}: "${r.question}"`);
-      setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, route: 'verified' } : x)));
+      setRows((prev) => prev && prev.map((x) => (x.id === r.id ? { ...x, route: 'verified' } : x)));
     } catch (e) { setMsg(friendlyError(e)); }
   };
 
@@ -40,7 +40,7 @@ export function AnswerTraceCard() {
         </label>
       </div>
       {msg && <p className="text-xs text-text-muted">{msg}</p>}
-      {rows.length === 0 ? (
+      {!rows ? !msg && <p className="text-xs text-text-muted">Loading…</p> : rows.length === 0 ? (
         <p className="text-xs text-text-muted">No answers logged yet.</p>
       ) : (
         <ul className="divide-y divide-border">

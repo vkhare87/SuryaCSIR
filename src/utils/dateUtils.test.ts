@@ -8,8 +8,6 @@ import {
   getAgeFromDOB,
   getServiceYears,
   getYearsInGrade,
-  staffNameMatchesAuthor,
-  staffNameMatchesSupervisor,
 } from './dateUtils';
 
 describe('parseDate', () => {
@@ -146,32 +144,5 @@ describe('getYearsInGrade', () => {
     const years = getYearsInGrade('2020-06-01');
     expect(years).toBeGreaterThanOrEqual(5);
     expect(years).toBeLessThanOrEqual(7);
-  });
-});
-
-describe('staffNameMatchesAuthor', () => {
-  it('matches exact name', () => {
-    expect(staffNameMatchesAuthor('Dr. A. K. Sharma', 'Dr. A. K. Sharma')).toBe(true);
-  });
-
-  it('matches partial name (case insensitive)', () => {
-    expect(staffNameMatchesAuthor('Sharma', 'Dr. A. K. Sharma')).toBe(true);
-  });
-
-  it('does not match unrelated names', () => {
-    expect(staffNameMatchesAuthor('Patel', 'Dr. A. K. Sharma')).toBe(false);
-  });
-
-  it('a blank name on either side matches nothing', () => {
-    expect(staffNameMatchesAuthor('Dr. A. K. Sharma', '')).toBe(false);
-    expect(staffNameMatchesAuthor('Dr. A. K. Sharma', '   ')).toBe(false);
-    expect(staffNameMatchesAuthor('', 'Dr. A. K. Sharma')).toBe(false);
-  });
-});
-
-describe('staffNameMatchesSupervisor', () => {
-  it('delegates to staffNameMatchesAuthor', () => {
-    expect(staffNameMatchesSupervisor('Dr. P. Singh', 'Dr. P. Singh')).toBe(true);
-    expect(staffNameMatchesSupervisor('Singh', 'Dr. P. Singh')).toBe(true);
   });
 });

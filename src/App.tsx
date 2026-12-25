@@ -201,7 +201,7 @@ function App() {
             {/* Detail routes — linked from many pages; any verified role, RLS scopes the row */}
             <Route path="/staff/:id" element={<ProtectedRoute allowedRoles={VERIFIED}><StaffDetail /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute accessPath="/projects"><Projects /></ProtectedRoute>} />
-            <Route path="/projects/:id" element={<ProtectedRoute allowedRoles={VERIFIED}><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/projects/*" element={<ProtectedRoute allowedRoles={VERIFIED}><ProjectDetail /></ProtectedRoute>} />
             <Route path="/phd" element={<ProtectedRoute accessPath="/phd"><PhDTracker /></ProtectedRoute>} />
             <Route path="/divisions" element={<ProtectedRoute accessPath="/divisions"><Divisions /></ProtectedRoute>} />
             <Route path="/intelligence" element={<ProtectedRoute accessPath="/intelligence"><Intelligence /></ProtectedRoute>} />

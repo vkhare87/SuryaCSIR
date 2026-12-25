@@ -7,6 +7,7 @@ import {
   ChevronsUpDown, Search, Columns3, Download, Check, Eye,
 } from 'lucide-react';
 import { useUI } from '../../contexts/UIContext';
+import { useDataLoading } from '../../contexts/DataContext';
 
 export interface Column<T> {
   header: string;
@@ -78,6 +79,7 @@ export function DataTable<T>({
   exportFileName,
 }: DataTableProps<T>) {
   const { isMobile, isTablet } = useUI();
+  const dataLoading = useDataLoading();
   const cardMode = isMobile || isTablet;
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(
     cardMode && renderGridItem ? 'grid' : 'list'
@@ -287,7 +289,7 @@ export function DataTable<T>({
           ))}
           {paginatedData.length === 0 && (
             <div className="col-span-full py-16 text-center text-text-muted bg-surface/50 rounded-2xl border-2 border-dashed border-border">
-              No records found matching your criteria.
+              {dataLoading ? 'Loading…' : 'No records found matching your criteria.'}
             </div>
           )}
         </div>
@@ -295,7 +297,7 @@ export function DataTable<T>({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {paginatedData.length === 0 ? (
             <div className="col-span-full py-12 text-center text-text-muted bg-surface/50 rounded-2xl border-2 border-dashed border-border">
-              No records found.
+              {dataLoading ? 'Loading…' : 'No records found.'}
             </div>
           ) : (
             paginatedData.map(row => (
@@ -348,7 +350,7 @@ export function DataTable<T>({
               <tbody>
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={colSpan} className="px-6 py-12 text-center text-text-muted">No records found.</td>
+                    <td colSpan={colSpan} className="px-6 py-12 text-center text-text-muted">{dataLoading ? 'Loading…' : 'No records found.'}</td>
                   </tr>
                 ) : (
                   paginatedData.map((row, rowIndex) => {

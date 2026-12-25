@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
+import { useDataLoading, useDataLoadFailed } from '../../contexts/DataContext';
 
 interface EmptyStateProps {
   icon?: LucideIcon;
@@ -13,7 +14,17 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon: Icon, title, description, action, className, variant = 'empty' }: EmptyStateProps) {
+  const dataLoading = useDataLoading();
+  const loadFailed = useDataLoadFailed();
   const isError = variant === 'error';
+  // Tables load when a page first reads them: "nothing here" is not known until they answer.
+  if (dataLoading && !isError) {
+    return (
+      <div className={clsx('rounded-[12px] border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-text-muted', className)} role="status">
+        Loading…
+      </div>
+    );
+  }
   const ResolvedIcon = Icon ?? (isError ? AlertTriangle : undefined);
   return (
     <div
@@ -34,6 +45,9 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
       ) : null}
       <h3 className={clsx('text-base font-semibold', isError ? 'text-danger' : 'text-text')}>{title}</h3>
       {description ? <p className="text-sm text-text-muted max-w-md">{description}</p> : null}
+      {loadFailed && !isError ? (
+        <p role="alert" className="text-sm text-danger max-w-md">Some data did not load, so this list may be incomplete. Reload the page to try again.</p>
+      ) : null}
       {action ? (
         <Link
           to={action.to}

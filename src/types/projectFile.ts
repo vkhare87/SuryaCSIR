@@ -32,6 +32,15 @@ export interface ProjectExpenditure {
 
 export type MilestoneStatus = 'PROPOSED' | 'PLANNED' | 'REPORTED' | 'ACHIEVED' | 'DROPPED';
 
+export interface MilestoneDate {
+  id: string;
+  date: string;
+  reportedOn: string;
+  reason: string;
+  /** BASELINE = first date; TARGET = agreed date moved; FORECAST = the team expects this date. */
+  source: 'BASELINE' | 'TARGET' | 'FORECAST';
+}
+
 export interface ProjectMilestone {
   id: string;
   title: string;
@@ -41,6 +50,8 @@ export interface ProjectMilestone {
   reportNote: string | null;
   documentId: string | null;
   decisionNote: string | null;
+  /** Every date this milestone had, oldest first. */
+  dates?: MilestoneDate[];
 }
 
 export type ProjectDocType =

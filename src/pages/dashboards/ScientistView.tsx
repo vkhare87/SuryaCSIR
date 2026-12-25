@@ -14,6 +14,7 @@ import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { MyTeamBlock } from '../../components/home/roles/MyTeamBlock';
 import { canSnoozeForTomorrow } from '../../lib/home/doNext';
 import { timerRingRatio } from '../../lib/home/division';
+import { onProject, refersToStaff } from '../../lib/relations';
 import {
   deriveOwnActionItems,
   deriveOwnMeetings,
@@ -67,18 +68,17 @@ export function ScientistView() {
 
   const ownProjects = useMemo(() => {
     if (!ownName) return [];
-    const teamNos = new Set(
-      projectStaff.filter((ps) => ps.StaffName === ownName).map((ps) => ps.ProjectNo),
-    );
+    const me = { ID: ownStaffId ?? '', Name: ownName };
+    const seats = projectStaff.filter((ps) => refersToStaff(ps.staffId, ps.StaffName, me));
     return projects.filter(
-      (p) => (ownStaffId && p.piStaffId === ownStaffId) || p.PrincipalInvestigator === ownName || teamNos.has(p.ProjectNo),
+      (p) => refersToStaff(p.piStaffId, p.PrincipalInvestigator, me) || seats.some((ps) => onProject(ps, p)),
     );
   }, [projects, projectStaff, ownName, ownStaffId]);
 
   // Staff id first; the name match only covers records whose supervisor id is not filled in.
   const supervisedPhDs = useMemo(
     () => phDStudents.filter((s) => (ownStaffId && (s.supervisorStaffId === ownStaffId || s.coSupervisorStaffId === ownStaffId))
-      || (!s.supervisorStaffId && ownName && s.SupervisorName === ownName)),
+      || refersToStaff(s.supervisorStaffId, s.SupervisorName, { ID: ownStaffId ?? '', Name: ownName })),
     [phDStudents, ownName, ownStaffId],
   );
   const ownPiProjectIds = useMemo(

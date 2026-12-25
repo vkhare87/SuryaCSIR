@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type {
   DivisionInfo,
   StaffMember,
@@ -125,22 +125,34 @@ const ALL_SEQ_KEYS: SeqKey[] = [
   'committees', 'tickets', 'recruitment', 'contributions', 'calendar', 'holidays', 'import_events',
 ];
 
+/** Loaded for everyone at sign-in: names and links to staff, projects and divisions are on every page. */
+const CORE_KEYS: SeqKey[] = ['hr', 'projects'];
+
+/** Fields that load only when a mounted component reads them. */
+const LAZY_FIELDS = {
+  phDStudents: 'phd', phdMilestones: 'phd',
+  scientificOutputs: 'outputs', ipIntelligence: 'outputs',
+  mous: 'partnerships', techTransfers: 'partnerships',
+  equipment: 'facilities', labs: 'facilities',
+  vacancyAdvertisements: 'recruitment', vacancyApplications: 'recruitment',
+  committees: 'committees', committeeMembers: 'committees', meetings: 'committees',
+  agendaItems: 'committees', actionItems: 'committees', meetingDocs: 'committees',
+  tickets: 'tickets', ticketResponses: 'tickets', ticketEvents: 'tickets', helpdeskRouting: 'tickets',
+  calendarEvents: 'calendar', holidays: 'holidays', importEvents: 'import_events',
+  contributionRequests: 'contributions', dataStewards: 'contributions',
+} as const satisfies Partial<Record<keyof DataContextType, SeqKey>>;
+
+interface TableError { table: string; message: string }
+
+function withKey(set: ReadonlySet<SeqKey>, key: SeqKey, on: boolean): ReadonlySet<SeqKey> {
+  if (set.has(key) === on) return set;
+  const next = new Set(set);
+  if (on) next.add(key); else next.delete(key);
+  return next;
+}
+
 function createInitialSliceSeq(): Record<SeqKey, number> {
-  return {
-    hr: 0,
-    projects: 0,
-    phd: 0,
-    outputs: 0,
-    partnerships: 0,
-    facilities: 0,
-    committees: 0,
-    tickets: 0,
-    recruitment: 0,
-    contributions: 0,
-    calendar: 0,
-    holidays: 0,
-    import_events: 0,
-  };
+  return Object.fromEntries(ALL_SEQ_KEYS.map(k => [k, 0])) as Record<SeqKey, number>;
 }
 
 interface DataContextType {
@@ -202,7 +214,16 @@ function withStrength(divisions: DivisionInfo[], rows: unknown): DivisionInfo[] 
   }));
 }
 
-const DataContext = createContext<DataContextType | undefined>(undefined);
+interface DataContextInternal extends DataContextType {
+  settled: ReadonlySet<SeqKey>;
+  /** A slice some component asked for has not answered yet. */
+  isSlicePending: boolean;
+  /** A table failed on the last load, so an empty list may not be empty. */
+  loadFailed: boolean;
+  requestSlices: (keys: Iterable<SeqKey>) => void;
+}
+
+const DataContext = createContext<DataContextInternal | undefined>(undefined);
 
 // ---------------------------------------------------------------------------
 // DataProvider
@@ -253,12 +274,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [importEvents, setImportEvents] = useState<ImportEvent[]>([]);
   const [contributionRequests, setContributionRequests] = useState<ContributionRequest[]>([]);
   const [dataStewards, setDataStewards] = useState<DataSteward[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [settled, setSettled] = useState<ReadonlySet<SeqKey>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
 
   const identityRef = useRef<string | null>(identityKey);
   const authEpochRef = useRef(0);
   const loadSeqRef = useRef(0);
+  /** Slices some mounted component has read since this account signed in. */
+  const demandedRef = useRef(new Set<SeqKey>());
+  const [failedSlices, setFailedSlices] = useState<ReadonlySet<SeqKey>>(() => new Set());
+  const [demanded, setDemanded] = useState<ReadonlySet<SeqKey>>(() => new Set());
+  const coreReadyRef = useRef(false);
   const sliceSeqRef = useRef<Record<SeqKey, number>>(createInitialSliceSeq());
 
   const invalidatePending = useCallback(() => {
@@ -300,6 +326,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setImportEvents([]);
     setContributionRequests([]);
     setDataStewards([]);
+    setFailedSlices(new Set());
     primeDivisionStrength(null, null);
   }, []);
 
@@ -308,6 +335,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     identityRef.current = identityKey;
     invalidatePending();
     if (changed) {
+      demandedRef.current = new Set();
+      coreReadyRef.current = false;
       resetAll();
     }
     return () => {
@@ -315,221 +344,208 @@ export function DataProvider({ children }: { children: ReactNode }) {
     };
   }, [identityKey, invalidatePending, resetAll]);
 
+  /** Read one slice. `apply` writes it to state; `errors` lists tables that failed. */
+  const readSlice = useCallback(async (key: SeqKey): Promise<{ errors: TableError[]; apply: () => void }> => {
+    const sb = supabase;
+    if (!sb) return { errors: [], apply: () => {} };
+    const errors: TableError[] = [];
+    // Every read is paged (fetchAll): an unbounded select is capped at
+    // db-max-rows silently, and paging needs a stable .order().
+    const read = async (table: string, query: Parameters<typeof fetchAll>[0]) => {
+      const res = await fetchAll(query);
+      // Missing table = migration not applied yet; stay quiet and leave the array empty.
+      const quiet = key === 'contributions' && isMissingTable(res.error);
+      if (res.error && !quiet) errors.push({ table, message: res.error.message });
+      return (res.data ?? []) as any[];
+    };
+    const all = (table: string, orderBy = 'id') => read(table, sb.from(table).select('*').order(orderBy));
+
+    switch (key) {
+      case 'hr': {
+        const strengthCall = Promise.resolve(sb.from('division_strength').select('*').order('division_code'));
+        primeDivisionStrength(null, strengthCall.then(r => ((r?.data ?? []) as DivisionStrength[]), () => []));
+        const [div, stf, contract, strength] = await Promise.all([
+          all('divisions', 'divCode'),
+          all('staff', 'ID'),
+          loadContracts ? all('contract_staff', 'Name') : [],
+          strengthCall,
+        ]);
+        return { errors, apply: () => {
+          // Strength comes from the post register (division_strength, 20261113000001),
+          // never the two integers kept on divisions: every page reads these fields.
+          primeDivisionStrength((strength.data as DivisionStrength[] | null) ?? []);
+          setDivisions(withStrength(div.map(mapDivisionRow), strength.data));
+          setRawStaff(stf.map(mapStaffRow));
+          setContractStaff(contract.map(mapContractStaffRow));
+        } };
+      }
+      case 'projects': {
+        const [proj, ps] = await Promise.all([
+          all('projects', 'ProjectNo'),
+          read('project_staff', sb.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
+        ]);
+        return { errors, apply: () => {
+          setRawProjects(proj.map(mapProjectRow));
+          setProjectStaff(ps.map(mapProjectStaffRow));
+        } };
+      }
+      case 'phd': {
+        const [phd, phm] = await Promise.all([all('phd_students', 'EnrollmentNo'), all('phd_milestones')]);
+        return { errors, apply: () => {
+          setPhDStudents(phd.map(mapPhDStudentRow));
+          setPhdMilestones(phm.map(mapPhDMilestoneRow));
+        } };
+      }
+      case 'outputs': {
+        const [so, ip] = await Promise.all([all('scientific_outputs'), all('ip_intelligence')]);
+        return { errors, apply: () => {
+          setScientificOutputs(so.map(mapScientificOutputRow));
+          setIPIntelligence(ip.map(mapIPIntelligenceRow));
+        } };
+      }
+      case 'partnerships': {
+        const [mou, tt] = await Promise.all([all('mous'), all('tech_transfers')]);
+        return { errors, apply: () => {
+          setMous(mou.map(mapMoURow));
+          setTechTransfers(tt.map(mapTechTransferRow));
+        } };
+      }
+      case 'facilities': {
+        // equipment's PK is "UInsID", not id: ordering by a missing column is a 400.
+        const [equip, lab] = await Promise.all([all('equipment', 'UInsID'), all('labs')]);
+        return { errors, apply: () => {
+          setRawEquipment(equip.map(mapEquipmentRow));
+          setLabs(lab.map(mapLabRow));
+        } };
+      }
+      case 'committees': {
+        const [cmt, cmm, mtg, agi, act, mdc] = await Promise.all([
+          all('committees'), all('committee_members'), all('meetings'),
+          all('agenda_items'), all('action_items'), all('meeting_documents'),
+        ]);
+        return { errors, apply: () => {
+          setCommittees(cmt.map(mapCommitteeRow));
+          setCommitteeMembers(cmm.map(mapCommitteeMemberRow));
+          setMeetings(mtg.map(mapMeetingRow));
+          setAgendaItems(agi.map(mapAgendaItemRow));
+          setActionItems(act.map(mapActionItemRow));
+          setMeetingDocs(mdc.map(mapMeetingDocumentRow));
+        } };
+      }
+      case 'tickets': {
+        const [tkt, trs, tev, hrt] = await Promise.all([
+          read('tickets', sb.from('tickets').select('*').order('created_at', { ascending: false }).order('id')),
+          all('ticket_responses'), all('ticket_events'), all('helpdesk_routing'),
+        ]);
+        return { errors, apply: () => {
+          setTickets(tkt.map(mapTicketRow));
+          setTicketResponses(trs.map(mapTicketResponseRow));
+          setTicketEvents(tev.map(mapTicketEventRow));
+          setHelpdeskRouting(hrt.map(mapHelpdeskRoutingRow));
+        } };
+      }
+      case 'recruitment': {
+        if (!loadRecruitment) return { errors, apply: () => {} };
+        const [va, vp, vapp] = await Promise.all([
+          read('vacancy_advertisements', sb.from('vacancy_advertisements').select('*').order('created_at', { ascending: false }).order('id')),
+          all('vacancy_posts'),
+          read('vacancy_applications', sb.from('vacancy_applications').select('*').order('applied_on', { ascending: false }).order('id')),
+        ]);
+        return { errors, apply: () => {
+          setVacancyAdvertisements(withPostTotals(va.map(mapVacancyAdvertisementRow), vp));
+          setVacancyApplications(vapp.map(mapVacancyApplicationRow));
+        } };
+      }
+      case 'contributions': {
+        const [cr, ds] = await Promise.all([
+          read('contribution_requests', sb.from('contribution_requests').select('*').order('created_at', { ascending: false }).order('id')),
+          all('data_stewards'),
+        ]);
+        return { errors, apply: () => {
+          setContributionRequests(cr.map(mapContributionRow));
+          setDataStewards(ds.map(mapStewardRow));
+        } };
+      }
+      case 'calendar': {
+        const rows = await read('calendar_events', sb.from('calendar_events').select('*').order('event_date', { ascending: true }).order('id'));
+        return { errors, apply: () => setCalendarEvents(rows.map(mapCalendarEventRow)) };
+      }
+      case 'holidays': {
+        const rows = await read('holidays', sb.from('holidays').select('*').order('holiday_date', { ascending: true }).order('id'));
+        return { errors, apply: () => setHolidays(rows.map(mapHolidayRow)) };
+      }
+      case 'import_events': {
+        if (!loadDataOps) return { errors, apply: () => {} };
+        const rows = await read('import_events', sb.from('import_events').select('*').order('uploaded_at', { ascending: false }).order('id'));
+        return { errors, apply: () => setImportEvents(rows.map(mapImportEventRow)) };
+      }
+    }
+  }, [loadContracts, loadRecruitment, loadDataOps]);
+
+  /** Load slices and mark them settled. A slice refreshed meanwhile keeps the newer rows. */
+  const loadSlices = useCallback(async (keys: SeqKey[]): Promise<TableError[]> => {
+    const epoch = authEpochRef.current;
+    const results = await Promise.all(keys.map(async key => {
+      const seq = ++sliceSeqRef.current[key];
+      let errors: TableError[];
+      let apply = () => {};
+      try {
+        ({ errors, apply } = await readSlice(key));
+      } catch (err) {
+        errors = [{ table: key, message: err instanceof Error ? err.message : String(err) }];
+      }
+      if (epoch !== authEpochRef.current) return [];
+      if (seq === sliceSeqRef.current[key]) apply();
+      setSettled(prev => new Set(prev).add(key));
+      setFailedSlices(prev => withKey(prev, key, errors.length > 0));
+      return errors;
+    }));
+    return epoch === authEpochRef.current ? results.flat() : [];
+  }, [readSlice]);
+
+  const reportTableErrors = useCallback((tableErrors: TableError[]) => {
+    if (tableErrors.length === 0) return;
+    // Table names go to the log only (SEC-06).
+    const summary = `${tableErrors.length} table(s) failed to load.`;
+    logger.error('partial_data_load_failed', new Error(summary), { tableErrors });
+    pushToast(`${summary} Some figures may be incomplete.`, 'warning');
+  }, [pushToast]);
+
   const loadData = useCallback(async () => {
-    const capturedIdentity = identityKey;
-    if (capturedIdentity !== identityRef.current) return;
-    const capturedEpoch = authEpochRef.current;
+    if (identityKey !== identityRef.current) return;
+    const epoch = authEpochRef.current;
     const loadSeq = ++loadSeqRef.current;
-    const capturedSlices = {} as Record<SeqKey, number>;
-    for (const k of ALL_SEQ_KEYS) {
-      capturedSlices[k] = ++sliceSeqRef.current[k];
-    }
-    const isCurrentLoad = () =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      loadSeq === loadSeqRef.current;
-    const isSliceCurrent = (k: SeqKey) =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      capturedSlices[k] === sliceSeqRef.current[k];
+    const isCurrentLoad = () => epoch === authEpochRef.current && loadSeq === loadSeqRef.current;
 
-    setIsLoading(true);
     setError(null);
-    try {
-      if (!provisioned || !supabase) {
-        if (!isCurrentLoad()) return;
-        setError('Backend not configured. Go to Setup.');
-        resetAll();
-        return;
-      }
-      // Before auth resolves every table answers empty under RLS: a wasted
-      // round of requests and an empty-data flash.
-      if (!isAuthenticated) {
-        if (!isCurrentLoad()) return;
-        resetAll();
-        return;
-      }
-
-      const skipped = Promise.resolve({ data: [], error: null });
-      const strengthCall = Promise.resolve(
-        supabase.from('division_strength').select('*').order('division_code'),
-      );
-      primeDivisionStrength(
-        null,
-        strengthCall.then(r => ((r?.data ?? []) as DivisionStrength[]), () => []),
-      );
-      const [
-        divRes, staffRes, projRes, psRes, csRes, strengthRes,
-      ] = await Promise.all([
-        // Every read is paged (fetchAll) — an unbounded select is capped at
-        // db-max-rows silently, with no error and no flag, so the aggregates
-        // downstream would quietly under-report once a table outgrew the cap.
-        // Each query carries a stable .order(): without one, Postgres may
-        // return a different row order per page and paging can both duplicate
-        // and drop rows.
-        fetchAll(supabase.from('divisions').select('*').order('divCode')),
-        fetchAll(supabase.from('staff').select('*').order('ID')),
-        fetchAll(supabase.from('projects').select('*').order('ProjectNo')),
-        fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
-        loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name')) : skipped,
-        // Strength comes from the post register (division_strength, 20261113000001),
-        // never the two integers kept on divisions: every page reads these fields.
-        strengthCall,
-      ]);
-      if (!isCurrentLoad()) return;
-
-      if (isSliceCurrent('hr')) {
-        primeDivisionStrength((strengthRes.data as DivisionStrength[] | null) ?? []);
-        setDivisions(divRes.data ? withStrength(divRes.data.map(mapDivisionRow), strengthRes.data) : []);
-        setRawStaff(staffRes.data ? staffRes.data.map(mapStaffRow) : []);
-        setContractStaff(csRes.data ? csRes.data.map(mapContractStaffRow) : []);
-      }
-      if (isSliceCurrent('projects')) {
-        setRawProjects(projRes.data ? projRes.data.map(mapProjectRow) : []);
-        setProjectStaff(psRes.data ? psRes.data.map(mapProjectStaffRow) : []);
-      }
-
-      const [
-        phdRes, equipRes, labsRes, soRes, ipRes,
-        vaRes, vpRes, vappRes,
-        cmtRes, cmmRes, mtgRes, agiRes, actRes, mdcRes, tktRes, trsRes, tevRes, hrtRes,
-        ceRes, holRes, mouRes, ttRes, phmRes, ieRes, crRes, dsRes,
-      ] = await Promise.all([
-        fetchAll(supabase.from('phd_students').select('*').order('EnrollmentNo')),
-        // equipment's PK is "UInsID", not id — ordering by a column that does
-        // not exist is a 400, not a silent no-op.
-        fetchAll(supabase.from('equipment').select('*').order('UInsID')),
-        fetchAll(supabase.from('labs').select('*').order('id')),
-        fetchAll(supabase.from('scientific_outputs').select('*').order('id')),
-        fetchAll(supabase.from('ip_intelligence').select('*').order('id')),
-        loadRecruitment ? fetchAll(supabase.from('vacancy_advertisements').select('*').order('created_at', { ascending: false }).order('id')) : skipped,
-        loadRecruitment ? fetchAll(supabase.from('vacancy_posts').select('*').order('id')) : skipped,
-        loadRecruitment ? fetchAll(supabase.from('vacancy_applications').select('*').order('applied_on', { ascending: false }).order('id')) : skipped,
-        fetchAll(supabase.from('committees').select('*').order('id')),
-        fetchAll(supabase.from('committee_members').select('*').order('id')),
-        fetchAll(supabase.from('meetings').select('*').order('id')),
-        fetchAll(supabase.from('agenda_items').select('*').order('id')),
-        fetchAll(supabase.from('action_items').select('*').order('id')),
-        fetchAll(supabase.from('meeting_documents').select('*').order('id')),
-        fetchAll(supabase.from('tickets').select('*').order('created_at', { ascending: false }).order('id')),
-        fetchAll(supabase.from('ticket_responses').select('*').order('id')),
-        fetchAll(supabase.from('ticket_events').select('*').order('id')),
-        fetchAll(supabase.from('helpdesk_routing').select('*').order('id')),
-        fetchAll(supabase.from('calendar_events').select('*').order('event_date', { ascending: true }).order('id')),
-        fetchAll(supabase.from('holidays').select('*').order('holiday_date', { ascending: true }).order('id')),
-        fetchAll(supabase.from('mous').select('*').order('id')),
-        fetchAll(supabase.from('tech_transfers').select('*').order('id')),
-        fetchAll(supabase.from('phd_milestones').select('*').order('id')),
-        loadDataOps ? fetchAll(supabase.from('import_events').select('*').order('uploaded_at', { ascending: false }).order('id')) : skipped,
-        fetchAll(supabase.from('contribution_requests').select('*').order('created_at', { ascending: false }).order('id')),
-        fetchAll(supabase.from('data_stewards').select('*').order('id')),
-      ]);
-      if (!isCurrentLoad()) return;
-
-      // Surface per-table errors — Promise.all hides them as empty data
-      const tableErrors: { table: string; message: string }[] = [];
-      const checkTable = (name: string, res: { error: { message: string } | null }) => {
-        if (res.error) tableErrors.push({ table: name, message: res.error.message });
-      };
-      checkTable('divisions', divRes);
-      checkTable('staff', staffRes);
-      checkTable('projects', projRes);
-      checkTable('project_staff', psRes);
-      checkTable('phd_students', phdRes);
-      checkTable('equipment', equipRes);
-      checkTable('labs', labsRes);
-      checkTable('scientific_outputs', soRes);
-      checkTable('ip_intelligence', ipRes);
-      checkTable('contract_staff', csRes);
-      checkTable('vacancy_advertisements', vaRes);
-      checkTable('vacancy_posts', vpRes);
-      checkTable('vacancy_applications', vappRes);
-      checkTable('committees', cmtRes);
-      checkTable('committee_members', cmmRes);
-      checkTable('meetings', mtgRes);
-      checkTable('agenda_items', agiRes);
-      checkTable('action_items', actRes);
-      checkTable('meeting_documents', mdcRes);
-      checkTable('tickets', tktRes);
-      checkTable('ticket_responses', trsRes);
-      checkTable('ticket_events', tevRes);
-      checkTable('helpdesk_routing', hrtRes);
-      checkTable('calendar_events', ceRes);
-      checkTable('holidays', holRes);
-      checkTable('mous', mouRes);
-      checkTable('tech_transfers', ttRes);
-      checkTable('phd_milestones', phmRes);
-      checkTable('import_events', ieRes);
-      // Missing table = Phase 1 migration not applied yet; stay quiet and leave the arrays empty.
-      if (!isMissingTable(crRes.error)) checkTable('contribution_requests', crRes);
-      if (!isMissingTable(dsRes.error)) checkTable('data_stewards', dsRes);
-      if (!isCurrentLoad()) return;
-
-      if (tableErrors.length > 0) {
-        // Table names go to the log only (SEC-06).
-        const summary = `${tableErrors.length} table(s) failed to load.`;
-        logger.error('partial_data_load_failed', new Error(summary), { tableErrors });
-        pushToast(`${summary} Some figures may be incomplete.`, 'warning');
-      }
-
-      if (isSliceCurrent('phd')) {
-        setPhDStudents(phdRes.data ? phdRes.data.map(mapPhDStudentRow) : []);
-        setPhdMilestones(phmRes.data ? phmRes.data.map(mapPhDMilestoneRow) : []);
-      }
-      if (isSliceCurrent('facilities')) {
-        setRawEquipment(equipRes.data ? equipRes.data.map(mapEquipmentRow) : []);
-        setLabs(labsRes.data ? labsRes.data.map(mapLabRow) : []);
-      }
-      if (isSliceCurrent('outputs')) {
-        setScientificOutputs(soRes.data ? soRes.data.map(mapScientificOutputRow) : []);
-        setIPIntelligence(ipRes.data ? ipRes.data.map(mapIPIntelligenceRow) : []);
-      }
-      if (isSliceCurrent('partnerships')) {
-        setMous(mouRes.data ? mouRes.data.map(mapMoURow) : []);
-        setTechTransfers(ttRes.data ? ttRes.data.map(mapTechTransferRow) : []);
-      }
-      if (isSliceCurrent('recruitment')) {
-        setVacancyAdvertisements(withPostTotals(vaRes.data ? vaRes.data.map(mapVacancyAdvertisementRow) : [], vpRes.data ?? []));
-        setVacancyApplications(vappRes.data ? vappRes.data.map(mapVacancyApplicationRow) : []);
-      }
-      if (isSliceCurrent('committees')) {
-        setCommittees(cmtRes.data ? cmtRes.data.map(mapCommitteeRow) : []);
-        setCommitteeMembers(cmmRes.data ? cmmRes.data.map(mapCommitteeMemberRow) : []);
-        setMeetings(mtgRes.data ? mtgRes.data.map(mapMeetingRow) : []);
-        setAgendaItems(agiRes.data ? agiRes.data.map(mapAgendaItemRow) : []);
-        setActionItems(actRes.data ? actRes.data.map(mapActionItemRow) : []);
-        setMeetingDocs(mdcRes.data ? mdcRes.data.map(mapMeetingDocumentRow) : []);
-      }
-      if (isSliceCurrent('tickets')) {
-        setTickets(tktRes.data ? tktRes.data.map(mapTicketRow) : []);
-        setTicketResponses(trsRes.data ? trsRes.data.map(mapTicketResponseRow) : []);
-        setTicketEvents(tevRes.data ? tevRes.data.map(mapTicketEventRow) : []);
-        setHelpdeskRouting(hrtRes.data ? hrtRes.data.map(mapHelpdeskRoutingRow) : []);
-      }
-      if (isSliceCurrent('calendar')) {
-        setCalendarEvents(ceRes.data ? ceRes.data.map(mapCalendarEventRow) : []);
-      }
-      if (isSliceCurrent('holidays')) {
-        setHolidays(holRes.data ? holRes.data.map(mapHolidayRow) : []);
-      }
-      if (isSliceCurrent('import_events')) {
-        setImportEvents(ieRes.data ? ieRes.data.map(mapImportEventRow) : []);
-      }
-      if (isSliceCurrent('contributions')) {
-        setContributionRequests(crRes.data ? crRes.data.map(mapContributionRow) : []);
-        setDataStewards(dsRes.data ? dsRes.data.map(mapStewardRow) : []);
-      }
-    } catch (err) {
-      if (!isCurrentLoad()) return;
-      const message = friendlyError(err, 'Failed to load data');
-      setError(message);
-      logger.error('data_load_failed', err);
-      pushToast(`Data load failed: ${message}`, 'error');
+    coreReadyRef.current = false;
+    if (!provisioned || !supabase) setError('Backend not configured. Go to Setup.');
+    // Before auth resolves every table answers empty under RLS: a wasted
+    // round of requests and an empty-data flash.
+    if (!provisioned || !supabase || !isAuthenticated) {
       resetAll();
-    } finally {
-      if (isCurrentLoad()) setIsLoading(false);
+      setSettled(new Set(ALL_SEQ_KEYS));
+      return;
     }
-  }, [provisioned, isAuthenticated, identityKey, loadRecruitment, loadDataOps, loadContracts, pushToast, resetAll]);
+
+    setSettled(new Set());
+    const coreErrors = await loadSlices(CORE_KEYS);
+    if (!isCurrentLoad()) return;
+    // From here a page that asks for a new slice loads it itself (requestSlices).
+    coreReadyRef.current = true;
+    const restErrors = await loadSlices([...demandedRef.current]);
+    if (!isCurrentLoad()) return;
+    reportTableErrors([...coreErrors, ...restErrors]);
+  }, [provisioned, isAuthenticated, identityKey, loadSlices, reportTableErrors, resetAll]);
+
+  /** A mounted consumer reads these slices: load the ones nobody asked for yet. */
+  const requestSlices = useCallback((keys: Iterable<SeqKey>) => {
+    const fresh = [...keys].filter(k => !demandedRef.current.has(k));
+    if (fresh.length === 0) return;
+    for (const k of fresh) demandedRef.current.add(k);
+    setDemanded(new Set(demandedRef.current));
+    if (coreReadyRef.current) void loadSlices(fresh).then(reportTableErrors);
+  }, [loadSlices, reportTableErrors]);
 
   const staff = useMemo(() => scopeData(rawStaff, role, divisionCode), [rawStaff, role, divisionCode]);
   const projects = useMemo(() => scopeProjects(rawProjects, role, divisionCode), [rawProjects, role, divisionCode]);
@@ -539,224 +555,36 @@ export function DataProvider({ children }: { children: ReactNode }) {
     void loadData();
   }, [loadData]);
 
-  const refreshContributions = useCallback(async () => {
-    if (!supabase || !provisioned || !isAuthenticated) return;
-    const capturedEpoch = authEpochRef.current;
-    const capturedIdentity = identityKey;
-    const seq = ++sliceSeqRef.current.contributions;
-    const isCurrent = () =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      seq === sliceSeqRef.current.contributions;
-    if (capturedIdentity !== identityRef.current) return;
-    const [crRes, dsRes] = await Promise.all([
-      fetchAll(supabase.from('contribution_requests').select('*').order('created_at', { ascending: false }).order('id')),
-      fetchAll(supabase.from('data_stewards').select('*').order('id')),
-    ]);
-    if (!isCurrent()) return;
-    const err = [crRes.error, dsRes.error].find(e => e && !isMissingTable(e));
-    if (err) {
-      logger.error('refresh_contributions_failed', err);
-      pushToast(`Requests refresh failed: ${friendlyError(err)}`, 'error');
-      return;
-    }
-    setContributionRequests(crRes.data ? crRes.data.map(mapContributionRow) : []);
-    setDataStewards(dsRes.data ? dsRes.data.map(mapStewardRow) : []);
-  }, [provisioned, isAuthenticated, identityKey, pushToast]);
-
-  const refreshCalendar = useCallback(async () => {
-    if (!supabase || !provisioned || !isAuthenticated) return;
-    const capturedEpoch = authEpochRef.current;
-    const capturedIdentity = identityKey;
-    const seq = ++sliceSeqRef.current.calendar;
-    const isCurrent = () =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      seq === sliceSeqRef.current.calendar;
-    if (capturedIdentity !== identityRef.current) return;
-    const { data, error: err } = await fetchAll(supabase
-      .from('calendar_events')
-      .select('*')
-      .order('event_date', { ascending: true })
-      .order('id'));
-    if (!isCurrent()) return;
-    if (err) {
-      logger.error('refresh_calendar_failed', err);
-      pushToast(`Calendar refresh failed: ${friendlyError(err)}`, 'error');
-      return;
-    }
-    setCalendarEvents(data ? data.map(mapCalendarEventRow) : []);
-  }, [provisioned, isAuthenticated, identityKey, pushToast]);
-
-  const refreshHolidays = useCallback(async () => {
-    if (!supabase || !provisioned || !isAuthenticated) return;
-    const capturedEpoch = authEpochRef.current;
-    const capturedIdentity = identityKey;
-    const seq = ++sliceSeqRef.current.holidays;
-    const isCurrent = () =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      seq === sliceSeqRef.current.holidays;
-    if (capturedIdentity !== identityRef.current) return;
-    const { data, error: err } = await fetchAll(supabase
-      .from('holidays')
-      .select('*')
-      .order('holiday_date', { ascending: true })
-      .order('id'));
-    if (!isCurrent()) return;
-    if (err) {
-      logger.error('refresh_holidays_failed', err);
-      pushToast(`Holidays refresh failed: ${friendlyError(err)}`, 'error');
-      return;
-    }
-    setHolidays(data ? data.map(mapHolidayRow) : []);
-  }, [provisioned, isAuthenticated, identityKey, pushToast]);
-
-  const refreshSlice = useCallback(async (slice: DataSlice) => {
-    if (!supabase || !provisioned || !isAuthenticated) return;
-    const capturedEpoch = authEpochRef.current;
-    const capturedIdentity = identityKey;
-    if (capturedIdentity !== identityRef.current) return;
-    const seq = ++sliceSeqRef.current[slice];
-    const isCurrent = () =>
-      capturedEpoch === authEpochRef.current &&
-      capturedIdentity === identityRef.current &&
-      seq === sliceSeqRef.current[slice];
+  const refreshKey = useCallback(async (key: SeqKey, label: string) => {
+    if (!supabase || !provisioned || !isAuthenticated || identityKey !== identityRef.current) return;
+    const epoch = authEpochRef.current;
+    const seq = ++sliceSeqRef.current[key];
+    let failure: unknown = null;
+    let apply = () => {};
     try {
-      if (slice === 'hr') {
-        const [divRes, staffRes, csRes, strengthRes] = await Promise.all([
-          fetchAll(supabase.from('divisions').select('*').order('divCode')),
-          fetchAll(supabase.from('staff').select('*').order('ID')),
-          loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name')) : Promise.resolve({ data: null, error: null }),
-          supabase.from('division_strength').select('*').order('division_code'),
-        ]);
-        if (!isCurrent()) return;
-        if (divRes.error) throw divRes.error;
-        if (staffRes.error) throw staffRes.error;
-        if (csRes.error) throw csRes.error;
-        primeDivisionStrength((strengthRes.data as DivisionStrength[] | null) ?? []);
-        if (divRes.data) setDivisions(withStrength(divRes.data.map(mapDivisionRow), strengthRes.data));
-        if (staffRes.data) setRawStaff(staffRes.data.map(mapStaffRow));
-        if (csRes.data) setContractStaff(csRes.data.map(mapContractStaffRow));
-        return;
-      }
-      if (slice === 'projects') {
-        const [projRes, psRes] = await Promise.all([
-          fetchAll(supabase.from('projects').select('*').order('ProjectNo')),
-          fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
-        ]);
-        if (!isCurrent()) return;
-        if (projRes.error) throw projRes.error;
-        if (psRes.error) throw psRes.error;
-        if (projRes.data) setRawProjects(projRes.data.map(mapProjectRow));
-        if (psRes.data) setProjectStaff(psRes.data.map(mapProjectStaffRow));
-        return;
-      }
-      if (slice === 'phd') {
-        const [phdRes, phmRes] = await Promise.all([
-          fetchAll(supabase.from('phd_students').select('*').order('EnrollmentNo')),
-          fetchAll(supabase.from('phd_milestones').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (phdRes.error) throw phdRes.error;
-        if (phmRes.error) throw phmRes.error;
-        if (phdRes.data) setPhDStudents(phdRes.data.map(mapPhDStudentRow));
-        if (phmRes.data) setPhdMilestones(phmRes.data.map(mapPhDMilestoneRow));
-        return;
-      }
-      if (slice === 'outputs') {
-        const [soRes, ipRes] = await Promise.all([
-          fetchAll(supabase.from('scientific_outputs').select('*').order('id')),
-          fetchAll(supabase.from('ip_intelligence').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (soRes.error) throw soRes.error;
-        if (ipRes.error) throw ipRes.error;
-        if (soRes.data) setScientificOutputs(soRes.data.map(mapScientificOutputRow));
-        if (ipRes.data) setIPIntelligence(ipRes.data.map(mapIPIntelligenceRow));
-        return;
-      }
-      if (slice === 'partnerships') {
-        const [mouRes, ttRes] = await Promise.all([
-          fetchAll(supabase.from('mous').select('*').order('id')),
-          fetchAll(supabase.from('tech_transfers').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (mouRes.error) throw mouRes.error;
-        if (ttRes.error) throw ttRes.error;
-        if (mouRes.data) setMous(mouRes.data.map(mapMoURow));
-        if (ttRes.data) setTechTransfers(ttRes.data.map(mapTechTransferRow));
-        return;
-      }
-      if (slice === 'facilities') {
-        const [equipRes, labsRes] = await Promise.all([
-          fetchAll(supabase.from('equipment').select('*').order('UInsID')),
-          fetchAll(supabase.from('labs').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (equipRes.error) throw equipRes.error;
-        if (labsRes.error) throw labsRes.error;
-        if (equipRes.data) setRawEquipment(equipRes.data.map(mapEquipmentRow));
-        if (labsRes.data) setLabs(labsRes.data.map(mapLabRow));
-        return;
-      }
-      if (slice === 'committees') {
-        const [cmtRes, cmmRes, mtgRes, agiRes, actRes, mdcRes] = await Promise.all([
-          fetchAll(supabase.from('committees').select('*').order('id')),
-          fetchAll(supabase.from('committee_members').select('*').order('id')),
-          fetchAll(supabase.from('meetings').select('*').order('id')),
-          fetchAll(supabase.from('agenda_items').select('*').order('id')),
-          fetchAll(supabase.from('action_items').select('*').order('id')),
-          fetchAll(supabase.from('meeting_documents').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (cmtRes.error || cmmRes.error || mtgRes.error || agiRes.error || actRes.error || mdcRes.error) {
-          throw cmtRes.error || cmmRes.error || mtgRes.error || agiRes.error || actRes.error || mdcRes.error;
-        }
-        if (cmtRes.data) setCommittees(cmtRes.data.map(mapCommitteeRow));
-        if (cmmRes.data) setCommitteeMembers(cmmRes.data.map(mapCommitteeMemberRow));
-        if (mtgRes.data) setMeetings(mtgRes.data.map(mapMeetingRow));
-        if (agiRes.data) setAgendaItems(agiRes.data.map(mapAgendaItemRow));
-        if (actRes.data) setActionItems(actRes.data.map(mapActionItemRow));
-        if (mdcRes.data) setMeetingDocs(mdcRes.data.map(mapMeetingDocumentRow));
-        return;
-      }
-      if (slice === 'tickets') {
-        const [tktRes, trsRes, tevRes, hrtRes] = await Promise.all([
-          fetchAll(supabase.from('tickets').select('*').order('created_at', { ascending: false }).order('id')),
-          fetchAll(supabase.from('ticket_responses').select('*').order('id')),
-          fetchAll(supabase.from('ticket_events').select('*').order('id')),
-          fetchAll(supabase.from('helpdesk_routing').select('*').order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (tktRes.error || trsRes.error || tevRes.error || hrtRes.error) {
-          throw tktRes.error || trsRes.error || tevRes.error || hrtRes.error;
-        }
-        if (tktRes.data) setTickets(tktRes.data.map(mapTicketRow));
-        if (trsRes.data) setTicketResponses(trsRes.data.map(mapTicketResponseRow));
-        if (tevRes.data) setTicketEvents(tevRes.data.map(mapTicketEventRow));
-        if (hrtRes.data) setHelpdeskRouting(hrtRes.data.map(mapHelpdeskRoutingRow));
-        return;
-      }
-      if (slice === 'recruitment' && loadRecruitment) {
-        const [vaRes, vpRes, vappRes] = await Promise.all([
-          fetchAll(supabase.from('vacancy_advertisements').select('*').order('created_at', { ascending: false }).order('id')),
-          fetchAll(supabase.from('vacancy_posts').select('*').order('id')),
-          fetchAll(supabase.from('vacancy_applications').select('*').order('applied_on', { ascending: false }).order('id')),
-        ]);
-        if (!isCurrent()) return;
-        if (vaRes.error || vpRes.error || vappRes.error) {
-          throw vaRes.error || vpRes.error || vappRes.error;
-        }
-        setVacancyAdvertisements(withPostTotals(vaRes.data ? vaRes.data.map(mapVacancyAdvertisementRow) : [], vpRes.data ?? []));
-        if (vappRes.data) setVacancyApplications(vappRes.data.map(mapVacancyApplicationRow));
-      }
+      const res = await readSlice(key);
+      apply = res.apply;
+      if (res.errors.length > 0) failure = res.errors[0];
     } catch (err) {
-      if (!isCurrent()) return;
-      logger.error('refresh_slice_failed', err, { slice });
-      pushToast(`Refresh failed: ${friendlyError(err)}`, 'error');
+      failure = err;
     }
-  }, [provisioned, isAuthenticated, identityKey, loadContracts, loadRecruitment, pushToast]);
+    if (epoch !== authEpochRef.current || seq !== sliceSeqRef.current[key]) return;
+    if (failure) {
+      logger.error('refresh_slice_failed', failure, { slice: key });
+      pushToast(`${label} failed: ${friendlyError(failure)}`, 'error');
+      return;
+    }
+    // The rows are here, so a page that opens later need not fetch them again.
+    demandedRef.current.add(key);
+    apply();
+    setSettled(prev => new Set(prev).add(key));
+    setFailedSlices(prev => withKey(prev, key, false));
+  }, [provisioned, isAuthenticated, identityKey, readSlice, pushToast]);
+
+  const refreshContributions = useCallback(() => refreshKey('contributions', 'Requests refresh'), [refreshKey]);
+  const refreshCalendar = useCallback(() => refreshKey('calendar', 'Calendar refresh'), [refreshKey]);
+  const refreshHolidays = useCallback(() => refreshKey('holidays', 'Holidays refresh'), [refreshKey]);
+  const refreshSlice = useCallback((slice: DataSlice) => refreshKey(slice, 'Refresh'), [refreshKey]);
 
   const saveEquipment = useCallback(async (payload: Record<string, unknown>) => {
     if (!supabase) throw new Error('Supabase not configured');
@@ -794,6 +622,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return Number(data ?? 0);
   }, []);
 
+  const isLoading = CORE_KEYS.some(k => !settled.has(k));
+  const isSlicePending = [...demanded].some(k => !settled.has(k));
+  const loadFailed = failedSlices.size > 0;
+
   const value = useMemo(() => ({
     divisions, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
@@ -805,7 +637,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     refreshData: loadData,
     saveEquipment,
     identityLinkGaps, setIdentityLink, runIdentityAutolink,
-    error,
+    error, settled, isSlicePending, loadFailed, requestSlices,
   }), [
     divisions, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
@@ -813,7 +645,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     meetingDocs, tickets, ticketResponses, ticketEvents, helpdeskRouting, calendarEvents, holidays,
     importEvents, contributionRequests, dataStewards, refreshContributions, refreshCalendar,
     refreshHolidays, refreshSlice, isLoading, provisioned, loadData, saveEquipment,
-    identityLinkGaps, setIdentityLink, runIdentityAutolink, error,
+    identityLinkGaps, setIdentityLink, runIdentityAutolink, error, settled, isSlicePending, loadFailed, requestSlices,
   ]);
 
   return (
@@ -823,15 +655,60 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useData() {
+/**
+ * The context as one consumer sees it. Reading a lazy field notes its slice in
+ * `touched`; `isLoading` covers the core tables plus the slices this consumer reads.
+ */
+function trackReads(context: DataContextInternal, touched: Set<SeqKey>): DataContextType {
+  const view = { ...context };
+  for (const [field, key] of Object.entries(LAZY_FIELDS) as [keyof typeof LAZY_FIELDS, SeqKey][]) {
+    Object.defineProperty(view, field, {
+      enumerable: true,
+      get: () => { touched.add(key); return context[field]; },
+    });
+  }
+  Object.defineProperty(view, 'isLoading', {
+    enumerable: true,
+    get: () => context.isLoading || [...touched].some(k => !context.settled.has(k)),
+  });
+  return view;
+}
+
+/**
+ * Institute data. A table loads the first time a mounted component reads its
+ * field, so read only what the component shows (and read it conditionally in
+ * chrome that is always mounted).
+ */
+export function useData(): DataContextType {
   const context = useContext(DataContext);
   if (context === undefined) {
     throw new Error('useData must be used within a DataProvider');
   }
-  return context;
+  const [touched] = useState(() => new Set<SeqKey>());
+  const view = useMemo(() => trackReads(context, touched), [context, touched]);
+  // Every render: a field can be read for the first time on any of them.
+  // Layout effect, so the loading state is up before the browser paints.
+  const seenRef = useRef(0);
+  const [, rerender] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs after every render; the size check stops the loop
+  useLayoutEffect(() => {
+    context.requestSlices(touched);
+    // `const { isLoading, tickets } = useData()` reads isLoading before tickets is noted.
+    if (seenRef.current !== touched.size) {
+      seenRef.current = touched.size;
+      if ([...touched].some(k => !context.settled.has(k))) rerender(n => n + 1);
+    }
+  });
+  return view;
 }
 
 /** Non-throwing loading flag for UI primitives that may render outside a DataProvider. */
 export function useDataLoading() {
-  return useContext(DataContext)?.isLoading ?? false;
+  const context = useContext(DataContext);
+  return context ? context.isLoading || context.isSlicePending : false;
+}
+
+/** True when a table failed to load: "nothing here" may be wrong. */
+export function useDataLoadFailed() {
+  return useContext(DataContext)?.loadFailed ?? false;
 }

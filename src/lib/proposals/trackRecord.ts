@@ -1,4 +1,4 @@
-import { personNamesMatch } from '../../utils/analytics';
+import { normalizePersonName } from '../../utils/analytics';
 import { parseCost } from '../../utils/parseCost';
 import type { ProjectInfo } from '../../types';
 import { isCompletedProject } from '../projects/stage';
@@ -29,7 +29,7 @@ function isExtended(extension: string): boolean {
 export function piTrackRecord(projects: ProjectInfo[], piName: string, linked = false): PiTrackRecord | null {
   if (!linked && !piName.trim()) return null;
   const rows: TrackRecordRow[] = projects
-    .filter(p => linked || personNamesMatch(p.PrincipalInvestigator, piName))
+    .filter(p => linked || (!p.piStaffId && normalizePersonName(p.PrincipalInvestigator) === normalizePersonName(piName)))
     .map(p => {
       const sanctioned = parseCost(p.SanctionedCost);
       const utilized = parseCost(p.UtilizedAmount);

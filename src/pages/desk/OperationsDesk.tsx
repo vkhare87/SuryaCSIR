@@ -46,6 +46,7 @@ export default function OperationsDesk() {
   const [forms, setForms] = useState<FormShelfItem[]>([]);
   const [safety, setSafety] = useState<SafetyIncidentRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [myDesks, setMyDesks] = useState<string[]>([]);
   const isAdmin = Boolean(activeRole && ['MasterAdmin', 'SystemAdmin'].includes(activeRole));
@@ -75,8 +76,9 @@ export default function OperationsDesk() {
       setDak(data.dak);
       setForms(data.forms);
       setSafety(data.safety);
+      setReady(true);
     } catch {
-      // Offline/non-Supabase fallback
+      setErr('The desk did not load. Reload the page.');
     }
   }, []);
 
@@ -134,9 +136,10 @@ export default function OperationsDesk() {
         ))}
       </nav>
 
-      {err && <p className="text-xs text-error-crimson">{err}</p>}
+      {err && <p role="alert" className="text-xs text-error-crimson">{err}</p>}
+      {!ready && !err && <p className="text-xs text-text-muted">Loading…</p>}
 
-      {tab === 'shelf' && (
+      {tab === 'shelf' && ready && (
         <FormsShelfPanel
           forms={forms}
           isAdmin={isAdmin}
@@ -186,7 +189,7 @@ export default function OperationsDesk() {
 
           <Card className="p-4 space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Booking Queue</h2>
-            {bookings.length === 0 ? <p className="text-xs text-text-muted">No instrument bookings recorded.</p> : (
+            {bookings.length === 0 ? ready && <p className="text-xs text-text-muted">No instrument bookings recorded.</p> : (
               <ul className="divide-y divide-border text-xs">
                 {bookings.map((b) => (
                   <li key={b.id} className="py-2 flex flex-wrap items-center justify-between gap-2">

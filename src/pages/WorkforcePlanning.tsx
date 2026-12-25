@@ -12,20 +12,20 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 export default function WorkforcePlanning() {
   const { push } = useToast();
   const [workload, setWorkload] = useState<WorkloadRow[]>([]);
-  const [outlook, setOutlook] = useState<OutlookRow[]>([]);
+  const [outlook, setOutlook] = useState<OutlookRow[] | 'failed' | null>(null);
   const [years, setYears] = useState(5);
 
   useEffect(() => { loadWorkload().then(setWorkload).catch(e => push(friendlyError(e), 'error')); }, [push]);
   useEffect(() => {
     let live = true;
-    loadOutlook(years).then(r => { if (live) setOutlook(r); }).catch(e => { if (live) push(friendlyError(e), 'error'); });
+    loadOutlook(years).then(r => { if (live) setOutlook(r); }).catch(e => { if (live) { setOutlook('failed'); push(friendlyError(e), 'error'); } });
     return () => { live = false; };
   }, [years, push]);
 
   // --- 1. Outlook by year: retirements (flag the only holder of an area) and vacancies ---
   const byYear = useMemo(() => {
     const m = new Map<number, OutlookRow[]>();
-    for (const r of outlook) m.set(r.year, [...(m.get(r.year) ?? []), r]);
+    for (const r of Array.isArray(outlook) ? outlook : []) m.set(r.year, [...(m.get(r.year) ?? []), r]);
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
   }, [outlook]);
   const overloaded = useMemo(() => workload.filter(w => w.overload).length, [workload]);
@@ -50,7 +50,9 @@ export default function WorkforcePlanning() {
             {[3, 5, 10].map(y => <option key={y} value={y}>Next {y} years</option>)}
           </select>
         </div>
-        {byYear.length === 0 && <p className="px-5 py-4 text-sm text-text-muted">Nothing in this window.</p>}
+        {byYear.length === 0 && <p className="px-5 py-4 text-sm text-text-muted">
+          {outlook === null ? 'Loading…' : outlook === 'failed' ? 'This list did not load. Reload the page.' : 'Nothing in this window.'}
+        </p>}
         {byYear.map(([year, rs]) => (
           <div key={year} className="px-5 py-3 border-b border-border last:border-0">
             <p className="text-[10px] uppercase tracking-wider text-text-muted mb-1">{year}</p>

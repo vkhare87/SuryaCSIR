@@ -1,12 +1,18 @@
+import { refersToStaff } from '../utils/analytics';
 import type { StaffMember, ProjectInfo, ProjectStaff, DivisionInfo } from '../types';
 
 /** Central client-side joins over the already-loaded useData() arrays.
  *  One source of truth for hover peeks, related-entity rails, and the graph. */
 
-const norm = (s?: string) => (s ?? '').trim().toLowerCase();
+export { refersToStaff };
 
 export function divisionOfStaff(member: StaffMember, divisions: DivisionInfo[]): DivisionInfo | undefined {
   return divisions.find(d => d.divCode === member.Division);
+}
+
+/** ProjectNo is shared by work packages; it decides only when the row has no project link. */
+export function onProject(ps: ProjectStaff, p: ProjectInfo): boolean {
+  return ps.projectId ? ps.projectId === p.ProjectID : ps.ProjectNo === p.ProjectNo;
 }
 
 /** Projects a staff member leads (PI) or is a team member of. */
@@ -15,31 +21,22 @@ export function projectsForStaff(
   projects: ProjectInfo[],
   projectStaff: ProjectStaff[],
 ): ProjectInfo[] {
-  const name = norm(member.Name);
-  const id = norm(member.ID);
-  const led = projects.filter(p => {
-    const pi = norm(p.PrincipalInvestigator);
-    return pi === name || pi === id;
-  });
-  const memberProjectNos = new Set(
-    projectStaff.filter(ps => norm(ps.StaffName) === name).map(ps => ps.ProjectNo),
-  );
-  const onTeam = projects.filter(p => memberProjectNos.has(p.ProjectNo));
-  const seen = new Set<string>();
-  return [...led, ...onTeam].filter(p => (seen.has(p.ProjectID) ? false : (seen.add(p.ProjectID), true)));
+  const led = projects.filter(p => refersToStaff(p.piStaffId, p.PrincipalInvestigator, member));
+  const seats = projectStaff.filter(ps => refersToStaff(ps.staffId, ps.StaffName, member));
+  const onTeam = projects.filter(p => seats.some(ps => onProject(ps, p)));
+  return [...new Set([...led, ...onTeam])];
 }
 
-/** Staff on a project: the PI (resolved to a StaffMember) plus project_staff names. */
+/** Staff on a project: the PI plus the project_staff members. */
 export function teamForProject(
   project: ProjectInfo,
   staff: StaffMember[],
   projectStaff: ProjectStaff[],
 ): StaffMember[] {
-  const names = new Set(
-    projectStaff.filter(ps => ps.ProjectNo === project.ProjectNo).map(ps => norm(ps.StaffName)),
-  );
-  const pi = norm(project.PrincipalInvestigator);
-  return staff.filter(s => names.has(norm(s.Name)) || norm(s.Name) === pi || norm(s.ID) === pi);
+  const seats = projectStaff.filter(ps => onProject(ps, project));
+  return staff.filter(s =>
+    refersToStaff(project.piStaffId, project.PrincipalInvestigator, s)
+    || seats.some(ps => refersToStaff(ps.staffId, ps.StaffName, s)));
 }
 
 export interface GraphNode { id: string; name: string; kind: 'staff' | 'project' | 'division'; val: number; }
@@ -80,53 +77,13 @@ export function buildGraph(
     });
   }
   if (kinds.staff && kinds.project) {
-    // Pre-index PI/member -> projects once instead of O(S * (P + PS)) scans
-    const projectsByPi = new Map<string, ProjectInfo[]>();
-    const projectsByNo = new Map<string, ProjectInfo[]>();
-    for (const p of projects) {
-      const pi = norm(p.PrincipalInvestigator);
-      if (pi) {
-        const list = projectsByPi.get(pi);
-        if (list) list.push(p);
-        else projectsByPi.set(pi, [p]);
-      }
-      if (p.ProjectNo) {
-        const list = projectsByNo.get(p.ProjectNo);
-        if (list) list.push(p);
-        else projectsByNo.set(p.ProjectNo, [p]);
-      }
-    }
-    const projectNosByStaffName = new Map<string, Set<string>>();
-    for (const ps of projectStaff) {
-      const staffName = norm(ps.StaffName);
-      if (!staffName || !ps.ProjectNo) continue;
-      let set = projectNosByStaffName.get(staffName);
-      if (!set) {
-        set = new Set<string>();
-        projectNosByStaffName.set(staffName, set);
-      }
-      set.add(ps.ProjectNo);
-    }
-
+    // ponytail: O(staff × (projects + seats)), about 126 × 200 today; index by staff id if it grows past a few thousand.
     staff.forEach(s => {
-      const seen = new Set<string>();
-      const sName = norm(s.Name);
-      const sId = norm(s.ID);
-      const addProjectLink = (p: ProjectInfo) => {
-        if (seen.has(p.ProjectID)) return;
-        seen.add(p.ProjectID);
-        if (has.has(pid(p))) {
-          links.push({ source: sid(s), target: pid(p) });
-          bump(sid(s));
-          bump(pid(p));
-        }
-      };
-      for (const p of projectsByPi.get(sName) ?? []) addProjectLink(p);
-      if (sId && sId !== sName) {
-        for (const p of projectsByPi.get(sId) ?? []) addProjectLink(p);
-      }
-      for (const pNo of projectNosByStaffName.get(sName) ?? []) {
-        for (const p of projectsByNo.get(pNo) ?? []) addProjectLink(p);
+      for (const p of projectsForStaff(s, projects, projectStaff)) {
+        if (!has.has(pid(p))) continue;
+        links.push({ source: sid(s), target: pid(p) });
+        bump(sid(s));
+        bump(pid(p));
       }
     });
   }

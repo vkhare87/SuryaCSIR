@@ -133,6 +133,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Displays live counts of items waiting on PME (hiding zero-count rows):
     - Submitted proposals awaiting vetting; proposals missing a track; approved/OM-issued proposals ready to sanction.
     - Sanctioned projects awaiting first funds receipt; milestones proposed/done awaiting confirmation.
+    - A milestone keeps every date it had. PME moves the agreed date; the project team reports the date it expects. Both need a reason.
     - Overdue reviews & progress reports; overdue signed minutes; change requests & completion reports awaiting PME action; closed projects ready to archive.
     - Legacy pre-SURYA projects needing opening balances; projects with unrecognized status or missing scheme track.
     - Compliance flags: committee meetings missing COI declarations, technology transfers missing Stage VI papers, and major project instruments with no usage logbook entry in 30 days.
@@ -166,8 +167,9 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Where to find it:** Notification bell in the TopBar.
 - **How it works:**
   - Combines PMS notifications and unified app notifications in one dropdown.
-  - Receives nightly deadline reminders, weekly Monday role metric digests, contribution request handoffs, and review calls.
+  - Receives nightly deadline reminders, weekly Monday role metric digests (numbers outside their normal range come first; the rest are marked as normal or as too new to judge), contribution request handoffs, and review calls.
   - Surfaces interactive **AI suggestions** (such as *"Is this paper yours?"* or *"Confirm expertise: ..."*) with one-click Accept/Dismiss buttons; accepting runs the single allowed action under the user's own identity and logs the outcome.
+  - Every app notice has a dismiss button. The Control Plane health tab shows, per rule and rule version, how many notices were sent, never opened and dismissed in 90 days.
 
 ---
 
@@ -205,7 +207,8 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `HRAdmin`, `MasterAdmin`.
 - **Where to find it:** `/staff/planning`
 - **How it works:**
-  - **Leaving soon — handover (6 / 12 / 24 months):** `leaving_staff()` lists people retiring (DOB + 60) or with a dated transfer/deputation, with a count of what each holds; opening a row runs `staff_handover()` — instruments owned or in charge of, running projects as PI, PhD students, open action items, committee seats, open proposals, assigned helpdesk tickets and data-steward duties, each linked. Both are invoker functions, so RLS decides what the caller sees.
+  - **Leaving soon — checklist (6 / 12 / 24 months):** `leavers()` puts retirements (DOB + 60), dated transfers/deputations, contract ends and project engagement ends on one list, with what is left to hand over and how far the no-dues clearance is. Opening a row names the desks still to sign and runs `staff_handover()` — instruments owned or in charge of, running projects as PI, PhD students, open action items, committee seats, open proposals, assigned helpdesk tickets and data-steward duties, each linked. Contract and project staff have no staff record, so their row says "Check by hand". RLS decides what the caller sees.
+  - **Contract notice at 180 days:** `contract_notice_sweep()` tells HR, MasterAdmin and the division head — and project staff with a linked login — with the open posts that carry the same designation. The 60-day reminder stays.
   - **Retirements & Vacancies Outlook (3 / 5 / 10 years):** Groups upcoming retirements and vacant posts by year and flags when a retiring scientist is the sole holder of a core area.
   - **Workload View:** Summarizes active projects and workload per scientist, highlighting overloaded and idle capacity.
 

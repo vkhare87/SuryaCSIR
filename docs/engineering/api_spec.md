@@ -308,6 +308,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `project_milestone_add` | `p_project_id text, p_title text, p_target_date date` | `uuid` | Office (`→ PLANNED`) or PI (`→ PROPOSED`) |
 | `project_milestone_report` | `p_id uuid, p_achieved_on date, p_note text, p_document_id uuid` | `void` | PI or co-PI. `PLANNED → REPORTED`, requires `milestone_evidence` |
 | `project_milestone_decide` | `p_id uuid, p_decision text, p_note text` | `void` | Office. `ACCEPT` (`→ PLANNED`), `CONFIRM` (`→ ACHIEVED`), `RETURN` (`→ PLANNED`), `DROP` |
+| `project_milestone_set_date` | `p_id uuid, p_date date, p_reason text` | `text` (`TARGET` \| `FORECAST`) | Office moves the agreed date of an open milestone. PI or co-PI moves a `PROPOSED` one; on a `PLANNED` one it records a forecast and `target_date` stays. Reason required |
 | `project_link_output` | `p_kind text, p_output_id text, p_project_id text` | `void` | PME, MasterAdmin, or PI. Links/unlinks `publication` (`scientific_outputs`), `patent` (`ip_intelligence`), or `instrument` (`equipment`) |
 | `project_set_lens` | `p_project_id text, p_theme_code text, p_trl_target integer, p_trl_reached integer` | `void` | PME, MasterAdmin, or PI. Updates domain theme (`01`–`09`) & TRL (`1`–`9`) |
 
@@ -422,7 +423,8 @@ Client wrappers in `src/lib/people/api.ts` and `src/lib/recruitment/drives.ts`:
 | `metric_value` | `p_key text, p_scope jsonb = '{}'` | `numeric` | Invoker. Dispatches strictly via `metrics.fn` registry (called by scorecard & Ask SURYA `metric`) |
 | `metric_table` | — | `TABLE(metric_key, division, value)` | Invoker. Returns all 12 metrics institute-wide (`division NULL`) and per division |
 | `metric_snapshot_run` | `p_as_on date = NULL` | `integer` | Cron (`service_role`) or MasterAdmin. Freezes daily `metric_snapshots` with `ON CONFLICT DO NOTHING` |
-| `metric_digest_run` | — | `integer` | Cron (`service_role`) / authorized caller. Sends weekly `metric-digest` notifications |
+| `metric_digest_run` | — | `integer` | Cron (`service_role`) / authorized caller. Sends weekly `metric-digest` notifications. Names numbers outside their normal range first; under 12 months of history it says "History too short to judge" |
+| `metric_normal_range` | `p_key text, p_scope jsonb` | `(points, low, high)` | Invoker. Last value of each of the last 24 months: mean ± 2.66 × average month-to-month move |
 
 ## B.8 Helpdesk
 
@@ -444,6 +446,8 @@ Client-side validation (`missingTicketFields`) requires non-empty `category`, `s
 
 | Function | Parameters | Returns | Authorization + effect |
 |---|---|---|---|
+| `leavers` | `p_months integer = 12` | `(ref, staff_id, name, designation, division, leaving_on, reason, items, no_dues, desks_pending)` | Invoker, so RLS decides. Retirements, dated transfers, contract and engagement ends on one list. `items` is NULL when there is no staff record (`20261225000004`) |
+| `contract_notice_sweep` | — | `integer` | Cron (`service_role`). Contract or engagement ends in 61–180 days, with matching open posts (`20261225000004`) |
 | `unlock_meeting_minutes` | `p_meeting_id uuid` | `void` | Chair/secretary/admin. Reopens finalized minutes for editing |
 | `coi_declare` | `p_meeting_id uuid, p_format text, p_note text` | `uuid` | Committee member, chair, or convener. Records `F1` or `F2` (note required on `F2`) until chair decides |
 | `coi_chair_decide` | `p_id uuid, p_decision text` | `void` | Committee chair (not on own declaration). Decides `F2`: `CONTINUE` \| `RECUSE` |
@@ -473,6 +477,7 @@ Client wrappers in `src/lib/contributions/api.ts` and `src/lib/notifications/not
 | `contribution_request_act` | `p_id uuid, p_action text, p_note text, p_target uuid, p_response jsonb` | `text` (new status) | Assignee, delegate, or reviewer (`contribution_is_reviewer`); row-locked `FOR UPDATE`; validates state transition ([system_design.md §4.8](system_design.md#48-contribution-request--contribution_requestsstatus)) |
 | `data_steward_set` | `p_domain text, p_division text, p_user uuid, p_kind text, p_cadence integer` | `uuid` | Admin. Upserts `(domain, division_code, user_id)` (`p_kind` defaults `steward`, `p_cadence` 90) |
 | `data_steward_remove` | `p_id uuid` | `void` | Admin |
+| `notification_rule_report` | `p_days integer = 90` | `(kind, rule_version, sent, unopened, dismissed, dismiss_pct)` | MasterAdmin or SystemAdmin. Counts only |
 | `notification_accept` | `p_id uuid` | `text` (link) | Notification owner. Marks `accepted`, executes whitelisted action (`identity_link` → `identity_set_link`, `expertise_confirm` → `staff_expertise`, `open`), logs to `ai_action_log` |
 | `ai_suggest_sweep` | — | `integer` | Cron (`service_role`) or MasterAdmin. Emits daily identity-link and expertise confirmation suggestions (`notifications`) |
 

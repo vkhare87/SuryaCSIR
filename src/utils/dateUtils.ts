@@ -92,25 +92,6 @@ export function getYearsInGrade(doapp: string | null | undefined): number | null
   return Math.floor(diffInDays(new Date(), appointed) / 365.25);
 }
 
-/**
- * Returns true if the staff member's name matches an author string.
- * A blank name on either side matches nothing: '' is a substring of every
- * name, so an empty supervisor or author would otherwise match everyone.
- */
-export function staffNameMatchesAuthor(staffName: string, author: string): boolean {
-  const n = staffName.toLowerCase().trim();
-  const a = author.toLowerCase().trim();
-  if (!n || !a) return false;
-  return a.includes(n) || n.includes(a);
-}
-
-/**
- * Returns true if the staff member's name matches a supervisor string.
- */
-export function staffNameMatchesSupervisor(staffName: string, supervisor: string): boolean {
-  return staffNameMatchesAuthor(staffName, supervisor);
-}
-
 /** --- Instrument / AMC utilities --- */
 
 export type AmcStatus = 'expired' | 'expiring' | 'ok' | 'none';
@@ -170,8 +151,7 @@ export function findStaffByName<T extends StaffLike>(staffList: T[], rawName?: s
   if (!rawName) return null;
   const clean = (n: string) => n.toLowerCase().replace(/^(dr\.|sh\.|shri|smt\.)\s+/i, '').trim();
   const cleaned = clean(rawName);
-  return staffList.find(s => {
-    const sc = clean(s.Name);
-    return sc === cleaned || sc.includes(cleaned) || cleaned.includes(sc);
-  }) ?? null;
+  // Whole name, one person: a part-name or a namesake would show the wrong contact.
+  const matches = staffList.filter(s => clean(s.Name) === cleaned);
+  return matches.length === 1 ? matches[0] : null;
 }

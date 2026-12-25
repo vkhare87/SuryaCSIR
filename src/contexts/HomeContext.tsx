@@ -22,7 +22,7 @@ import type {
   WorkPriority,
 } from '../lib/home/stage3Api';
 import { homeSnoozeTomorrow, listSnoozedKeys } from '../lib/home/stage3Api';
-import type { StaffMember } from '../types';
+import type { ActionItem, StaffMember } from '../types';
 import type { ClosureItem, DueSlot, MyChangeStep, ProjectMilestone } from '../types/projectFile';
 
 export interface ReportTimerRow {
@@ -139,9 +139,12 @@ function localIsoDate(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+const NO_ACTION_ITEMS: ActionItem[] = [];
+
 export function HomeProvider({ children }: { children: ReactNode }) {
   const { user, activeRole } = useAuth();
-  const { staff, actionItems, tickets, contractStaff, contributionRequests, dataStewards } = useData();
+  const data = useData();
+  const { staff, tickets, contractStaff, contributionRequests, dataStewards } = data;
   const { reports, evaluations } = usePMS();
   const { proposals } = useProposals();
   const { reports: progressReports } = useProjectReports();
@@ -150,6 +153,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? '';
 
   const [activated, setActivated] = useState(false);
+  // Mounted on every page; committee tables load only once the home screen opens.
+  const actionItems = activated ? data.actionItems : NO_ACTION_ITEMS;
   const [loading, setLoading] = useState(false);
   const [dueSlots, setDueSlots] = useState<DueSlot[]>([]);
   const [changeSteps, setChangeSteps] = useState<MyChangeStep[]>([]);

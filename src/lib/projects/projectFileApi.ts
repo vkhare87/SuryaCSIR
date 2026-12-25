@@ -33,7 +33,7 @@ const pickFields = (x: any): CompletionFields => ({
 /** The ledger, plan and history of one project. Tables from 20261111000001/2; empty until applied. */
 export async function loadProjectFile(projectId: string): Promise<ProjectFile> {
   const c = client();
-  const [b, r, e, m, d, ev, sl, cr, pc, isPiRes, isPartyRes] = await Promise.all([
+  const [b, r, e, m, d, ev, sl, cr, pc, isPiRes, isPartyRes, md] = await Promise.all([
     c.from('project_budget_lines').select('*').eq('project_id', projectId).order('fiscal_year'),
     c.from('project_fund_receipts').select('*').eq('project_id', projectId).order('received_on').order('recorded_at'),
     c.from('project_expenditure').select('*').eq('project_id', projectId).order('fiscal_year').order('recorded_at'),
@@ -45,6 +45,7 @@ export async function loadProjectFile(projectId: string): Promise<ProjectFile> {
     c.from('project_completion_reports').select('*, project_completion_steps(*)').eq('project_id', projectId),
     typeof c.rpc === 'function' ? c.rpc('project_caller_is_pi', { p_project_id: projectId }) : Promise.resolve({ data: null, error: null }),
     typeof c.rpc === 'function' ? c.rpc('project_caller_is_party', { p_project_id: projectId }) : Promise.resolve({ data: null, error: null }),
+    c.from('project_milestone_forecasts').select('*, project_milestones!inner(project_id)').eq('project_milestones.project_id', projectId).order('created_at'),
   ]);
   const report = (pc.data ?? [])[0] as any;
   const pcsRows = report
@@ -80,6 +81,9 @@ export async function loadProjectFile(projectId: string): Promise<ProjectFile> {
     milestones: (m.data ?? []).map((x: any): ProjectMilestone => ({
       id: x.id, title: x.title, targetDate: x.target_date, status: x.status, achievedOn: x.achieved_on,
       reportNote: x.report_note, documentId: x.document_id, decisionNote: x.decision_note,
+      dates: (md.data ?? []).filter((f: any) => f.milestone_id === x.id).map((f: any) => ({
+        id: f.id, date: f.forecast_date, reportedOn: f.reported_on, reason: f.reason ?? '', source: f.source,
+      })),
     })),
     documents: (d.data ?? []).map((x: any): ProjectDocument => ({
       id: x.id, docType: x.doc_type, storagePath: x.storage_path, fileName: x.file_name, uploadedAt: x.uploaded_at,
@@ -174,6 +178,11 @@ export function addMilestone(projectId: string, title: string, targetDate: strin
 
 export function reportMilestone(id: string, achievedOn: string, note: string, documentId: string) {
   return rpc('project_milestone_report', { p_id: id, p_achieved_on: achievedOn, p_note: note, p_document_id: documentId });
+}
+
+/** PME, or the team on its own proposal, moves the date; on an accepted milestone the team records a forecast. */
+export function setMilestoneDate(id: string, date: string, reason: string) {
+  return rpc('project_milestone_set_date', { p_id: id, p_date: date, p_reason: reason });
 }
 
 export type MilestoneDecision = 'ACCEPT' | 'CONFIRM' | 'RETURN' | 'DROP';
