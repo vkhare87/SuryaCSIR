@@ -137,9 +137,14 @@ export async function createSignedUrl(
     return null;
   }
 
-  const path = storagePath.split('/').map(encodeURIComponent).join('/');
+  const segments = storagePath.split('/');
+  if (segments.length === 0 || segments.some((s) => !s || s === '.' || s === '..')) {
+    return null;
+  }
+  const safeBucket = encodeURIComponent(bucket);
+  const path = segments.map(encodeURIComponent).join('/');
   try {
-    const res = await fetch(`${base}/storage/v1/object/sign/${bucket}/${path}`, {
+    const res = await fetch(`${base}/storage/v1/object/sign/${safeBucket}/${path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -147,6 +152,7 @@ export async function createSignedUrl(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ expiresIn }),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { signedURL?: string };

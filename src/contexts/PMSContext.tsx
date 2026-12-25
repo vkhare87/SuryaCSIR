@@ -202,6 +202,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         fetchAll(supabase.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).order('id')),
       ]);
       if (!isCurrent()) return;
+      const firstErr = cycleRes.error ?? reportRes.error ?? evalRes.error ?? notifRes.error ?? appNotifRes.error;
+      if (firstErr) throw firstErr;
 
       const nextCycles = cycleRes.data ? cycleRes.data.map(mapCycleRow) : [];
       const cycleById = new Map(nextCycles.map(c => [c.id, c]));
@@ -221,6 +223,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         fetchAll(supabase.from('pms_representations').select('*').order('submitted_at', { ascending: false }).order('id')),
       ]);
       if (!isCurrent()) return;
+      const secondErr = committeeRes.error ?? empoweredRes.error ?? grievanceRes.error ?? reprRes.error;
+      if (secondErr) throw secondErr;
 
       setCommittees(committeeRes.data ? committeeRes.data.map(row => ({
         ...mapCommitteeRow(row as Record<string, unknown>),
@@ -382,6 +386,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       supabase.from('pms_awp_activities').select('*').eq('report_id', reportId).order('created_at'),
     ]);
     if (reportRes.error) throw reportRes.error;
+    if (sectionsRes.error) throw sectionsRes.error;
+    if (annexuresRes.error) throw annexuresRes.error;
+    if (awpRes.error) throw awpRes.error;
     const report = {
       ...mapReportRow(reportRes.data as Record<string, unknown>),
       cycle: reportRes.data.appraisal_cycles
@@ -450,7 +457,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
 
   const uploadSignature = useCallback(async (reportId: string, file: File): Promise<string> => {
     if (!supabase) throw new Error('Supabase not provisioned');
-    const path = `${reportId}/signature_${Date.now()}.${file.name.split('.').pop()}`;
+    const rawExt = file.name.includes('.') ? file.name.split('.').pop() ?? 'png' : 'png';
+    const ext = rawExt.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10) || 'png';
+    const path = `${reportId}/signature_${Date.now()}.${ext}`;
     const { error: err } = await supabase.storage.from('signatures').upload(path, file, { upsert: true });
     if (err) throw err;
     const { error: updateErr } = await supabase
@@ -463,7 +472,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
 
   const uploadAnnexure = useCallback(async (reportId: string, file: File): Promise<PMSAnnexure> => {
     if (!supabase) throw new Error('Supabase not provisioned');
-    const path = `${reportId}/${Date.now()}_${file.name}`;
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'file';
+    const path = `${reportId}/${Date.now()}_${safeName}`;
     const { error: uploadErr } = await supabase.storage.from('annexures').upload(path, file);
     if (uploadErr) throw uploadErr;
     const { data: row, error: dbErr } = await supabase
@@ -539,7 +549,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const recordNonSubmission = useCallback(async (reportId: string, certificate: File): Promise<void> => {
     if (!supabase) throw new Error('Supabase not provisioned');
     ensureUser(user);
-    const path = `${reportId}/non_submission_${Date.now()}_${certificate.name}`;
+    const safeName = certificate.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'certificate';
+    const path = `${reportId}/non_submission_${Date.now()}_${safeName}`;
     const { error: uploadErr } = await supabase.storage.from('annexures').upload(path, certificate);
     if (uploadErr) throw uploadErr;
     const { error: err } = await supabase.rpc('pms_record_non_submission', {

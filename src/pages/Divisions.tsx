@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { Card, Badge } from '../components/ui/Cards';
@@ -18,7 +18,7 @@ const DivisionsAnalytics = lazy(() => import('./DivisionsAnalytics'));
 import clsx from 'clsx';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useCanEdit } from '../lib/permissions/canEdit';
-import { DivisionFormModal } from '../components/DivisionFormModal';
+const DivisionFormModal = lazy(() => import('../components/DivisionFormModal').then((m) => ({ default: m.DivisionFormModal })));
 import { buildDossier } from '../lib/divisions/dossier';
 import { equipmentStatusClass } from '../utils/equipmentStatus';
 import { ENTITY_META } from '../lib/entities';
@@ -36,8 +36,16 @@ export default function Divisions() {
   } = useData();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchParams] = useSearchParams();
-  const [selectedDivCode, setSelectedDivCode] = useState<string | null>(searchParams.get('div'));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedDivCode = searchParams.get('div');
+  const setSelectedDivCode = useCallback((divCode: string | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!divCode) next.delete('div');
+      else next.set('div', divCode);
+      return next;
+    });
+  }, [setSearchParams]);
   const canEdit = useCanEdit('hr');
   const [editTarget, setEditTarget] = useState<DivisionInfo | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -727,18 +735,22 @@ export default function Divisions() {
 
       </div>
 
-      {canEdit && (
-        <>
-          <DivisionFormModal
-            isOpen={showCreate}
-            onClose={() => setShowCreate(false)}
-          />
-          <DivisionFormModal
-            isOpen={!!editTarget}
-            onClose={() => setEditTarget(null)}
-            division={editTarget}
-          />
-        </>
+      {canEdit && (showCreate || editTarget !== null) && (
+        <Suspense fallback={null}>
+          {showCreate && (
+            <DivisionFormModal
+              isOpen={showCreate}
+              onClose={() => setShowCreate(false)}
+            />
+          )}
+          {editTarget !== null && (
+            <DivisionFormModal
+              isOpen={!!editTarget}
+              onClose={() => setEditTarget(null)}
+              division={editTarget}
+            />
+          )}
+        </Suspense>
       )}
     </div>
   );

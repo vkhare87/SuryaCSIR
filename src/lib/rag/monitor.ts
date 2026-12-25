@@ -1,4 +1,5 @@
 import { supabase } from '../../utils/supabaseClient';
+import { sanitizeCsvCell } from '../../utils/csvSanitize';
 
 export type IngestStatus = 'pending' | 'processing' | 'indexed' | 'failed' | 'skipped';
 
@@ -148,11 +149,11 @@ export function computeTraceability(
  * with correct encoding. Fields with " , \n or \r are quoted; " doubles. */
 export function toCsv(headers: string[], rows: (string | number | null)[][]): string {
   const field = (v: string | number | null): string => {
-    const s = v == null ? '' : String(v);
+    const s = sanitizeCsvCell(v);
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [headers, ...rows].map((r) => r.map(field).join(','));
-  return '﻿' + lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 export function percentile(values: number[], p: number): number | null {

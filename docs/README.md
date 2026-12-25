@@ -15,7 +15,8 @@ The verified reference. If code and one of these disagree, that is a bug in the 
 | [architecture_addendum.md](engineering/architecture_addendum.md) | Architecture — principles, layers, folder map, frontend/AI/worker/event layers, DI, config, security, observability, extension points |
 | [system_design.md](engineering/system_design.md) | Runtime — request flows, ingestion pipelines, every state machine, deployment, failure recovery, scaling limits |
 | [api_spec.md](engineering/api_spec.md) | All three API surfaces — PostgREST, every RPC signature, the Ask SURYA HTTP endpoints, DTOs and validation |
-| [database_design.md](engineering/database_design.md) | All 169 tables (121 in the 8-file 2026-11-21 baseline, 48 added since), baseline's 8 views, 310 functions, 301 policies, ER diagrams, indexes, migration strategy, retention |
+| [database_design.md](engineering/database_design.md) | All 178 tables (121 in the 8-file 2026-11-21 baseline, 57 added since), 8 views, 418+ functions, 400+ policies, ER diagrams, indexes, migration strategy, retention |
+| [security.md](engineering/security.md) | Security architecture, threat model, RLS/RPC invariants, transport/secret controls, and incident response runbook |
 | [development_guide.md](engineering/development_guide.md) | Setup, branching, testing workflow, commit conventions, PR checklist, Definition of Done, debugging. **Also serves as the contributing guide** |
 | [coding_standards.md](engineering/coding_standards.md) | TypeScript, React, Python and SQL conventions; naming; exception design; DI patterns; logging |
 | [STACK.md](engineering/STACK.md) | Versions and dependencies |
@@ -32,7 +33,7 @@ session) and [../DESIGN.md](../DESIGN.md) (**read before any visual change**).
 |---|---|
 | [ROADMAP.md](roadmap/ROADMAP.md) | **Start here.** 20 work packages merged from every proposal in the repo, grouped so related items are taken up together. No dates, no committed order |
 | [EXECUTION-PLAN.md](roadmap/EXECUTION-PLAN.md) | **Ordered build checklist (Stages 0–8).** Consolidated, dependency-ordered execution guide of all remaining unfinished work (current as of `2026-11-21`); point new Gemini threads here to execute step by step |
-| [ANALYTICS-APP-UX-REVIEW.md](roadmap/ANALYTICS-APP-UX-REVIEW.md) · [UX-ANALYTICS-IMPLEMENTATION-PLAN.md](roadmap/UX-ANALYTICS-IMPLEMENTATION-PLAN.md) · [SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md](roadmap/SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md) | UX review, its implementation plan, and the operating-model overhaul plan |
+| [ANALYTICS-APP-UX-REVIEW.md](roadmap/ANALYTICS-APP-UX-REVIEW.md) · [UX-ANALYTICS-IMPLEMENTATION-PLAN.md](roadmap/UX-ANALYTICS-IMPLEMENTATION-PLAN.md) · [UI-NAVIGATION-PERFORMANCE-PLAN.md](roadmap/UI-NAVIGATION-PERFORMANCE-PLAN.md) · [SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md](roadmap/SURYA-OPERATING-MODEL-OVERHAUL-PLAN.md) | UX review, phase-wise UI/navigation/performance plan, and operating-model overhaul plan |
 | [VISION-ARCHITECTURE.md](roadmap/VISION-ARCHITECTURE.md) | The north star — the institute record spine, four pillars, permanent document |
 | [sources/](roadmap/sources/) | The original proposal briefs the roadmap merges. Hand one of these to an implementation session; the roadmap tells you *which* |
 
@@ -42,6 +43,8 @@ session) and [../DESIGN.md](../DESIGN.md) (**read before any visual change**).
 
 | Doc | Owns |
 |---|---|
+| [USER-MANUAL.md](operations/USER-MANUAL.md) | Role-based end-user operational manual for Scientists, PIs, Project Staff, HODs, PME, and Admins |
+| [PRODUCTION-CERTIFICATION-GUIDE.md](operations/PRODUCTION-CERTIFICATION-GUIDE.md) | Step-by-step release & staging certification runbook to advance SURYA from 89.5% to 92%+ and 95%+ |
 | [RAG-SETUP-TUTORIAL.md](operations/RAG-SETUP-TUTORIAL.md) | The AI stack from zero to a cited answer |
 | [EVALUATION-PROTOCOL.md](operations/EVALUATION-PROTOCOL.md) | Baseline measurement and the validation logbook |
 | [LIVE-BASELINE-SWITCH.md](operations/LIVE-BASELINE-SWITCH.md) | Moving the live project onto the 2026-11-21 migration baseline: history repair, push, checks, known drift |

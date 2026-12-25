@@ -9,6 +9,7 @@ import { useHome } from '../../contexts/HomeContext';
 import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
 import { ExplainButton } from '../../components/ExplainButton';
 import { DivisionPeopleBlock } from '../../components/home/leaders/DivisionPeopleBlock';
@@ -211,6 +212,8 @@ export function HoDView() {
 
           {/* SH3: Do first (priorities pinned by Director) */}
           <DoFirstStrip />
+
+          <InstituteSummaryStrip />
 
           {/* Waiting on your decision — oldest first, single terracotta CTA */}
           <Card className="p-5 space-y-3">

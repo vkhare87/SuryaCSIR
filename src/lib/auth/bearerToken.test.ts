@@ -9,7 +9,12 @@ const { auth } = vi.hoisted(() => ({
 }));
 vi.mock('../../utils/supabaseClient', () => ({ supabase: { auth } }));
 
-const STORED = 'stored-token';
+const b64u = (obj: object) =>
+  btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const makeJwt = (expSec: number) =>
+  `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ sub: 'u-1', role: 'authenticated', exp: expSec })}.sig`;
+
+let STORED = '';
 
 // gotrue's persisted session, as storedToken() finds it: an own enumerable key.
 function fakeStorage(entries: Record<string, string>) {
@@ -21,8 +26,10 @@ function fakeStorage(entries: Record<string, string>) {
 beforeEach(() => {
   vi.resetModules();
   auth.listeners = [];
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  STORED = makeJwt(exp);
   vi.stubGlobal('localStorage', fakeStorage({
-    'sb-proj-auth-token': JSON.stringify({ access_token: STORED, expires_at: Date.now() / 1000 + 3600 }),
+    'sb-proj-auth-token': JSON.stringify({ access_token: STORED, expires_at: exp }),
   }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

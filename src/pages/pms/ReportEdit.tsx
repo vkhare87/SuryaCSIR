@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePMS } from '../../contexts/PMSContext';
 import { ReportWizard } from '../../components/pms/ReportWizard';
@@ -6,6 +6,7 @@ import { Part1Panel } from '../../components/pms/Part1Panel';
 import { ReportItemsPanel } from '../../components/pms/ReportItemsPanel';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { StageStepper, type StepperStep } from '../../components/ui/StageStepper';
 import { isPastSelfAppraisalDeadline } from '../../lib/pms/deadlines';
 import type { PMSReport, PMSReportSection, PMSAnnexure, PMSAWPActivity } from '../../types/pms';
 
@@ -33,6 +34,23 @@ export default function ReportEdit() {
       .finally(() => setLoading(false));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const steps = useMemo<StepperStep[]>(() => {
+    if (!report) return [];
+    const part1Done = Boolean(report.periodFrom && report.periodTo && report.dutyDays != null);
+    const recordsDone = report.awpActivities.length > 0;
+    const sectionsDone = report.sections.some((s) => Object.keys(s.data ?? {}).length > 0);
+    const annexuresDone = report.annexures.length > 0;
+    const submitDone = report.status !== 'DRAFT';
+
+    return [
+      { key: 'part1', label: 'Period & Duty', state: part1Done ? 'done' : 'current' },
+      { key: 'records', label: 'AWP & Records', state: recordsDone ? 'done' : part1Done ? 'current' : 'upcoming' },
+      { key: 'sections', label: 'Questionnaire', state: sectionsDone ? 'done' : recordsDone ? 'current' : 'upcoming' },
+      { key: 'annexures', label: 'Annexures', state: annexuresDone ? 'done' : sectionsDone ? 'current' : 'upcoming' },
+      { key: 'submit', label: 'Sign & Submit', state: submitDone ? 'done' : (Boolean(report.signatureUrl) || sectionsDone) ? 'current' : 'upcoming' },
+    ];
+  }, [report]);
+
   if (loading) return <Skeleton className="h-40 w-full" />;
   if (!report) return null;
 
@@ -52,6 +70,7 @@ export default function ReportEdit() {
           </span>
         )}
       </div>
+      {steps.length > 0 && <StageStepper steps={steps} />}
       {cycleOpen && cycle && isPastSelfAppraisalDeadline(cycle) && (
         <p role="status" className="text-sm text-badge-warning-fg bg-badge-warning-bg px-3 py-2 rounded-lg">
           The May 15 deadline has passed. You can fill in your report, but you can submit it only if the Director condones the delay.

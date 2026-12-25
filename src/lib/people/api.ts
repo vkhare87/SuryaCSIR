@@ -108,3 +108,99 @@ export const loadLegacyPending = () => rpc<LegacyPending[]>('project_staff_legac
 export const linkLegacy = (legacyIds: string[], personId: string | null = null) =>
   rpc<string>('project_staff_link_legacy', { p_legacy_ids: legacyIds, p_person_id: personId });
 export const backfillLegacy = () => rpc<number>('project_staff_backfill');
+
+// --- Sanctioned project positions, contract extensions & work reports (20261215000001) ---
+export interface SanctionedProjectPosition {
+  id: string;
+  project_id: string;
+  position_code: string;
+  sanctioned_count: number;
+  monthly_emoluments: number | null;
+  valid_from: string | null;
+  valid_to: string | null;
+  sanction_ref: string | null;
+}
+
+export const loadSanctionedPositions = (projectId?: string) => {
+  const q = client().from('project_sanctioned_positions').select('*').order('position_code');
+  return rows<SanctionedProjectPosition>(projectId ? q.eq('project_id', projectId) : q);
+};
+
+export const saveSanctionedPosition = (p: {
+  projectId: string;
+  positionCode: string;
+  sanctionedCount: number;
+  monthlyEmoluments?: number | null;
+  validFrom?: string | null;
+  validTo?: string | null;
+  sanctionRef?: string | null;
+}) =>
+  rpc<string>('project_sanctioned_position_save', {
+    p_project_id: p.projectId,
+    p_position_code: p.positionCode,
+    p_sanctioned_count: p.sanctionedCount,
+    p_monthly_emoluments: p.monthlyEmoluments ?? null,
+    p_valid_from: p.validFrom || null,
+    p_valid_to: p.validTo || null,
+    p_sanction_ref: p.sanctionRef || null,
+  });
+
+export const extendEngagement = (engagementId: string, newToOn: string, orderRef: string, notes = '') =>
+  rpc<string>('project_engagement_extend', {
+    p_engagement_id: engagementId,
+    p_new_to_on: newToOn,
+    p_order_ref: orderRef,
+    p_notes: notes,
+  });
+
+export type WorkReportStatus = 'DRAFT' | 'SUBMITTED' | 'REVIEWED' | 'REVISION_REQUESTED';
+
+export interface ProjectStaffWorkReport {
+  id: string;
+  engagement_id: string;
+  project_id: string;
+  person_id: string;
+  submitted_by: string;
+  period_label: string;
+  period_from: string;
+  period_to: string;
+  summary: string;
+  deliverables: string;
+  blockers: string;
+  status: WorkReportStatus;
+  pi_remarks: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+}
+
+export const loadWorkReports = (engagementId?: string) => {
+  const q = client().from('project_staff_work_reports').select('*').order('period_from', { ascending: false });
+  return rows<ProjectStaffWorkReport>(engagementId ? q.eq('engagement_id', engagementId) : q);
+};
+
+export const saveWorkReport = (r: {
+  engagementId: string;
+  periodLabel: string;
+  periodFrom: string;
+  periodTo: string;
+  summary: string;
+  deliverables?: string;
+  blockers?: string;
+  reportId?: string | null;
+}) =>
+  rpc<string>('project_staff_work_report_upsert', {
+    p_engagement_id: r.engagementId,
+    p_period_label: r.periodLabel,
+    p_period_from: r.periodFrom,
+    p_period_to: r.periodTo,
+    p_summary: r.summary,
+    p_deliverables: r.deliverables ?? '',
+    p_blockers: r.blockers ?? '',
+    p_report_id: r.reportId ?? null,
+  });
+
+export const submitWorkReport = (reportId: string) =>
+  rpc('project_staff_work_report_submit', { p_report_id: reportId });
+
+export const reviewWorkReport = (reportId: string, decision: 'REVIEWED' | 'REVISION_REQUESTED', remarks = '') =>
+  rpc('project_staff_work_report_review', { p_report_id: reportId, p_decision: decision, p_remarks: remarks });

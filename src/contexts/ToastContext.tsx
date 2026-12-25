@@ -56,13 +56,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-sm">
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        data-toast-region="true"
+        className="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-sm"
+      >
         {toasts.map((t) => {
           const { bg, icon: Icon } = KIND_STYLES[t.kind];
           return (
             <div
               key={t.id}
-              role="status"
+              role={t.kind === 'error' ? 'alert' : 'status'}
+              aria-live={t.kind === 'error' ? 'assertive' : 'polite'}
               className={clsx(
                 'flex items-start gap-2 px-3 py-2 rounded-md shadow-lg text-sm',
                 bg

@@ -111,7 +111,7 @@ describe('AuthContext', () => {
     expect(fromCalls('user_profiles')).toBe(1);
   });
 
-  it('keeps the same user object when SIGNED_IN repeats with unchanged roles', async () => {
+  it('keeps the same user object and skips redundant role refetch when SIGNED_IN repeats for the active user', async () => {
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     const first = result.current.user;
@@ -119,7 +119,7 @@ describe('AuthContext', () => {
       fire('SIGNED_IN', session);
       await new Promise(r => setTimeout(r, 10));
     });
-    await waitFor(() => expect(fromCalls('user_roles')).toBe(2));
+    expect(fromCalls('user_roles')).toBe(1);
     expect(result.current.user).toBe(first);
   });
 

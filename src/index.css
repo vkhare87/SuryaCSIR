@@ -340,3 +340,34 @@ table.ledger tbody tr:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Official CSIR office-order & dossier print formatting */
+@media print {
+  aside,
+  header,
+  nav,
+  [data-toast-region],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  table,
+  tr,
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

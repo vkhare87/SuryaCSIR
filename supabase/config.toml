@@ -30,8 +30,10 @@ extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
+# Below Linux's ephemeral port range (32768-60999) to avoid ubuntu-26.04 CI
+# flakes like "54322: address already in use" (run 50810426986).
+port = 15432
+shadow_port = 15430
 # Must match the live project, or the local stack validates migrations against
 # a different Postgres than production runs. The linked project (SuryaCC,
 # ref zorujjeeigrkiitkdely) reports 17.6.1 — see supabase/.temp/postgres-version.

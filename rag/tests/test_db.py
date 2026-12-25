@@ -280,3 +280,80 @@ def test_save_pages_uses_atomic_rpc_when_supported():
         "rag_replace_doc_pages",
         {"p_document_id": "d1", "p_pages": [{"page": 1, "text": "one"}, {"page": 2, "text": "two"}]},
     )]
+
+
+def test_claim_pending_prefers_atomic_rpc():
+    from types import SimpleNamespace
+    from db import SupabaseDB, MAX_INGEST_ATTEMPTS
+
+    rpc_calls = []
+
+    class _RpcClient:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def rpc(self, fn, args):
+            rpc_calls.append((fn, args))
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=self._rows)
+
+    sb = SupabaseDB.__new__(SupabaseDB)
+    sb.c = _RpcClient([{
+        "id": "doc-1", "storage_bucket": "documents", "storage_path": "a/doc.pdf",
+        "mime_type": "application/pdf", "title": "Doc 1",
+    }])
+    claimed = sb.claim_pending()
+    assert claimed is not None and claimed.id == "doc-1"
+    assert rpc_calls == [("rag_claim_next_document", {"p_max_attempts": MAX_INGEST_ATTEMPTS})]
+
+    sb.c = _RpcClient([])
+    assert sb.claim_pending() is None
+
+
+def test_concurrent_workers_never_claim_same_document():
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+    from db import SupabaseDB
+
+    lock = threading.Lock()
+    queue = [
+        {"id": f"doc-{i}", "storage_bucket": "documents", "storage_path": f"{i}.pdf",
+         "mime_type": "application/pdf", "title": f"Doc {i}"}
+        for i in range(10)
+    ]
+
+    class _SkipLockedClient:
+        def rpc(self, fn, args):
+            assert fn == "rag_claim_next_document"
+            return self
+
+        def execute(self):
+            # Models FOR UPDATE SKIP LOCKED atomicity across concurrent sessions.
+            with lock:
+                if not queue:
+                    return SimpleNamespace(data=[])
+                return SimpleNamespace(data=[queue.pop(0)])
+
+    client = _SkipLockedClient()
+    w1 = SupabaseDB.__new__(SupabaseDB); w1.c = client
+    w2 = SupabaseDB.__new__(SupabaseDB); w2.c = client
+
+    def drain(worker_db):
+        out = []
+        while True:
+            d = worker_db.claim_pending()
+            if d is None:
+                return out
+            out.append(d.id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        r1 = pool.submit(drain, w1)
+        r2 = pool.submit(drain, w2)
+        claimed = r1.result() + r2.result()
+
+    assert len(claimed) == 10
+    assert len(set(claimed)) == 10
+    assert set(claimed) == {f"doc-{i}" for i in range(10)}

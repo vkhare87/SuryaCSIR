@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useData } from '../contexts/DataContext';
 import { instituteFreshness, type Staleness } from '../lib/divisions/freshness';
 import { ChartCard } from '../components/viz/ChartCard';
+import { ChartDataTableToggle } from '../components/ui/ChartDataTableToggle';
+import { fetchDivisionMetricsSnapshot, type DivisionMetricsRow } from '../lib/analytics/snapshotsApi';
 import { CategoryBar } from '../components/viz/CategoryBar';
 import { Treemap } from '../components/viz/Treemap';
 import { Heatmap } from '../components/viz/Heatmap';
@@ -21,6 +23,15 @@ const STALENESS_STYLE: Record<Staleness, string> = {
 
 export default function DivisionsAnalytics() {
   const { divisions, staff, projects, scientificOutputs, ipIntelligence, mous, techTransfers, phDStudents } = useData();
+  const [divisionMetrics, setDivisionMetrics] = useState<DivisionMetricsRow[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchDivisionMetricsSnapshot()
+      .then((rows) => { if (active) setDivisionMetrics(rows); })
+      .catch(() => { /* fallback to client DataContext arrays */ });
+    return () => { active = false; };
+  }, []);
 
   const freshness = useMemo(
     () => instituteFreshness(divisions, {
@@ -48,14 +59,20 @@ export default function DivisionsAnalytics() {
   );
 
   const projectsByDivision = useMemo(
-    () =>
-      divisions
+    () => {
+      if (divisionMetrics.length > 0) {
+        return [...divisionMetrics]
+          .map((m) => ({ label: m.div_code, value: m.active_projects }))
+          .sort((a, b) => b.value - a.value);
+      }
+      return divisions
         .map((d) => ({
           label: d.divCode,
           value: projects.filter((p) => p.DivisionCode === d.divCode && isActiveProject(p)).length,
         }))
-        .sort((a, b) => b.value - a.value),
-    [divisions, projects],
+        .sort((a, b) => b.value - a.value);
+    },
+    [divisionMetrics, divisions, projects],
   );
 
   const outputDensity = useMemo(
@@ -166,34 +183,44 @@ export default function DivisionsAnalytics() {
       </ChartCard>
 
       <ChartCard title="Sanctioned vs Current" subtitle="strength per division" className="lg:col-span-2">
-        <div style={{ width: '100%', height: 320 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={strengthGrouped} margin={{ top: 8, right: 12, bottom: 24, left: 12 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-              <XAxis dataKey="label" tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
-              <YAxis allowDecimals={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
-              <Tooltip
-                contentStyle={{
-                  background: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 8,
-                  fontSize: 12,
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: 11, color: 'var(--color-text-muted)' }} />
-              <Bar dataKey="sanctioned" name="Sanctioned" fill={SEMANTIC.neutral} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                {strengthGrouped.map((_, i) => (
-                  <Cell key={`s-${i}`} fill={SEMANTIC.neutral} />
-                ))}
-              </Bar>
-              <Bar dataKey="current" name="Current" fill={SEMANTIC.brand} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                {strengthGrouped.map((_, i) => (
-                  <Cell key={`c-${i}`} fill={SEMANTIC.brand} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <ChartDataTableToggle
+          title="Division Strength Breakdown"
+          columns={[
+            { key: 'label', label: 'Division' },
+            { key: 'sanctioned', label: 'Sanctioned', align: 'right' },
+            { key: 'current', label: 'Current', align: 'right' },
+          ]}
+          rows={strengthGrouped}
+        >
+          <div style={{ width: '100%', height: 320 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={strengthGrouped} margin={{ top: 8, right: 12, bottom: 24, left: 12 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                <XAxis dataKey="label" tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--color-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 8,
+                    fontSize: 12,
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 11, color: 'var(--color-text-muted)' }} />
+                <Bar dataKey="sanctioned" name="Sanctioned" fill={SEMANTIC.neutral} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {strengthGrouped.map((_, i) => (
+                    <Cell key={`s-${i}`} fill={SEMANTIC.neutral} />
+                  ))}
+                </Bar>
+                <Bar dataKey="current" name="Current" fill={SEMANTIC.brand} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {strengthGrouped.map((_, i) => (
+                    <Cell key={`c-${i}`} fill={SEMANTIC.brand} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartDataTableToggle>
       </ChartCard>
 
       <ChartCard title="Treemap" subtitle="sized by current strength">
@@ -201,7 +228,16 @@ export default function DivisionsAnalytics() {
       </ChartCard>
 
       <ChartCard title="Active projects per division">
-        <CategoryBar data={projectsByDivision} />
+        <ChartDataTableToggle
+          title="Active Projects Table"
+          columns={[
+            { key: 'label', label: 'Division' },
+            { key: 'value', label: 'Active Projects', align: 'right' },
+          ]}
+          rows={projectsByDivision}
+        >
+          <CategoryBar data={projectsByDivision} />
+        </ChartDataTableToggle>
       </ChartCard>
 
       <ChartCard title="Publications per scientist" subtitle="output density" className="lg:col-span-2">

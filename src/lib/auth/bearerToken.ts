@@ -31,6 +31,15 @@ function storedToken(): string | null {
     if (!raw?.access_token) return null;
     // Don't hand back a token the API will only reject.
     if (raw.expires_at && raw.expires_at * 1000 <= Date.now()) return null;
+    const parts = raw.access_token.split('.');
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as {
+      exp?: number;
+      sub?: string;
+      role?: string;
+    };
+    if (!payload?.sub || payload.role !== 'authenticated') return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return null;
     return raw.access_token;
   } catch {
     return null;

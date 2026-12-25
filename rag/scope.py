@@ -5,6 +5,7 @@ RLS stays the lock. This table is the front door: it refuses the three
 sensitive topics politely and records the attempt. An unclear classification
 never refuses, so only a confident model label can count against a person."""
 
+import os
 import re
 
 SCOPE_REFUSAL_TEXT = "This information cannot be retrieved for you."
@@ -13,8 +14,11 @@ TOPICS = ("pms_scores", "personal_details", "proposals", "projects", "staff_dire
           "equipment", "outputs_ip", "documents", "general")
 SUBJECTS = ("self", "other_person", "division", "lab")
 
-# ponytail: one lab until WP-17 adds a Headquarters role and a set of labs.
-LAB = "AMPRI"
+def lab_code() -> str:
+    return os.environ.get("SURYA_LAB_CODE", "AMPRI").strip() or "AMPRI"
+
+
+LAB = lab_code()
 
 _RANK = {"refuse": 0, "totals": 1, "full": 2}
 _SHARED = ("projects", "equipment", "outputs_ip")
@@ -50,7 +54,7 @@ _FIRST_PERSON = re.compile(r"\b(i|my|mine|myself|i'm|i've)\b")
 
 
 def _empty_scope(lookup_failed: bool = False) -> dict:
-    scope = {"roles": set(), "staff_id": None, "staff_name": None, "division": None, "lab": LAB}
+    scope = {"roles": set(), "staff_id": None, "staff_name": None, "division": None, "lab": lab_code()}
     if lookup_failed:
         scope["lookup_failed"] = True
     return scope

@@ -7,33 +7,36 @@ import {
   CopyCheck, UserPlus, Users, GraduationCap, ChevronRight,
   Clock, AlertTriangle, Edit,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Dossier, type DossierTab } from '../components/layout/Dossier';
 import { LensCard } from '../components/projects/LensCard';
 import { MiniNeighborhoodGraph, type NeighborhoodNeighbor } from '../components/viz/MiniNeighborhoodGraph';
 import { teamForProject } from '../lib/relations';
-import { FundsPanel } from '../components/projects/FundsPanel';
-import { MilestonesPanel } from '../components/projects/MilestonesPanel';
-import { OutputsPanel } from '../components/projects/OutputsPanel';
-import { TimelinePanel } from '../components/projects/TimelinePanel';
-import { MonitoringPanel } from '../components/projects/MonitoringPanel';
-import { ChangesPanel } from '../components/projects/ChangesPanel';
-import { ClosurePanel } from '../components/projects/ClosurePanel';
+import { Skeleton } from '../components/ui/Skeleton';
 import { LegacyPanel } from '../components/projects/LegacyPanel';
 import { needsLegacyCompletion } from '../lib/projects/legacy';
 import { loadProjectFile } from '../lib/projects/projectFileApi';
-import { PacksPanel } from '../components/projects/PacksPanel';
 import { StageGatePanel } from '../components/projects/StageGatePanel';
 import { WatchButton } from '../components/home/leaders/WatchButton';
 import { friendlyError } from '../lib/errors';
 import type { ProjectFile } from '../types/projectFile';
 import { parseDate, diffInDays, isWithinMonths } from '../utils/dateUtils';
 import { useCanEdit } from '../lib/permissions/canEdit';
-import { ProjectFormModal } from '../components/ProjectFormModal';
 import { RequestUpdateButton } from '../components/RequestUpdateButton';
 import { useBack } from '../utils/useBack';
 import { isActiveProject, isCompletedProject, projectStatusLabel } from '../lib/projects/stage';
+
+const FundsPanel = lazy(() => import('../components/projects/FundsPanel').then((m) => ({ default: m.FundsPanel })));
+const MilestonesPanel = lazy(() => import('../components/projects/MilestonesPanel').then((m) => ({ default: m.MilestonesPanel })));
+const OutputsPanel = lazy(() => import('../components/projects/OutputsPanel').then((m) => ({ default: m.OutputsPanel })));
+const TimelinePanel = lazy(() => import('../components/projects/TimelinePanel').then((m) => ({ default: m.TimelinePanel })));
+const MonitoringPanel = lazy(() => import('../components/projects/MonitoringPanel').then((m) => ({ default: m.MonitoringPanel })));
+const ChangesPanel = lazy(() => import('../components/projects/ChangesPanel').then((m) => ({ default: m.ChangesPanel })));
+const ClosurePanel = lazy(() => import('../components/projects/ClosurePanel').then((m) => ({ default: m.ClosurePanel })));
+const PacksPanel = lazy(() => import('../components/projects/PacksPanel').then((m) => ({ default: m.PacksPanel })));
+const WorkReportsPanel = lazy(() => import('../components/projects/WorkReportsPanel').then((m) => ({ default: m.WorkReportsPanel })));
+const ProjectFormModal = lazy(() => import('../components/ProjectFormModal').then((m) => ({ default: m.ProjectFormModal })));
 
 const normalizePersonName = (name?: string | null) =>
   (name ?? '').toLowerCase().replace(/^(dr\.|sh\.|smt\.)\s+/i, '').trim();
@@ -44,7 +47,7 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const goBack = useBack('/projects');
   const { projects, projectStaff, phDStudents, staff, divisions, refreshSlice } = useData();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canEdit = useCanEdit('projects');
   const [editOpen, setEditOpen] = useState(false);
   const [file, setFile] = useState<ProjectFile | null>(null);
@@ -102,7 +105,7 @@ export default function ProjectDetail() {
   const isPi = file?.callerIsPi ?? localIsPi;
   const isParty = file?.callerIsParty ?? isPi;
   const partyStatusKnown = typeof file?.callerIsParty === 'boolean';
-  const isOffice = partyStatusKnown && !!user && !isParty && (user.roles.includes('PME') || user.roles.includes('MasterAdmin'));
+  const isOffice = partyStatusKnown && !isParty && hasPermission(['PME', 'MasterAdmin']);
   const onFileChanged = useCallback(async () => { await Promise.all([reloadFile(), refreshSlice('projects')]); }, [reloadFile, refreshSlice]);
 
   const projectNo = project?.ProjectNo;
@@ -427,74 +430,89 @@ export default function ProjectDetail() {
   );
 
   const today = new Date().toISOString().slice(0, 10);
-  const fileAlert = fileError ? <p role="alert" className="text-sm text-danger">{fileError}</p> : null;
+  const fileAlert = fileError ? (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-badge-danger-bg px-3 py-2 text-sm text-badge-danger-fg"
+    >
+      <span>{fileError}</span>
+      <Button variant="secondary" size="sm" onClick={() => void reloadFile()}>
+        Retry
+      </Button>
+    </div>
+  ) : null;
+  const tabFallback = <Skeleton className="h-32 w-full" />;
   const tabs: DossierTab[] = [
     { key: 'overview', label: 'Overview', content: overview },
     {
       key: 'monitoring',
       label: `Monitoring${file && file.slots.some(s => s.status === 'PENDING' && s.dueDate < today) ? ' •' : ''}`,
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {file && (
           <MonitoringPanel project={project} file={file} isOffice={isOffice} isParty={isParty}
-            canCall={!isParty && partyStatusKnown && !!user && (user.roles.includes('Director') || user.roles.includes('PME') || user.roles.includes('MasterAdmin'))}
+            canCall={!isParty && partyStatusKnown && hasPermission(['Director', 'PME', 'MasterAdmin'])}
             onChanged={onFileChanged} />
         )}
         {project.track === 'HQ' && <StageGatePanel project={project} canRecord={isOffice || isParty} onChanged={onFileChanged} />}
-      </>,
+        <WorkReportsPanel
+          projectId={project.ProjectID}
+          canReview={isPi || isOffice || hasPermission(['Director', 'HOD', 'DivisionHead'])}
+        />
+      </Suspense>,
     },
     {
       key: 'funds', label: 'Funds',
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {isOffice && needsLegacyCompletion(project) && <LegacyPanel project={project} onChanged={onFileChanged} />}
         {file && <FundsPanel project={project} file={file} isOffice={isOffice} onChanged={onFileChanged} />}
         {file && project.track === 'HQ' && (isOffice || isParty) && <PacksPanel project={project} file={file} />}
-      </>,
+      </Suspense>,
     },
     {
       key: 'milestones',
       label: `Milestones${file && file.milestones.length > 0 ? ` (${file.milestones.length})` : ''}`,
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {file && (
           <MilestonesPanel project={project} startDate={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
             milestones={file.milestones} isOffice={isOffice} isParty={isParty} onChanged={onFileChanged} />
         )}
-      </>,
+      </Suspense>,
     },
     {
       key: 'changes',
       label: `Changes${file && file.changes.some(c => c.status === 'SUBMITTED' || c.status === 'UNDER_REVIEW' || c.status === 'RETURNED') ? ' •' : ''}`,
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {file && project.track === 'HQ' && (isOffice || isParty) && <PacksPanel project={project} file={file} changesOnly />}
         {file && (
           <ChangesPanel project={project} file={file} isPi={isPi} isOffice={isOffice}
-            userId={user?.id ?? null} roles={user?.roles ?? []} onChanged={onFileChanged} />
+            userId={user?.id ?? null} roles={user?.activeRole ? [user.activeRole] : []} onChanged={onFileChanged} />
         )}
-      </>,
+      </Suspense>,
     },
     {
       key: 'closure', label: 'Closure',
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
-        {file && <ClosurePanel project={project} file={file} isPi={isPi} isOffice={isOffice} roles={user?.roles ?? []} onChanged={onFileChanged} />}
-      </>,
+        {file && <ClosurePanel project={project} file={file} isPi={isPi} isOffice={isOffice} roles={user?.activeRole ? [user.activeRole] : []} onChanged={onFileChanged} />}
+      </Suspense>,
     },
     {
       key: 'outputs', label: 'Outputs',
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
-        <OutputsPanel project={project} canLink={isOffice || isParty || !!user?.roles.includes('PME')} />
-      </>,
+        <OutputsPanel project={project} canLink={isOffice || isParty || hasPermission(['PME'])} />
+      </Suspense>,
     },
     {
       key: 'timeline', label: 'Timeline',
-      content: <>
+      content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {file && <TimelinePanel events={file.events} documents={file.documents} />}
-      </>,
+      </Suspense>,
     },
   ];
 
@@ -537,8 +555,10 @@ export default function ProjectDetail() {
         tabs={tabs}
         timeline={{ entityType: 'project', entityId: project.ProjectID }}
       />
-      {canEdit && (
-        <ProjectFormModal isOpen={editOpen} onClose={() => setEditOpen(false)} project={project} />
+      {canEdit && editOpen && (
+        <Suspense fallback={null}>
+          <ProjectFormModal isOpen={editOpen} onClose={() => setEditOpen(false)} project={project} />
+        </Suspense>
       )}
     </>
   );

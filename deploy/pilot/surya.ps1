@@ -5,13 +5,15 @@ SURYA lab pilot - one script for the server operator. Needs only Docker.
                                        Safe to run again: it only adds what is missing.
   .\surya.ps1 add-user <email> <role>  Make an account. Prints a one-time password.
   .\surya.ps1 reset-password <email>   New one-time password for a locked-out user.
-  .\surya.ps1 backup                   Copy database + files to deploy\pilot\backups\.
+  .\surya.ps1 backup                   Copy database + pg_dump + files to deploy\pilot\backups\.
   .\surya.ps1 restore <stamp>          Put a backup back (stamp = e.g. 20261202-1830).
+  .\surya.ps1 restore-drill [stamp]    Verify pg_dump restore in an isolated scratch container.
+  .\surya.ps1 verify-tls               Check cert files, nginx -t, security headers, and /auth/v1/admin/ 403.
 
 Works in Windows PowerShell 5.1 and PowerShell 7.
 #>
 param(
-    [Parameter(Position = 0)][ValidateSet('install', 'add-user', 'reset-password', 'backup', 'restore')][string]$Command = 'install',
+    [Parameter(Position = 0)][ValidateSet('install', 'add-user', 'reset-password', 'backup', 'restore', 'restore-drill', 'verify-tls')][string]$Command = 'install',
     [Parameter(Position = 1)][string]$Arg1,
     [Parameter(Position = 2)][string]$Arg2,
     [string]$ServerName,
@@ -106,7 +108,7 @@ function Invoke-AuthAdmin([string]$method, [string]$path, [hashtable]$body) {
 }
 
 function Get-UserId([string]$email) {
-    $id = Psql -tA -c "select id from auth.users where lower(email) = lower('$email')"
+    $id = Psql -tA -v "email=$email" -c "select id from auth.users where lower(email) = lower(:'email')"
     if (-not $id) { Fail "no account with e-mail $email" }
     "$id".Trim()
 }
@@ -124,8 +126,8 @@ function Add-SuryaUser([string]$email, [string]$role) {
     $pw = New-TempPassword
     $u = Invoke-AuthAdmin POST /admin/users @{ email = $email; password = $pw; email_confirm = $true }
     # The on_auth_user_created trigger already made the DefaultUser role + profile rows.
-    Psql -c "insert into public.user_roles (user_id, role) values ('$($u.id)', '$role') on conflict do nothing;
-             update public.user_profiles set active_role = '$role', must_change_password = true where user_id = '$($u.id)';" | Out-Null
+    Psql -v "uid=$($u.id)" -v "role=$role" -c "insert into public.user_roles (user_id, role) values (:'uid'::uuid, :'role') on conflict do nothing;
+             update public.user_profiles set active_role = :'role', must_change_password = true where user_id = :'uid'::uuid;" | Out-Null
     Write-Host "Account made with role $role."
     Show-Password $email $pw
 }
@@ -199,21 +201,159 @@ function Install {
     Write-Host 'The first visit shows a certificate warning. Choose Advanced > Continue. See deploy\pilot\README.md.'
 }
 
+function Protect-EnvBackup([string]$src, [string]$dest) {
+    Add-Type -AssemblyName System.Security
+    $raw = [IO.File]::ReadAllBytes($src)
+    $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [IO.File]::WriteAllBytes($dest, $enc)
+    Protect-Path $dest
+}
+
+function Unprotect-EnvBackup([string]$src, [string]$dest) {
+    Add-Type -AssemblyName System.Security
+    $enc = [IO.File]::ReadAllBytes($src)
+    $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [IO.File]::WriteAllBytes($dest, $raw)
+    Protect-Path $dest
+}
+
 function Backup {
     $dir = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'backups')
     Protect-Path $dir.FullName
     $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
-    Step "Backup $stamp (SURYA is offline for a moment)"
+    Step "Backup $stamp (logical pg_dump first, then offline volume snapshot)"
+    $dumpPath = Join-Path $dir "db-$stamp.dump"
+    New-Item -ItemType File -Force $dumpPath | Out-Null
+    Protect-Path $dumpPath
+    docker compose exec -T db pg_dump -U postgres -d postgres -Fc -f "/tmp/surya-$stamp.dump"
+    if ($LASTEXITCODE -ne 0) { Fail 'pg_dump failed' }
+    $dbCid = (docker compose ps -q db).Trim()
+    docker cp "${dbCid}:/tmp/surya-$stamp.dump" $dumpPath
+    $cpExit = $LASTEXITCODE
+    docker compose exec -T db rm -f "/tmp/surya-$stamp.dump" | Out-Null
+    if ($cpExit -ne 0) { Fail 'failed to copy pg_dump archive from db container' }
+    Protect-Path $dumpPath
     Dc stop
     try {
         foreach ($v in 'db-data', 'storage-data') {
             docker run --rm -v "surya_${v}:/v:ro" -v "$($dir.FullName):/b" alpine tar czf "/b/$v-$stamp.tgz" -C /v .
             if ($LASTEXITCODE -ne 0) { Fail "backup of $v failed" }
         }
-        Copy-Item $EnvFile (Join-Path $dir "env-$stamp.txt")
+        Protect-EnvBackup $EnvFile (Join-Path $dir "env-$stamp.dpapi")
     }
     finally { Dc start }
-    Write-Host "Saved to $($dir.FullName). Copy this folder to another disk too." -ForegroundColor Green
+    Write-Host "Saved to $($dir.FullName) (volumes + db-$stamp.dump + env-$stamp.dpapi). Copy this folder to another disk too." -ForegroundColor Green
+}
+
+function Restore-Drill([string]$stamp) {
+    $dir = Join-Path $PSScriptRoot 'backups'
+    $tmpDump = $null
+    $scratch = "surya-restore-drill-$(Get-Date -Format 'yyyyMMddHHmmss')"
+    $tables = @('auth.users', 'public.user_roles', 'public.staff', 'public.projects', 'supabase_migrations.schema_migrations')
+
+    try {
+        if ($stamp) {
+            $dumpFile = Join-Path $dir "db-$stamp.dump"
+            if (-not (Test-Path $dumpFile)) { Fail "missing logical dump: $dumpFile (run .\surya.ps1 backup first)" }
+            $dpapi = Join-Path $dir "env-$stamp.dpapi"
+            if (Test-Path $dpapi) {
+                Step "Verifying DPAPI env backup ($stamp)"
+                $tmpEnv = Join-Path $env:TEMP "surya-env-check-$stamp.tmp"
+                try {
+                    Unprotect-EnvBackup $dpapi $tmpEnv
+                    Write-Host '  env-*.dpapi decrypted OK (contents not printed).' -ForegroundColor Green
+                } finally {
+                    Remove-Item $tmpEnv -Force -ErrorAction SilentlyContinue
+                }
+            }
+        } else {
+            Step 'Taking live pg_dump snapshot for non-destructive restore drill'
+            $tmpDump = Join-Path $env:TEMP "surya-drill-$(Get-Date -Format 'yyyyMMddHHmmss').dump"
+            docker compose exec -T db pg_dump -U postgres -d postgres -Fc -f '/tmp/surya-drill.dump'
+            if ($LASTEXITCODE -ne 0) { Fail 'pg_dump failed' }
+            $dbCid = (docker compose ps -q db).Trim()
+            docker cp "${dbCid}:/tmp/surya-drill.dump" $tmpDump
+            $cpExit = $LASTEXITCODE
+            docker compose exec -T db rm -f '/tmp/surya-drill.dump' | Out-Null
+            if ($cpExit -ne 0) { Fail 'failed to copy pg_dump archive from db container' }
+            $dumpFile = $tmpDump
+        }
+
+        Step "Starting isolated scratch Postgres container ($scratch)"
+        $pw = New-Hex 16
+        docker run -d --name $scratch -e "POSTGRES_PASSWORD=$pw" -e 'POSTGRES_DB=postgres' supabase/postgres:17.6.1.136 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail 'could not start scratch postgres container' }
+
+        $ready = $false
+        for ($i = 0; $i -lt 30; $i++) {
+            docker exec $scratch pg_isready -U postgres -h localhost *> $null
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+        }
+        if (-not $ready) { Fail 'scratch postgres container did not become ready in time' }
+
+        Step 'Restoring archive into scratch container'
+        docker cp $dumpFile "${scratch}:/tmp/drill.dump"
+        if ($LASTEXITCODE -ne 0) { Fail 'failed to copy dump into scratch container' }
+        docker exec $scratch pg_restore -U postgres -d postgres --no-owner --clean --if-exists /tmp/drill.dump *> $null
+        if ($LASTEXITCODE -ne 0) { Write-Host '  Note: pg_restore exited non-zero (often benign extension/role warnings); checking table counts.' -ForegroundColor Yellow }
+
+        Step 'Comparing row counts (live vs restored)'
+        $failed = $false
+        foreach ($t in $tables) {
+            $liveCount = (Psql -tA -c "select count(*) from $t").Trim()
+            $restoredCount = (docker exec $scratch psql -U postgres -h localhost -d postgres -tA -c "select count(*) from $t" 2>$null).Trim()
+            $ok = ($liveCount -eq $restoredCount) -and ($restoredCount -match '^\d+$')
+            if ($ok) {
+                Write-Host "  [PASS] $t : live=$liveCount restored=$restoredCount" -ForegroundColor Green
+            } else {
+                Write-Host "  [FAIL] $t : live=$liveCount restored=$restoredCount" -ForegroundColor Red
+                $failed = $true
+            }
+        }
+        if ($failed) { Fail 'restore drill row-count mismatch' }
+        Write-Host "`nRestore drill PASSED." -ForegroundColor Green
+    } finally {
+        docker rm -f $scratch *> $null
+        if ($tmpDump) { Remove-Item $tmpDump -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Verify-Tls {
+    $cert = Join-Path $PSScriptRoot 'certs\surya.crt'
+    $key = Join-Path $PSScriptRoot 'certs\surya.key'
+    Step 'Checking certificate files'
+    if (-not (Test-Path $cert) -or -not (Test-Path $key)) { Fail 'missing deploy\pilot\certs\surya.crt or surya.key' }
+    docker compose exec -T web openssl x509 -in /etc/nginx/certs/surya.crt -noout -subject -issuer -dates
+    if ($LASTEXITCODE -ne 0) { Fail 'could not parse /etc/nginx/certs/surya.crt' }
+
+    Step 'Validating nginx configuration'
+    docker compose exec -T web nginx -t
+    if ($LASTEXITCODE -ne 0) { Fail 'nginx -t failed' }
+
+    Step 'Checking HTTPS security headers'
+    $headers = docker compose exec -T web curl -sSIk https://localhost/
+    if ($LASTEXITCODE -ne 0) { Fail 'HTTPS probe to https://localhost/ failed' }
+    $required = @('Strict-Transport-Security', 'Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy')
+    $missing = @()
+    foreach ($h in $required) {
+        if ($headers -match "(?im)^${h}:") {
+            Write-Host "  [PASS] $h present" -ForegroundColor Green
+        } else {
+            Write-Host "  [WARN] $h missing" -ForegroundColor Yellow
+            $missing += $h
+        }
+    }
+
+    Step 'Verifying /auth/v1/admin/ is blocked (403)'
+    $code = (docker compose exec -T web curl -sSk -o /dev/null -w '%{http_code}' https://localhost/auth/v1/admin/).Trim()
+    if ($code -ne '403') { Fail "expected 403 on /auth/v1/admin/, got $code" }
+    Write-Host "  [PASS] /auth/v1/admin/ returned 403" -ForegroundColor Green
+
+    if ($missing.Count -gt 0) {
+        Fail "TLS check finished with missing header(s): $($missing -join ', ') (uncomment HSTS in deploy/pilot/nginx.conf once Institute-CA cert is installed)"
+    }
+    Write-Host "`nTLS and security header verification PASSED." -ForegroundColor Green
 }
 
 function Restore([string]$stamp) {
@@ -229,7 +369,16 @@ function Restore([string]$stamp) {
         if ($LASTEXITCODE -ne 0) { Fail "restore of $v failed" }
     }
     # The database keeps the passwords and keys it was made with, so the secrets must match.
-    Copy-Item (Join-Path $dir "env-$stamp.txt") $EnvFile -Force
+    $dpapi = Join-Path $dir "env-$stamp.dpapi"
+    $legacy = Join-Path $dir "env-$stamp.txt"
+    if (Test-Path $dpapi) {
+        Unprotect-EnvBackup $dpapi $EnvFile
+    } elseif (Test-Path $legacy) {
+        Copy-Item $legacy $EnvFile -Force
+        Protect-Path $EnvFile
+    } else {
+        Fail "missing encrypted env backup for stamp $stamp"
+    }
     Dc up -d --build --wait
     Write-Host "Backup $stamp is back." -ForegroundColor Green
 }
@@ -246,9 +395,11 @@ switch ($Command) {
         $id = Get-UserId $Arg1
         $pw = New-TempPassword
         Invoke-AuthAdmin PUT "/admin/users/$id" @{ password = $pw } | Out-Null
-        Psql -c "update public.user_profiles set must_change_password = true where user_id = '$id'" | Out-Null
+        Psql -v "uid=$id" -c "update public.user_profiles set must_change_password = true where user_id = :'uid'::uuid" | Out-Null
         Show-Password $Arg1 $pw
     }
     'backup' { Backup }
     'restore' { Restore $Arg1 }
+    'restore-drill' { Restore-Drill $Arg1 }
+    'verify-tls' { Verify-Tls }
 }

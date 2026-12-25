@@ -3,17 +3,27 @@ import { useEffect } from 'react';
 import { render, renderHook, screen, waitFor, act } from '@testing-library/react';
 import { DataProvider, useData, useDataLoadFailed } from './DataContext';
 
-const { from, auth, push, tableRows } = vi.hoisted(() => {
-  const tableRows: Record<string, () => Promise<{ data: unknown[]; error: { message: string; code?: string } | null }>> = {};
+const { from, auth, push, tableRows, queryCalls } = vi.hoisted(() => {
+  const tableRows: Record<string, (ctx?: { eqs: Array<[string, unknown]>; range: [number, number] }) => Promise<{ data: unknown[]; error: { message: string; code?: string } | null }>> = {};
+  const queryCalls: Array<{ table: string; eqs: Array<[string, unknown]>; range: [number, number] }> = [];
   const from = vi.fn((table: string) => {
+    const eqs: Array<[string, unknown]> = [];
     const builder: Record<string, unknown> = {};
-    for (const m of ['select', 'order', 'eq', 'neq', 'not', 'limit', 'upsert']) builder[m] = () => builder;
-    builder.range = async () => (tableRows[table] ? tableRows[table]() : { data: [], error: null });
+    for (const m of ['select', 'order', 'neq', 'not', 'limit', 'upsert']) builder[m] = () => builder;
+    builder.eq = (col: string, val: unknown) => {
+      eqs.push([col, val]);
+      return builder;
+    };
+    builder.range = async (fromIdx: number, toIdx: number) => {
+      queryCalls.push({ table, eqs: [...eqs], range: [fromIdx, toIdx] });
+      return tableRows[table] ? tableRows[table]({ eqs, range: [fromIdx, toIdx] }) : { data: [], error: null };
+    };
     return builder;
   });
   return {
     from,
     tableRows,
+    queryCalls,
     // The real push is a stable useCallback; a fresh vi.fn per render would reload forever.
     push: vi.fn(),
     auth: {
@@ -50,6 +60,7 @@ function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useData>) => voi
 describe('DataProvider boot load and scoping (BUG-12)', () => {
   beforeEach(() => {
     from.mockClear();
+    queryCalls.length = 0;
     for (const k of Object.keys(tableRows)) delete tableRows[k];
     auth.current = { user: null, isAuthenticated: false, role: null, roles: [], divisionCode: null };
   });
@@ -247,6 +258,7 @@ describe('DataProvider on-demand loading', () => {
     from.mockClear();
     push.mockClear();
     held.clear();
+    queryCalls.length = 0;
     for (const k of Object.keys(tableRows)) delete tableRows[k];
     auth.current = {
       user: { id: 'u1' },
@@ -262,10 +274,16 @@ describe('DataProvider on-demand loading', () => {
       ],
       error: null,
     });
-    tableRows.staff = async () => ({
-      data: [{ ID: 'S1', Name: 'A', Division: 'MSE' }],
+    tableRows.holidays = async () => ({
+      data: [{ id: 'H1', holiday_date: '2026-01-26', name: 'Republic Day' }],
       error: null,
     });
+    tableRows.staff = async (ctx) => {
+      if (ctx?.eqs.some(([c, v]) => c === 'user_id' && v === 'u1')) {
+        return { data: [{ ID: 'S1', Name: 'A', Division: 'MSE', user_id: 'u1' }], error: null };
+      }
+      return { data: [{ ID: 'S1', Name: 'A', Division: 'MSE', user_id: 'u1' }], error: null };
+    };
     tableRows.projects = async () => ({
       data: [{ ProjectID: 'P1', ProjectNo: 'GAP-1', DivisionCode: 'MSE' }],
       error: null,
@@ -274,19 +292,48 @@ describe('DataProvider on-demand loading', () => {
       data: [{ id: 'C1', name: 'RC' }],
       error: null,
     });
+    tableRows.scientific_outputs = async () => ({
+      data: [{ id: 'SO1', title: 'Initial Paper', authors: [], journal: 'J', year: 2026, division_code: 'MSE' }],
+      error: null,
+    });
   });
 
-  // Reads the core lists plus committees, as a committee page does.
+  // Reads the core startup dictionaries plus committees, as a committee page does.
   const useCommitteePage = () => {
-    const { isLoading, divisions, projects, committees } = useData();
-    return { isLoading, divisions, projects, committees };
+    const { isLoading, divisions, holidays, committees } = useData();
+    return { isLoading, divisions, holidays, committees };
   };
+
+  it('loads only tiny startup dictionaries eagerly at login (divisions, holidays, own staff row)', async () => {
+    const { result } = renderHook(() => {
+      const { isLoading, divisions, holidays, currentStaff } = useData();
+      return { isLoading, divisions, holidays, currentStaff };
+    }, { wrapper: DataProvider });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.divisions.length).toBe(2);
+    expect(result.current.holidays.length).toBe(1);
+    expect(result.current.currentStaff?.ID).toBe('S1');
+
+    // Only caller's own staff row was requested (eq user_id = u1, single-row range 0..0).
+    const staffCalls = queryCalls.filter(c => c.table === 'staff');
+    expect(staffCalls).toHaveLength(1);
+    expect(staffCalls[0].eqs).toEqual([['user_id', 'u1']]);
+    expect(staffCalls[0].range).toEqual([0, 0]);
+
+    for (const heavy of [
+      'projects', 'project_staff', 'contract_staff', 'committees', 'tickets',
+      'phd_students', 'scientific_outputs', 'mous', 'tech_transfers', 'import_events',
+    ]) {
+      expect(requested(heavy)).toBe(false);
+    }
+  });
 
   it('shows the core lists while a slice the page reads is still loading', async () => {
     hold('committees');
     const { result } = renderHook(useCommitteePage, { wrapper: DataProvider });
     await waitFor(() => expect(result.current.divisions.length).toBe(2));
-    expect(result.current.projects.length).toBe(1);
+    expect(result.current.holidays.length).toBe(1);
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(requested('committees')).toBe(true));
     release('committees');
@@ -300,7 +347,11 @@ describe('DataProvider on-demand loading', () => {
       return { isLoading, divisions };
     }, { wrapper: DataProvider });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    for (const t of ['committees', 'tickets', 'phd_students', 'equipment', 'mous', 'calendar_events']) {
+    for (const t of [
+      'projects', 'project_staff', 'contract_staff', 'committees', 'tickets',
+      'phd_students', 'scientific_outputs', 'equipment', 'mous', 'tech_transfers',
+      'calendar_events', 'import_events',
+    ]) {
       expect(requested(t)).toBe(false);
     }
   });
@@ -325,17 +376,17 @@ describe('DataProvider on-demand loading', () => {
   });
 
   it('does not request page slices until the core has answered', async () => {
-    hold('staff');
+    hold('divisions');
     const { result } = renderHook(useCommitteePage, { wrapper: DataProvider });
     await waitFor(() => expect(requested('divisions')).toBe(true));
     expect(requested('committees')).toBe(false);
-    release('staff');
+    release('divisions');
     await waitFor(() => expect(requested('committees')).toBe(true));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 
   it('still loads page slices and ends loading when a core table errors', async () => {
-    failTable('staff', 'boom');
+    failTable('divisions', 'boom');
     const { result } = renderHook(() => ({ ...useCommitteePage(), failed: useDataLoadFailed() }), { wrapper: DataProvider });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.failed).toBe(true);
@@ -351,5 +402,83 @@ describe('DataProvider on-demand loading', () => {
     release('committees');
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.committees).toEqual([]);
+  });
+
+  it('deduplicates concurrent ensureSliceLoaded calls and skips settled slices', async () => {
+    const { result } = renderHook(() => useData(), { wrapper: DataProvider });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(requested('committees')).toBe(false);
+
+    hold('committees');
+    let p1!: Promise<void>;
+    let p2!: Promise<void>;
+    await act(async () => {
+      p1 = result.current.ensureSliceLoaded('committees');
+      p2 = result.current.ensureSliceLoaded('committees');
+    });
+    expect(from.mock.calls.filter(c => c[0] === 'committees')).toHaveLength(1);
+
+    release('committees');
+    await act(async () => {
+      await Promise.all([p1, p2]);
+    });
+    await waitFor(() => expect(result.current.committees).toHaveLength(1));
+
+    // Calling again after settlement must be a no-op.
+    await act(async () => {
+      await result.current.ensureSliceLoaded('committees');
+    });
+    expect(from.mock.calls.filter(c => c[0] === 'committees')).toHaveLength(1);
+  });
+
+  it('guards ensureSliceLoaded against stale overlapping refreshes and account switches', async () => {
+    const { result, rerender } = renderHook(() => useData(), { wrapper: DataProvider });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let resolveEnsure!: (v: { data: unknown[]; error: null }) => void;
+    let resolveRefresh!: (v: { data: unknown[]; error: null }) => void;
+    let call = 0;
+    tableRows.scientific_outputs = () => new Promise(res => {
+      call += 1;
+      if (call === 1) resolveEnsure = res;
+      else resolveRefresh = res;
+    });
+
+    let pEnsure!: Promise<void>;
+    let pRefresh!: Promise<void>;
+    await act(async () => {
+      pEnsure = result.current.ensureSliceLoaded('outputs');
+      pRefresh = result.current.refreshSlice('outputs');
+    });
+
+    await act(async () => {
+      resolveRefresh({ data: [{ id: 'SO-fresh', title: 'Fresh', authors: [], journal: 'J', year: 2026, division_code: 'MSE' }], error: null });
+      await pRefresh;
+    });
+    await waitFor(() => expect(result.current.scientificOutputs.map(o => o.id)).toEqual(['SO-fresh']));
+
+    await act(async () => {
+      resolveEnsure({ data: [{ id: 'SO-stale', title: 'Stale', authors: [], journal: 'J', year: 2025, division_code: 'MSE' }], error: null });
+      await pEnsure;
+    });
+    expect(result.current.scientificOutputs.map(o => o.id)).toEqual(['SO-fresh']);
+
+    // Account switch mid-load drops in-flight ensureSliceLoaded results from prior account.
+    let resolveOldUser!: (v: { data: unknown[]; error: null }) => void;
+    tableRows.mous = () => new Promise(res => { resolveOldUser = res; });
+    let oldUserPromise!: Promise<void>;
+    await act(async () => {
+      oldUserPromise = result.current.ensureSliceLoaded('partnerships');
+    });
+
+    switchAccount('user-2', rerender);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      resolveOldUser({ data: [{ id: 'MOU-leaked', title: 'Leaked' }], error: null });
+      await oldUserPromise;
+    });
+    expect(result.current.scientificOutputs).toEqual([]);
+    expect(result.current.mous).toEqual([]);
   });
 });

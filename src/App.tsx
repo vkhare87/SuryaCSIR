@@ -108,19 +108,21 @@ interface ProtectedRouteProps {
   allowedRoles?: Role[];
   /** ACCESS_MAP feature key — role access or a MasterAdmin grant, then runtime controls. */
   accessPath?: string;
+  /** Runtime feature-control kill switch path without narrowing allowedRoles (for detail routes). */
+  featurePath?: string;
   /** Heavy authoring / admin page: phones get an "open on desktop" card instead. */
   desktopOnly?: boolean;
   children?: React.ReactNode;
 }
 
 // Route Guard component
-function ProtectedRoute({ allowedRoles, accessPath, desktopOnly, children }: ProtectedRouteProps) {
+function ProtectedRoute({ allowedRoles, accessPath, featurePath, desktopOnly, children }: ProtectedRouteProps) {
   const { user, isAuthenticated, isLoading, mustChangePassword } = useAuth();
-  const { canAccess } = useFeatureControls();
+  const { canAccess, isEnabled, controlsLoading } = useFeatureControls();
   const { isMobile } = useUI();
   const provisioned = isProvisioned();
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && (accessPath || featurePath) && controlsLoading)) {
     return <div className="h-screen w-full flex items-center justify-center bg-background text-text-muted">Loading SURYA Vault Data...</div>;
   }
 
@@ -147,6 +149,10 @@ function ProtectedRoute({ allowedRoles, accessPath, desktopOnly, children }: Pro
     return <Navigate to={ROLE_ROUTES[user.activeRole]} replace />;
   }
 
+  if (featurePath && user && !isEnabled(featurePath)) {
+    return <Navigate to={ROLE_ROUTES[user.activeRole]} replace />;
+  }
+
   // Phones are for checking and approving; authoring and admin stay on desktop.
   if (desktopOnly && isMobile && user) {
     return (
@@ -168,10 +174,10 @@ function App() {
       <Routes>
         <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
         <Route path="/setup" element={<Suspense fallback={<RouteFallback />}><SetupWizard /></Suspense>} />
-        <Route path="/change-password" element={<Suspense fallback={<RouteFallback />}><ChangePassword /></Suspense>} />
         
         {/* Protected Application Routes */}
         <Route element={<ProtectedRoute />}>
+          <Route path="/change-password" element={<Suspense fallback={<RouteFallback />}><ChangePassword /></Suspense>} />
           <Route element={<Layout />}>
             <Route element={<Suspense fallback={<RouteFallback />}><Outlet /></Suspense>}>
             <Route path="/" element={<Dashboard />} />
@@ -199,9 +205,9 @@ function App() {
             <Route path="/publication-files" element={<ProtectedRoute accessPath="/publication-files"><PublicationFiles /></ProtectedRoute>} />
             <Route path="/admin/acting" element={<ProtectedRoute accessPath="/admin/acting"><ActingCharges /></ProtectedRoute>} />
             {/* Detail routes — linked from many pages; any verified role, RLS scopes the row */}
-            <Route path="/staff/:id" element={<ProtectedRoute allowedRoles={VERIFIED}><StaffDetail /></ProtectedRoute>} />
+            <Route path="/staff/:id" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/staff"><StaffDetail /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute accessPath="/projects"><Projects /></ProtectedRoute>} />
-            <Route path="/projects/*" element={<ProtectedRoute allowedRoles={VERIFIED}><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/projects/*" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/projects"><ProjectDetail /></ProtectedRoute>} />
             <Route path="/phd" element={<ProtectedRoute accessPath="/phd"><PhDTracker /></ProtectedRoute>} />
             <Route path="/divisions" element={<ProtectedRoute accessPath="/divisions"><Divisions /></ProtectedRoute>} />
             <Route path="/intelligence" element={<ProtectedRoute accessPath="/intelligence"><Intelligence /></ProtectedRoute>} />
@@ -211,7 +217,7 @@ function App() {
             <Route path="/portfolio" element={<ProtectedRoute accessPath="/portfolio"><Portfolio /></ProtectedRoute>} />
             <Route path="/lessons" element={<ProtectedRoute accessPath="/lessons"><Lessons /></ProtectedRoute>} />
             <Route path="/rnd-monitor" element={<ProtectedRoute accessPath="/rnd-monitor"><RnDMonitor /></ProtectedRoute>} />
-            <Route path="/facilities/:uInsID" element={<ProtectedRoute allowedRoles={VERIFIED}><InstrumentDetail /></ProtectedRoute>} />
+            <Route path="/facilities/:uInsID" element={<ProtectedRoute allowedRoles={VERIFIED} featurePath="/facilities"><InstrumentDetail /></ProtectedRoute>} />
             {/* Committee Management — specific routes first (Pitfall 6) */}
             <Route path="/committees/tasks" element={<ProtectedRoute accessPath="/committees"><CommitteeTasks /></ProtectedRoute>} />
             <Route path="/committees/monitor" element={<ProtectedRoute accessPath="/committees/monitor"><CommitteeMonitor /></ProtectedRoute>} />
@@ -269,7 +275,7 @@ function App() {
             <Route path="/data/links" element={<ProtectedRoute desktopOnly accessPath="/data/links"><IdentityLinks /></ProtectedRoute>} />
             {/* Project Proposals — specific routes first */}
             {/* Not desktopOnly: the workspace shows notes-only on a phone. */}
-            <Route path="/proposals/new" element={<ProtectedRoute allowedRoles={['Scientist', 'HOD', 'DivisionHead', 'Director']}><ProposalWorkspace /></ProtectedRoute>} />
+            <Route path="/proposals/new" element={<ProtectedRoute accessPath="/proposals" allowedRoles={['Scientist', 'HOD', 'DivisionHead', 'Director']}><ProposalWorkspace /></ProtectedRoute>} />
             <Route path="/proposals/:id/edit" element={<ProtectedRoute accessPath="/proposals"><ProposalWorkspace /></ProtectedRoute>} />
             <Route path="/proposals/:id" element={<ProtectedRoute accessPath="/proposals"><ProposalDetail /></ProtectedRoute>} />
             <Route path="/proposals" element={<ProtectedRoute accessPath="/proposals"><Proposals /></ProtectedRoute>} />

@@ -6,6 +6,7 @@ import { AWPPanel } from '../../components/pms/AWPPanel';
 import { AWPPartVForm } from '../../components/pms/AWPPartVForm';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { SplitQueueLayout } from '../../components/ui/SplitQueueLayout';
 import { AWP_STATUS_LABEL, activityTotal, awpActionFor, type AWPAction } from '../../lib/pms/awp';
 import type { AWPContent, AWPVerdict, PMSAWP } from '../../types/pms';
 import { friendlyError } from '../../lib/errors';
@@ -19,14 +20,14 @@ const ACTION_LABEL: Record<Exclude<AWPAction, 'EDIT'>, string> = {
 const area = 'w-full px-3 py-2 border border-border rounded-xl text-sm bg-background text-text focus:outline-none focus:border-terracotta';
 
 export default function AWPInbox() {
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const {
     awps, revisions, myStaffId, isLoading,
     roReview, rvoReview, directorDecide, returnAWP, decideRevision, getSignedPdfUrl,
   } = useAWP();
   const { staff } = useData();
 
-  const isDirector = !!user?.roles.includes('Director');
+  const isDirector = hasPermission(['Director']);
   const nameOf = useMemo(() => new Map(staff.map(s => [s.ID, s.Name])), [staff]);
 
   const queue = useMemo(
@@ -78,97 +79,110 @@ export default function AWPInbox() {
       )}
 
       {queue.length > 0 && (
-        <div className="divide-y divide-border border border-border rounded-2xl bg-surface">
-          {queue.map(({ awp, action }) => (
-            <button
-              key={awp.id}
-              onClick={() => open(awp.id)}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface-hover"
-            >
-              <span className="text-sm text-text">{nameOf.get(awp.staffId) ?? awp.staffId} · {awp.reportingYear}</span>
-              <span className="text-xs text-text-muted">{ACTION_LABEL[action]}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {selected && (
-        <div className="space-y-4">
-          {selected.awp.sourcePdfPath && (
-            <Button variant="secondary" size="sm" onClick={() => void openPdf(selected.awp.sourcePdfPath!)}>
-              Open submitted PDF
-            </Button>
-          )}
-          {modifying ? <AWPPartVForm value={modifying} onChange={setModifying} disabled={busy} /> : <AWPPanel awp={selected.awp} />}
-
-          <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
-            <h2 className="text-sm font-semibold text-text">{ACTION_LABEL[selected.action]}</h2>
-            {selected.action === 'RO_REVIEW' && modifying && (
-              <p className="text-xs text-text-muted">
-                The scientist did not submit this plan. Fill it in above on their behalf (time must total 100%), then record your verdict.
-              </p>
-            )}
-
-            {selected.action === 'RO_REVIEW' && (
-              <div className="flex gap-4 text-sm text-text">
-                {(['REASONABLE', 'NOT_REASONABLE'] as const).map(v => (
-                  <label key={v} className="flex items-center gap-1.5">
-                    <input type="radio" name="verdict" className="accent-terracotta" checked={verdict === v} onChange={() => setVerdict(v)} />
-                    {v === 'REASONABLE' ? 'Appears reasonable' : 'Does not appear reasonable'}
-                  </label>
-                ))}
-              </div>
-            )}
-
-            <textarea
-              rows={3}
-              value={text}
-              onChange={e => setText(e.target.value)}
-              placeholder={
-                selected.action === 'RO_REVIEW' ? 'Reasons (required if not reasonable, at least 20 characters)'
-                  : selected.action === 'RVO_REVIEW' ? 'Remarks'
-                    : 'Remarks (required to modify or return, at least 20 characters)'
-              }
-              className={area}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              {selected.action === 'RO_REVIEW' && (
-                <Button
-                  isLoading={busy}
-                  disabled={!!modifying && activityTotal(modifying.activitySplit) !== 100}
-                  onClick={() => void run(() => roReview(selected.awp.id, verdict, text.trim(), modifying ?? undefined))}
+        <SplitQueueLayout
+          list={
+            <div className="divide-y divide-border border border-border rounded-2xl bg-surface overflow-hidden">
+              {queue.map(({ awp, action }) => (
+                <button
+                  key={awp.id}
+                  onClick={() => open(awp.id)}
+                  className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover ${
+                    awp.id === selectedId
+                      ? 'bg-surface-hover border-l-2 border-terracotta font-medium'
+                      : ''
+                  }`}
                 >
-                  {modifying ? 'Save the plan and forward' : 'Record verdict and forward'}
-                </Button>
-              )}
-              {selected.action === 'RVO_REVIEW' && (
-                <Button isLoading={busy} onClick={() => void run(() => rvoReview(selected.awp.id, text.trim()))}>
-                  Forward to Director
-                </Button>
-              )}
-              {selected.action === 'DIRECTOR_DECIDE' && !modifying && (
-                <>
-                  <Button isLoading={busy} onClick={() => void run(() => directorDecide(selected.awp.id, 'ACCEPTED', text.trim()))}>
-                    Approve
-                  </Button>
-                  <Button variant="secondary" onClick={() => setModifying(selected.awp)}>Modify…</Button>
-                </>
-              )}
-              {selected.action === 'DIRECTOR_DECIDE' && modifying && (
-                <Button isLoading={busy} disabled={text.trim().length < 20}
-                  onClick={() => void run(() => directorDecide(selected.awp.id, 'MODIFIED', text.trim(), modifying))}>
-                  Approve with modifications
-                </Button>
-              )}
-              <Button variant="danger" isLoading={busy} disabled={text.trim().length < 20}
-                onClick={() => void run(() => returnAWP(selected.awp.id, text.trim()))}>
-                Return to scientist
-              </Button>
+                  <span className="text-sm text-text">{nameOf.get(awp.staffId) ?? awp.staffId} · {awp.reportingYear}</span>
+                  <span className="text-xs text-text-muted">{ACTION_LABEL[action]}</span>
+                </button>
+              ))}
             </div>
-            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          </div>
-        </div>
+          }
+          detail={
+            selected ? (
+              <div className="space-y-4">
+                {selected.awp.sourcePdfPath && (
+                  <Button variant="secondary" size="sm" onClick={() => void openPdf(selected.awp.sourcePdfPath!)}>
+                    Open submitted PDF
+                  </Button>
+                )}
+                {modifying ? <AWPPartVForm value={modifying} onChange={setModifying} disabled={busy} /> : <AWPPanel awp={selected.awp} />}
+
+                <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
+                  <h2 className="text-sm font-semibold text-text">{ACTION_LABEL[selected.action]}</h2>
+                  {selected.action === 'RO_REVIEW' && modifying && (
+                    <p className="text-xs text-text-muted">
+                      The scientist did not submit this plan. Fill it in above on their behalf (time must total 100%), then record your verdict.
+                    </p>
+                  )}
+
+                  {selected.action === 'RO_REVIEW' && (
+                    <div className="flex gap-4 text-sm text-text">
+                      {(['REASONABLE', 'NOT_REASONABLE'] as const).map(v => (
+                        <label key={v} className="flex items-center gap-1.5">
+                          <input type="radio" name="verdict" className="accent-terracotta" checked={verdict === v} onChange={() => setVerdict(v)} />
+                          {v === 'REASONABLE' ? 'Appears reasonable' : 'Does not appear reasonable'}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  <textarea
+                    rows={3}
+                    value={text}
+                    onChange={e => setText(e.target.value)}
+                    placeholder={
+                      selected.action === 'RO_REVIEW' ? 'Reasons (required if not reasonable, at least 20 characters)'
+                        : selected.action === 'RVO_REVIEW' ? 'Remarks'
+                          : 'Remarks (required to modify or return, at least 20 characters)'
+                    }
+                    className={area}
+                  />
+
+                  <div className="flex flex-wrap gap-2">
+                    {selected.action === 'RO_REVIEW' && (
+                      <Button
+                        isLoading={busy}
+                        disabled={!!modifying && activityTotal(modifying.activitySplit) !== 100}
+                        onClick={() => void run(() => roReview(selected.awp.id, verdict, text.trim(), modifying ?? undefined))}
+                      >
+                        {modifying ? 'Save the plan and forward' : 'Record verdict and forward'}
+                      </Button>
+                    )}
+                    {selected.action === 'RVO_REVIEW' && (
+                      <Button isLoading={busy} onClick={() => void run(() => rvoReview(selected.awp.id, text.trim()))}>
+                        Forward to Director
+                      </Button>
+                    )}
+                    {selected.action === 'DIRECTOR_DECIDE' && !modifying && (
+                      <>
+                        <Button isLoading={busy} onClick={() => void run(() => directorDecide(selected.awp.id, 'ACCEPTED', text.trim()))}>
+                          Approve
+                        </Button>
+                        <Button variant="secondary" onClick={() => setModifying(selected.awp)}>Modify…</Button>
+                      </>
+                    )}
+                    {selected.action === 'DIRECTOR_DECIDE' && modifying && (
+                      <Button isLoading={busy} disabled={text.trim().length < 20}
+                        onClick={() => void run(() => directorDecide(selected.awp.id, 'MODIFIED', text.trim(), modifying))}>
+                        Approve with modifications
+                      </Button>
+                    )}
+                    <Button variant="danger" isLoading={busy} disabled={text.trim().length < 20}
+                      onClick={() => void run(() => returnAWP(selected.awp.id, text.trim()))}>
+                      Return to scientist
+                    </Button>
+                  </div>
+                  {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+                </div>
+              </div>
+            ) : (
+              <div className="p-8 bg-surface border border-border rounded-2xl text-center text-sm text-text-muted">
+                Select a work plan from the queue to review and record your decision.
+              </div>
+            )
+          }
+        />
       )}
 
       {pendingRevisions.length > 0 && (

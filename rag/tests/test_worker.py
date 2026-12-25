@@ -159,5 +159,5 @@ def test_heartbeat_reports_the_model_and_never_raises():
 
     ok = Db(fail=False)
     beat(ok, "rag-worker", FakeLLM(), processed=3)
-    assert ok.sent == ("rag-worker", {"model": "fake", "processed": 3})
+    assert ok.sent == ("rag-worker", {"model": "fake", "lab_code": "AMPRI", "processed": 3})
     beat(Db(fail=True), "rag-worker", FakeLLM())  # must not raise

@@ -95,8 +95,13 @@ def main():
 
     once = "--once" in sys.argv
     while True:
-        n = run_once(cfg, db)
-        print(f"[ingest] landed {n} file(s)", flush=True)
+        try:
+            n = run_once(cfg, db)
+            print(f"[ingest] landed {n} file(s)", flush=True)
+        except Exception as e:
+            if once:
+                raise
+            print(f"[ingest] poll failed ({type(e).__name__}: {e}); retrying next interval", flush=True)
         if once:
             return
         time.sleep(cfg.poll_interval_s)

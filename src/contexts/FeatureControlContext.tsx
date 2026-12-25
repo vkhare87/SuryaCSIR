@@ -16,6 +16,8 @@ interface FeatureControlContextType {
   canAccess: (path: string) => boolean;
   /** The controls read failed, so every kill switch is off (fail-open). Shown as a banner (SEC-13). */
   controlsDegraded: boolean;
+  /** True while the initial controls/grants load for an authenticated user is still in flight. */
+  controlsLoading: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -31,6 +33,7 @@ export function FeatureControlProvider({ children }: { children: ReactNode }) {
   const { user, isAuthenticated } = useAuth();
   const [controls, setControls] = useState<FeatureControl[]>([]);
   const [controlsDegraded, setControlsDegraded] = useState(false);
+  const [controlsLoading, setControlsLoading] = useState(false);
   const [grants, setGrants] = useState<string[]>([]);
   const userId = user?.id;
 
@@ -65,12 +68,18 @@ export function FeatureControlProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
+    let active = true;
     if (isAuthenticated) {
-      void Promise.all([refresh(), refreshGrants()]);
+      setControlsLoading(true);
+      void Promise.all([refresh(), refreshGrants()]).finally(() => {
+        if (active) setControlsLoading(false);
+      });
     } else {
       setControls([]);
       setGrants([]);
+      setControlsLoading(false);
     }
+    return () => { active = false; };
   }, [isAuthenticated, refresh, refreshGrants]);
 
   const value = useMemo<FeatureControlContextType>(() => {
@@ -84,8 +93,9 @@ export function FeatureControlProvider({ children }: { children: ReactNode }) {
         user ? featureAccessible(path, user.activeRole, controls, grantSet) : false,
       refresh: async () => { await Promise.all([refresh(), refreshGrants()]); },
       controlsDegraded,
+      controlsLoading,
     };
-  }, [controls, grants, user, refresh, refreshGrants, controlsDegraded]);
+  }, [controls, grants, user, refresh, refreshGrants, controlsDegraded, controlsLoading]);
 
   return (
     <FeatureControlContext.Provider value={value}>

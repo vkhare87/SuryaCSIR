@@ -266,17 +266,21 @@ export function formatData(
     // Step 0: drop untouched template example rows (marked with the sentinel)
     .filter((rawRow) => !Object.values(rawRow).some((v) => v === EXAMPLE_SENTINEL))
     .map((rawRow) => {
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
       // Step 1: rename keys according to SCHEMA_MAPS
-      const renamed: Record<string, any> = {};
+      const renamed: Record<string, any> = Object.create(null);
       for (const [key, value] of Object.entries(rawRow)) {
-        const mappedKey = schemaMap[key] ?? key;
+        if (UNSAFE_KEYS.has(key)) continue;
+        const mappedKey = Object.prototype.hasOwnProperty.call(schemaMap, key) ? schemaMap[key] : key;
+        if (UNSAFE_KEYS.has(mappedKey)) continue;
         renamed[mappedKey] = value;
       }
 
       // Step 2: keep only allowed columns
       const filtered: Record<string, string> = {};
       for (const col of ALLOWED_COLUMNS[type]) {
-        if (col in renamed) {
+        if (Object.prototype.hasOwnProperty.call(renamed, col)) {
           filtered[col] = String(renamed[col] ?? '');
         }
       }
@@ -351,6 +355,7 @@ async function readRows(file: File): Promise<Record<string, any>[]> {
     return rows.map((row) => {
       const out: Record<string, any> = {};
       for (const [key, value] of Object.entries(row)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
         out[key] = value instanceof Date ? toISODate(value) : value;
       }
       return out;
@@ -376,7 +381,10 @@ export async function parseFileRaw(
       .filter((row) => !Object.values(row).some((v) => v === EXAMPLE_SENTINEL))
       .map((row) => {
         const out: Record<string, string> = {};
-        for (const [key, value] of Object.entries(row)) out[key] = String(value ?? '');
+        for (const [key, value] of Object.entries(row)) {
+          if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+          out[key] = String(value ?? '');
+        }
         return out;
       });
     return { success: true, data, rowCount: data.length };
@@ -402,7 +410,8 @@ export function applyColumnMapping(
     .map((row) => {
       const filtered: Record<string, string> = {};
       for (const [key, value] of Object.entries(row)) {
-        const mapped = mapping[key];
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+        const mapped = Object.prototype.hasOwnProperty.call(mapping, key) ? mapping[key] : undefined;
         if (mapped && allowedSet.has(mapped)) filtered[mapped] = value;
       }
       return filtered;
@@ -461,7 +470,10 @@ export function generateTemplate(type: FileType, format: 'xlsx' | 'csv'): Blob {
  */
 function blanksToNull(row: Record<string, any>): Record<string, any> {
   const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(row)) out[k] = v === '' ? null : v;
+  for (const [k, v] of Object.entries(row)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    out[k] = v === '' ? null : v;
+  }
   return out;
 }
 

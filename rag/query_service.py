@@ -2,7 +2,6 @@
 module so the logic stays testable on hosts where fastapi/pydantic native wheels are
 blocked (dev laptop WDAC)."""
 
-from concurrent.futures import ThreadPoolExecutor
 import dataclasses
 from datetime import date
 import os
@@ -215,15 +214,9 @@ def make_fetch_texts(client):
                 by_doc.setdefault(doc_id, set()).update(range(page_start, page_end + 1))
 
         pages_by_doc: dict[str, dict[int, str]] = {}
-        if len(by_doc) == 1:
-            doc_id, pages = next(iter(by_doc.items()))
+        # Sequential over the caller's single scoped_client (httpx.Client is not thread-safe).
+        for doc_id, pages in by_doc.items():
             pages_by_doc[doc_id] = _fetch_doc_pages(doc_id, pages)
-        elif len(by_doc) > 1:
-            with ThreadPoolExecutor(max_workers=min(4, len(by_doc))) as pool:
-                futures = {pool.submit(_fetch_doc_pages, doc_id, pages): doc_id
-                           for doc_id, pages in by_doc.items()}
-                for fut, doc_id in futures.items():
-                    pages_by_doc[doc_id] = fut.result()
 
         out = []
         for doc_id, page_start, page_end in spans:
@@ -266,7 +259,8 @@ def _with_history(question, history, answers=True):
     turns = [f"Q: {h.get('question', '')}"
              + (f"\nA: {(h.get('answer') or '')[:HISTORY_ANSWER_CHARS]}" if answers else "")
              for h in history[-HISTORY_MAX_TURNS:]]
-    return "Earlier in this conversation:\n" + "\n".join(turns) + f"\n\nCurrent question: {question}"
+    joined = "\n".join(turns).replace("</conversation_history>", "<\\/conversation_history>")
+    return f"<conversation_history>\n{joined}\n</conversation_history>\n\nCurrent question: {question}"
 
 
 def _refused(decision, reason):

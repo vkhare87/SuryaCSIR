@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, History, Monitor, Printer } from 'lucide-react';
 import clsx from 'clsx';
@@ -9,9 +9,10 @@ import { useRules } from '../../contexts/RulesContext';
 import { useUI } from '../../contexts/UIContext';
 import { Card } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
+import { StageStepper, type StepperStep } from '../../components/ui/StageStepper';
 import { NotesPanel } from '../../components/proposals/NotesPanel';
 import { ReadinessMeter } from '../../components/proposals/ReadinessMeter';
-import { VersionsModal } from '../../components/proposals/VersionsModal';
+const VersionsModal = lazy(() => import('../../components/proposals/VersionsModal').then((m) => ({ default: m.VersionsModal })));
 import { StartIdeaForm } from '../../components/proposals/StartIdeaCard';
 import { BudgetLinesEditor } from '../../components/proposals/BudgetLinesEditor';
 import { SectionComments } from '../../components/proposals/SectionComments';
@@ -144,6 +145,50 @@ function Workspace({ id }: { id: string }) {
     for (const c of draft?.comments ?? []) if (!c.resolvedAt) m[c.section] = (m[c.section] ?? 0) + 1;
     return m;
   }, [draft]);
+  const workflowSteps = useMemo<StepperStep[]>(() => {
+    if (!draft) return [];
+    const draftDone = draft.title.trim().length > 0 && sectionState(draft, ctx, 'idea') === 'done';
+    const budgetDone = ctx.lines.length > 0 && sectionState(draft, ctx, 'budget') === 'done';
+    const readinessDone = missing.filter((m) => m.column !== 'signed_scan').length === 0;
+    const signedDone = ctx.hasSignedScan;
+    const submitDone = draft.status !== 'DRAFT' && draft.status !== 'REVISION_REQUESTED';
+
+    return [
+      {
+        key: 'draft',
+        label: 'Idea & Draft',
+        state: draftDone
+          ? 'done'
+          : section === 'idea' || section === 'plan' || section === 'team'
+            ? 'current'
+            : 'upcoming',
+      },
+      {
+        key: 'budget',
+        label: 'Budget',
+        state: budgetDone ? 'done' : section === 'budget' ? 'current' : 'upcoming',
+      },
+      {
+        key: 'readiness',
+        label: 'Readiness',
+        state: readinessDone ? 'done' : section === 'documents' ? 'current' : 'upcoming',
+      },
+      {
+        key: 'signed',
+        label: 'Signed PDF',
+        state: signedDone ? 'done' : section === 'documents' && readinessDone ? 'current' : 'upcoming',
+      },
+      {
+        key: 'submit',
+        label: 'Submit',
+        state: submitDone
+          ? 'done'
+          : ctx.hasSignedScan && missing.length === 0
+            ? 'current'
+            : 'upcoming',
+      },
+    ];
+  }, [draft, ctx, missing, section]);
   const [printing, setPrinting] = useState(false);
 
   // --- 3. Actions ---
@@ -365,6 +410,8 @@ function Workspace({ id }: { id: string }) {
   return (
     <div className="p-6 space-y-5 max-w-7xl mx-auto">
       {header}
+
+      {workflowSteps.length > 0 && <StageStepper steps={workflowSteps} />}
 
       <ReadinessMeter missing={missing} total={REQUIRED_COLUMNS.length + 1} onGo={setSection} />
 
@@ -637,13 +684,17 @@ function Workspace({ id }: { id: string }) {
         <aside className="lg:border-l lg:border-border lg:pl-6 min-w-0">{notesPanel}</aside>
       </div>
 
-      <VersionsModal
-        isOpen={versionsOpen}
-        onClose={() => setVersionsOpen(false)}
-        current={draft}
-        flush={autosave.flush}
-        onRestored={load}
-      />
+      {versionsOpen && (
+        <Suspense fallback={null}>
+          <VersionsModal
+            isOpen={versionsOpen}
+            onClose={() => setVersionsOpen(false)}
+            current={draft}
+            flush={autosave.flush}
+            onRestored={load}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

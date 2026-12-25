@@ -130,15 +130,32 @@ class SupabaseDB:
         self.c = create_client(config.supabase_url, config.supabase_service_key)
 
     def claim_pending(self):
-        # Atomic claim: flip exactly one pending row to processing.
-        # ponytail: single-worker assumed; add a SELECT ... FOR UPDATE SKIP LOCKED
-        #           RPC if we ever run >1 worker.
+        # Prefer atomic FOR UPDATE SKIP LOCKED RPC (20261215000001) so multiple
+        # workers can drain the queue safely without competing on the same row.
+        if hasattr(self.c, "rpc"):
+            try:
+                rows = (
+                    self.c.rpc("rag_claim_next_document", {"p_max_attempts": MAX_INGEST_ATTEMPTS})
+                    .execute()
+                    .data
+                )
+                if isinstance(rows, list):
+                    if not rows:
+                        return None
+                    row = rows[0]
+                    return DocRow(
+                        id=row["id"],
+                        storage_bucket=row["storage_bucket"],
+                        storage_path=row["storage_path"],
+                        mime_type=row["mime_type"],
+                        title=row["title"],
+                    )
+            except Exception:
+                pass
+
+        # Fallback for test fakes or pre-20261215000001 databases.
         row = self._claim("pending")
         if row is None:
-            # Retry failures under the attempt cap; >=3 stays failed (dead letter)
-            # until an admin requeue resets the counter.
-            # ponytail: retries happen next poll pass, no timed backoff — add a
-            #           last-attempt timestamp if hammering a flaky source matters.
             row = self._claim("failed", max_attempts=MAX_INGEST_ATTEMPTS)
         if row is None:
             return None
@@ -337,14 +354,17 @@ class SupabaseDB:
     # ── Scheduled briefs (briefs.py) — service role ──────────────────────
     def scheduled_queries(self):
         from datetime import datetime
-        rows = (self.c.table("scheduled_queries")
-                .select("id, owner, question, cadence, last_run_at").execute().data) or []
+        rows = _fetch_all(
+            lambda: self.c.table("scheduled_queries").select("id, owner, question, cadence, last_run_at"),
+            order_col="id",
+        )
         for r in rows:
             r["last_run_at"] = datetime.fromisoformat(r["last_run_at"]) if r.get("last_run_at") else None
         return rows
 
     def user_email(self, user_id):
-        return self.c.auth.admin.get_user_by_id(user_id).user.email
+        resp = self.c.auth.admin.get_user_by_id(user_id)
+        return resp.user.email if resp and resp.user else None
 
     def post_notification(self, row):
         # Same dedupe contract as the SQL sweep: a repeat is a no-op.

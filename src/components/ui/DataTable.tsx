@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import clsx from 'clsx';
 import Papa from 'papaparse';
+import { sanitizeCsvCell } from '../../utils/csvSanitize';
 import { Card } from './Cards';
 import {
   LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
@@ -24,6 +25,21 @@ export interface Column<T> {
   enableHiding?: boolean;
 }
 
+export interface DataTableServerPagination {
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onSearchChange?: (query: string) => void;
+}
+
+export interface DataTableFilterPreset {
+  id: string;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}
+
 export interface DataTableProps<T> {
   data: T[];
   columns: Column<T>[];
@@ -45,6 +61,10 @@ export interface DataTableProps<T> {
   tableId?: string;
   /** filename (no ext) → enables CSV export button */
   exportFileName?: string;
+  /** Optional server-side pagination + search delegation */
+  serverPagination?: DataTableServerPagination;
+  /** Optional 1-click filter preset chips rendered in the toolbar */
+  filterPresets?: DataTableFilterPreset[];
 }
 
 type SortDir = 'asc' | 'desc';
@@ -77,6 +97,8 @@ export function DataTable<T>({
   enableColumnVisibility = false,
   tableId,
   exportFileName,
+  serverPagination,
+  filterPresets,
 }: DataTableProps<T>) {
   const { isMobile, isTablet } = useUI();
   const dataLoading = useDataLoading();
@@ -113,6 +135,7 @@ export function DataTable<T>({
 
   // search → sort. Reset to page 1 whenever the result set changes.
   const searched = useMemo(() => {
+    if (serverPagination?.onSearchChange) return data;
     const q = query.trim().toLowerCase();
     if (!q) return data;
     return data.filter(item =>
@@ -121,7 +144,7 @@ export function DataTable<T>({
         return v != null && String(v).toLowerCase().includes(q);
       })
     );
-  }, [data, columns, query]);
+  }, [data, columns, query, serverPagination]);
 
   const sorted = useMemo(() => {
     if (!sort) return searched;
@@ -140,17 +163,32 @@ export function DataTable<T>({
 
   // Reset on a new result set, not a new length: a same-size filter change
   // on page 3 used to show an empty slice.
-  useEffect(() => { setCurrentPage(1); }, [sorted]);
+  useEffect(() => {
+    if (!serverPagination) setCurrentPage(1);
+  }, [sorted, serverPagination]);
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / itemsPerPage));
-  const page = Math.min(currentPage, totalPages);
+  const effectivePageSize = serverPagination ? Math.max(1, serverPagination.pageSize) : itemsPerPage;
+  const totalCount = serverPagination ? serverPagination.totalCount : sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / effectivePageSize));
+  const page = serverPagination
+    ? Math.min(Math.max(1, serverPagination.page), totalPages)
+    : Math.min(currentPage, totalPages);
   const paginatedData = useMemo(() => {
-    const start = (page - 1) * itemsPerPage;
-    return sorted.slice(start, start + itemsPerPage);
-  }, [sorted, page, itemsPerPage]);
+    if (serverPagination) return sorted;
+    const start = (page - 1) * effectivePageSize;
+    return sorted.slice(start, start + effectivePageSize);
+  }, [sorted, page, effectivePageSize, serverPagination]);
 
-  const handlePrev = () => setCurrentPage(p => Math.max(1, p - 1));
-  const handleNext = () => setCurrentPage(p => Math.min(totalPages, p + 1));
+  const handlePrev = () => {
+    const next = Math.max(1, page - 1);
+    if (serverPagination) serverPagination.onPageChange(next);
+    else setCurrentPage(next);
+  };
+  const handleNext = () => {
+    const next = Math.min(totalPages, page + 1);
+    if (serverPagination) serverPagination.onPageChange(next);
+    else setCurrentPage(next);
+  };
 
   const toggleSort = (col: Column<T>, i: number) => {
     const sortable = col.sortable ?? (col.accessorKey != null || col.value != null);
@@ -172,10 +210,13 @@ export function DataTable<T>({
     const cols = visibleColumns.filter(c => c.header);
     const rows = sorted.map(item => {
       const r: Record<string, string> = {};
-      cols.forEach(c => { r[c.header] = String(getValue(c, item) ?? ''); });
+      cols.forEach(c => { r[c.header] = sanitizeCsvCell(getValue(c, item)); });
       return r;
     });
-    const csv = Papa.unparse({ fields: cols.map(c => c.header), data: rows.map(r => cols.map(c => r[c.header])) });
+    const csv = Papa.unparse({
+      fields: cols.map(c => sanitizeCsvCell(c.header)),
+      data: rows.map(r => cols.map(c => r[c.header])),
+    });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const a = document.createElement('a');
     a.href = url;
@@ -189,14 +230,14 @@ export function DataTable<T>({
     .filter(({ col }) => (col.enableHiding ?? !!col.header) && col.header);
 
   const showGenericCards = cardMode && !renderGridItem;
-  const showToolbar = searchable || enableColumnVisibility || exportFileName || renderGridItem || sorted.length > itemsPerPage;
+  const showToolbar = searchable || enableColumnVisibility || exportFileName || renderGridItem || totalCount > effectivePageSize || (filterPresets && filterPresets.length > 0);
   const colSpan = visibleColumns.length + (renderExpanded ? 1 : 0) + (onPeekRow ? 1 : 0);
 
   return (
     <div className="space-y-4">
       {showToolbar && (
         <div className="flex flex-wrap items-center gap-2 justify-between bg-surface p-2 rounded-xl border border-border shadow-[var(--shadow-e1)]">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
             {renderGridItem && (
               <div className="flex items-center bg-background rounded-lg p-1 border border-border">
                 <button onClick={() => setViewMode('list')}
@@ -212,14 +253,38 @@ export function DataTable<T>({
                 <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
                 <input
                   value={query}
-                  onChange={e => setQuery(e.target.value)}
+                  onChange={e => {
+                    const next = e.target.value;
+                    setQuery(next);
+                    serverPagination?.onSearchChange?.(next);
+                  }}
                   placeholder={searchPlaceholder}
                   className="w-full pl-8 pr-3 py-1.5 text-sm rounded-lg bg-background border border-border text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-terracotta/50"
                 />
               </div>
             )}
+            {filterPresets && filterPresets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter presets">
+                {filterPresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={preset.active}
+                    onClick={preset.onClick}
+                    className={clsx(
+                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                      preset.active
+                        ? 'bg-terracotta text-ivory'
+                        : 'bg-surface border border-border text-text-muted hover:text-text hover:bg-surface-hover',
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className="text-xs font-medium text-text-muted px-1 whitespace-nowrap">
-              {sorted.length === 0 ? 0 : (page - 1) * itemsPerPage + 1}–{Math.min(page * itemsPerPage, sorted.length)} of {sorted.length}
+              {totalCount === 0 ? 0 : (page - 1) * effectivePageSize + 1}–{Math.min(page * effectivePageSize, totalCount)} of {totalCount}
             </span>
           </div>
 
@@ -262,7 +327,7 @@ export function DataTable<T>({
                 )}
               </div>
             )}
-            {sorted.length > itemsPerPage && (
+            {totalCount > effectivePageSize && (
               <div className="flex items-center gap-1 bg-background rounded-lg p-1 border border-border">
                 <button onClick={handlePrev} disabled={page === 1}
                   className="p-1.5 text-text-muted hover:text-text hover:bg-surface-hover rounded-md disabled:opacity-30 disabled:cursor-not-allowed transition-colors" title="Previous">

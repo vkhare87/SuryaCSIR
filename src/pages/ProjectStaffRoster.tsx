@@ -1,16 +1,23 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { DataTable } from '../components/ui/DataTable';
 import { Card, Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Search, Filter, UsersRound, X } from 'lucide-react';
+import { Button } from '../components/ui/Button';
+import { Search, Filter, X } from 'lucide-react';
 import type { ProjectStaff } from '../types';
 import { ProjectStaffAnalytics, type Facet } from './ProjectStaffAnalytics';
 import { useUrlTab } from '../utils/useUrlTab';
 import { useAuth } from '../contexts/AuthContext';
 import { ProjectEngagementsPanel } from '../components/ProjectEngagementsPanel';
+import { supabase } from '../utils/supabaseClient';
+import { mapProjectStaffRow } from '../utils/dataMapper';
+import { fetchServerPage, toPrefixTsQuery } from '../lib/data/serverPage';
+import { friendlyError } from '../lib/errors';
 
 const ROSTER_TABS = ['list', 'analytics', 'engagements'] as const;
+const ROSTER_PAGE_SIZE = 12;
 
 const FACET_FIELD: Record<Facet['dim'], keyof ProjectStaff> = {
   project: 'ProjectNo',
@@ -26,27 +33,96 @@ const FACET_LABEL: Record<Facet['dim'], string> = {
 };
 
 export default function ProjectStaffRoster() {
-  const { projectStaff, divisions, isLoading, error } = useData();
-  const { user } = useAuth();
-  const keeps = !!user && ['PME', 'HRAdmin', 'MasterAdmin'].some(r => user.roles.includes(r as never));
+  const { divisions } = useData();
+  const { hasPermission } = useAuth();
+  const keeps = hasPermission(['PME', 'HRAdmin', 'MasterAdmin']);
   const [activeTab, setActiveTab] = useUrlTab(ROSTER_TABS);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [rows, setRows] = useState<ProjectStaff[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const selectedDivision = searchParams.get('division') || 'ALL';
+  const rawPreset = searchParams.get('preset');
+  const preset: 'all' | 'assigned' | 'missing_doj' =
+    rawPreset === 'assigned' || rawPreset === 'missing_doj' ? rawPreset : 'all';
+
+  const setSelectedDivision = useCallback((division: string) => {
+    setPage(1);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!division || division === 'ALL') next.delete('division');
+      else next.set('division', division);
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const setPreset = useCallback((nextPreset: 'all' | 'assigned' | 'missing_doj') => {
+    setPage(1);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextPreset === 'all') next.delete('preset');
+      else next.set('preset', nextPreset);
+      return next;
+    });
+  }, [setSearchParams]);
+
   const [facet, setFacet] = useState<Facet | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = searchTerm.toLowerCase();
-    return projectStaff.filter((member) => {
-      const matchesSearch =
-        (member.StaffName?.toLowerCase() || '').includes(q) ||
-        (member.Designation?.toLowerCase() || '').includes(q) ||
-        (member.ProjectNo?.toLowerCase() || '').includes(q) ||
-        (member.PIName?.toLowerCase() || '').includes(q);
-      const matchesDivision = selectedDivision === 'ALL' || member.DivisionCode === selectedDivision;
-      const matchesFacet = !facet || (member[FACET_FIELD[facet.dim]] || '') === facet.value;
-      return matchesSearch && matchesDivision && matchesFacet;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    if (activeTab !== 'list' || !supabase) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    let query = supabase
+      .from('project_staff')
+      .select('*', { count: 'exact' })
+      .order('ProjectNo', { ascending: true })
+      .order('StaffName', { ascending: true })
+      .order('id', { ascending: true });
+    if (selectedDivision !== 'ALL') {
+      query = query.eq('DivisionCode', selectedDivision);
+    }
+    if (preset === 'assigned') {
+      query = query.not('ProjectNo', 'is', null).neq('ProjectNo', '');
+    } else if (preset === 'missing_doj') {
+      query = query.or('DateOfJoining.is.null,DateOfJoining.eq.');
+    }
+    if (facet) {
+      query = query.eq(FACET_FIELD[facet.dim], facet.value);
+    }
+    const tsQuery = toPrefixTsQuery(debouncedSearch);
+    if (tsQuery) {
+      query = query.textSearch('search_tsv', tsQuery, { config: 'simple' });
+    }
+    void fetchServerPage<Record<string, unknown>>(query, { page, pageSize: ROSTER_PAGE_SIZE }).then((res) => {
+      if (cancelled) return;
+      if (res.error) {
+        setLoadError(friendlyError(res.error));
+        setRows([]);
+        setTotalCount(0);
+      } else {
+        setRows(res.rows.map(mapProjectStaffRow));
+        setTotalCount(res.totalCount);
+      }
+      setLoading(false);
     });
-  }, [projectStaff, searchTerm, selectedDivision, facet]);
+    return () => { cancelled = true; };
+  }, [activeTab, page, selectedDivision, preset, facet, debouncedSearch, reloadTick]);
+
+  const filtered = useMemo(() => rows, [rows]);
 
   const columns = [
     {
@@ -161,24 +237,36 @@ export default function ProjectStaffRoster() {
           </div>
 
           <Card className="p-0 overflow-hidden">
-            {!isLoading && error && projectStaff.length === 0 ? (
-              <EmptyState
-                variant="error"
-                title="Couldn't load project staff records"
-                description={error}
-              />
-            ) : projectStaff.length === 0 ? (
-              <EmptyState
-                icon={UsersRound}
-                title="No project staff records"
-                description="Project staff data hasn't been loaded yet."
-              />
+            {!loading && loadError && rows.length === 0 ? (
+              <div className="space-y-3 p-6">
+                <EmptyState
+                  variant="error"
+                  title="Couldn't load project staff records"
+                  description={loadError}
+                />
+                <div className="flex justify-center">
+                  <Button variant="secondary" size="sm" onClick={() => setReloadTick((t) => t + 1)}>
+                    Retry
+                  </Button>
+                </div>
+              </div>
             ) : (
               <DataTable
                 data={filtered}
                 columns={columns}
                 keyExtractor={(item) => item.id}
-                itemsPerPage={12}
+                itemsPerPage={ROSTER_PAGE_SIZE}
+                serverPagination={supabase ? {
+                  totalCount,
+                  page,
+                  pageSize: ROSTER_PAGE_SIZE,
+                  onPageChange: setPage,
+                } : undefined}
+                filterPresets={[
+                  { id: 'all', label: 'All Staff', active: preset === 'all', onClick: () => setPreset('all') },
+                  { id: 'assigned', label: 'Active Project', active: preset === 'assigned', onClick: () => setPreset('assigned') },
+                  { id: 'missing_doj', label: 'Missing Joining Date', active: preset === 'missing_doj', onClick: () => setPreset('missing_doj') },
+                ]}
                 className="border-0 shadow-none bg-transparent"
               />
             )}

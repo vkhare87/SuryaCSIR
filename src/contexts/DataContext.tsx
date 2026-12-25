@@ -86,7 +86,7 @@ function scopeData<T extends { Division?: string }>(
   role: Role | null,
   divisionCode: string | null
 ): T[] {
-  if ((role === 'DivisionHead' || role === 'Technician') && divisionCode) {
+  if ((role === 'DivisionHead' || role === 'HOD' || role === 'Technician') && divisionCode) {
     return items.filter(item => item.Division === divisionCode);
   }
   return items;
@@ -97,7 +97,7 @@ function scopeProjects(
   role: Role | null,
   divisionCode: string | null
 ): ProjectInfo[] {
-  if ((role === 'DivisionHead' || role === 'Technician') && divisionCode) {
+  if ((role === 'DivisionHead' || role === 'HOD' || role === 'Technician') && divisionCode) {
     return items.filter(item => item.DivisionCode === divisionCode);
   }
   return items;
@@ -118,18 +118,22 @@ export type DataSlice =
   | 'tickets'
   | 'recruitment';
 
-type SeqKey = DataSlice | 'contributions' | 'calendar' | 'holidays' | 'import_events';
+export type LazyDataSlice = DataSlice | 'contributions' | 'calendar' | 'import_events';
+
+type SeqKey = 'startup' | LazyDataSlice | 'holidays';
 
 const ALL_SEQ_KEYS: SeqKey[] = [
-  'hr', 'projects', 'phd', 'outputs', 'partnerships', 'facilities',
+  'startup', 'hr', 'projects', 'phd', 'outputs', 'partnerships', 'facilities',
   'committees', 'tickets', 'recruitment', 'contributions', 'calendar', 'holidays', 'import_events',
 ];
 
-/** Loaded for everyone at sign-in: names and links to staff, projects and divisions are on every page. */
-const CORE_KEYS: SeqKey[] = ['hr', 'projects'];
+/** Loaded eagerly at sign-in: only tiny startup dictionaries (divisions, holidays, caller's own staff row). */
+const CORE_KEYS: SeqKey[] = ['startup'];
 
-/** Fields that load only when a mounted component reads them. */
+/** Fields that load only when a mounted component reads them or calls ensureSliceLoaded(). */
 const LAZY_FIELDS = {
+  staff: 'hr', contractStaff: 'hr',
+  projects: 'projects', projectStaff: 'projects',
   phDStudents: 'phd', phdMilestones: 'phd',
   scientificOutputs: 'outputs', ipIntelligence: 'outputs',
   mous: 'partnerships', techTransfers: 'partnerships',
@@ -138,7 +142,7 @@ const LAZY_FIELDS = {
   committees: 'committees', committeeMembers: 'committees', meetings: 'committees',
   agendaItems: 'committees', actionItems: 'committees', meetingDocs: 'committees',
   tickets: 'tickets', ticketResponses: 'tickets', ticketEvents: 'tickets', helpdeskRouting: 'tickets',
-  calendarEvents: 'calendar', holidays: 'holidays', importEvents: 'import_events',
+  calendarEvents: 'calendar', importEvents: 'import_events',
   contributionRequests: 'contributions', dataStewards: 'contributions',
 } as const satisfies Partial<Record<keyof DataContextType, SeqKey>>;
 
@@ -157,6 +161,7 @@ function createInitialSliceSeq(): Record<SeqKey, number> {
 
 interface DataContextType {
   divisions: DivisionInfo[];
+  currentStaff: StaffMember | null;
   staff: StaffMember[];
   projects: ProjectInfo[];
   projectStaff: ProjectStaff[];
@@ -190,6 +195,7 @@ interface DataContextType {
   refreshCalendar: () => Promise<void>;
   refreshHolidays: () => Promise<void>;
   refreshSlice: (slice: DataSlice) => Promise<void>;
+  ensureSliceLoaded: (slice: LazyDataSlice) => Promise<void>;
   isLoading: boolean;
   isBackendProvisioned: boolean;
   refreshData: () => Promise<void>;
@@ -245,6 +251,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const loadContracts = loadDataOps || role === 'ProjectStaff' || (roles ?? []).includes('ProjectStaff');
 
   const [divisions, setDivisions] = useState<DivisionInfo[]>([]);
+  const [currentStaff, setCurrentStaff] = useState<StaffMember | null>(null);
   const [rawStaff, setRawStaff] = useState<StaffMember[]>([]);
   const [rawProjects, setRawProjects] = useState<ProjectInfo[]>([]);
   const [projectStaff, setProjectStaff] = useState<ProjectStaff[]>([]);
@@ -283,13 +290,33 @@ export function DataProvider({ children }: { children: ReactNode }) {
   /** Slices some mounted component has read since this account signed in. */
   const demandedRef = useRef(new Set<SeqKey>());
   const [failedSlices, setFailedSlices] = useState<ReadonlySet<SeqKey>>(() => new Set());
+  const failedSlicesRef = useRef<ReadonlySet<SeqKey>>(new Set());
+  const settledRef = useRef<ReadonlySet<SeqKey>>(new Set());
+  const inFlightRef = useRef<Partial<Record<SeqKey, { epoch: number; promise: Promise<TableError[]> }>>>({});
   const [demanded, setDemanded] = useState<ReadonlySet<SeqKey>>(() => new Set());
   const coreReadyRef = useRef(false);
   const sliceSeqRef = useRef<Record<SeqKey, number>>(createInitialSliceSeq());
 
+  const updateSettled = useCallback((updater: (prev: ReadonlySet<SeqKey>) => ReadonlySet<SeqKey>) => {
+    setSettled(prev => {
+      const next = updater(prev);
+      settledRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const updateFailedSlices = useCallback((updater: (prev: ReadonlySet<SeqKey>) => ReadonlySet<SeqKey>) => {
+    setFailedSlices(prev => {
+      const next = updater(prev);
+      failedSlicesRef.current = next;
+      return next;
+    });
+  }, []);
+
   const invalidatePending = useCallback(() => {
     authEpochRef.current += 1;
     loadSeqRef.current += 1;
+    inFlightRef.current = {};
     for (const k of ALL_SEQ_KEYS) {
       sliceSeqRef.current[k] += 1;
     }
@@ -297,6 +324,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const resetAll = useCallback(() => {
     setDivisions([]);
+    setCurrentStaff(null);
     setRawStaff([]);
     setRawProjects([]);
     setProjectStaff([]);
@@ -326,6 +354,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setImportEvents([]);
     setContributionRequests([]);
     setDataStewards([]);
+    failedSlicesRef.current = new Set();
     setFailedSlices(new Set());
     primeDivisionStrength(null, null);
   }, []);
@@ -361,28 +390,49 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const all = (table: string, orderBy = 'id') => read(table, sb.from(table).select('*').order(orderBy));
 
     switch (key) {
-      case 'hr': {
+      case 'startup': {
         const strengthCall = Promise.resolve(sb.from('division_strength').select('*').order('division_code'));
         primeDivisionStrength(null, strengthCall.then(r => ((r?.data ?? []) as DivisionStrength[]), () => []));
-        const [div, stf, contract, strength] = await Promise.all([
+        const ownStaffCall = user?.id
+          ? Promise.resolve(sb.from('staff').select('*').eq('user_id', user.id).order('ID').range(0, 0))
+          : Promise.resolve({ data: [] as unknown[], error: null as { message: string } | null });
+        const [div, hol, ownRes, strength] = await Promise.all([
           all('divisions', 'divCode'),
-          all('staff', 'ID'),
-          loadContracts ? all('contract_staff', 'Name') : [],
+          read('holidays', sb.from('holidays').select('*').order('holiday_date', { ascending: true }).order('id')),
+          ownStaffCall,
           strengthCall,
         ]);
+        if (ownRes.error) errors.push({ table: 'staff', message: ownRes.error.message });
+        if (strength.error) errors.push({ table: 'division_strength', message: strength.error.message });
+        const ownRow = ((ownRes.data ?? []) as unknown[])
+          .map(mapStaffRow)
+          .find(s => s.user_id === user?.id) ?? null;
         return { errors, apply: () => {
           // Strength comes from the post register (division_strength, 20261113000001),
           // never the two integers kept on divisions: every page reads these fields.
           primeDivisionStrength((strength.data as DivisionStrength[] | null) ?? []);
           setDivisions(withStrength(div.map(mapDivisionRow), strength.data));
-          setRawStaff(stf.map(mapStaffRow));
+          setHolidays(hol.map(mapHolidayRow));
+          setCurrentStaff(ownRow);
+        } };
+      }
+      case 'hr': {
+        const [stf, contract] = await Promise.all([
+          all('staff', 'ID'),
+          loadContracts ? read('contract_staff', sb.from('contract_staff').select('*').order('Name').order('id')) : [],
+        ]);
+        const mappedStaff = stf.map(mapStaffRow);
+        const ownFromAll = user?.id ? mappedStaff.find(s => s.user_id === user.id) ?? null : null;
+        return { errors, apply: () => {
+          setRawStaff(mappedStaff);
           setContractStaff(contract.map(mapContractStaffRow));
+          if (ownFromAll) setCurrentStaff(ownFromAll);
         } };
       }
       case 'projects': {
         const [proj, ps] = await Promise.all([
-          all('projects', 'ProjectNo'),
-          read('project_staff', sb.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
+          read('projects', sb.from('projects').select('*').order('ProjectNo').order('ProjectID')),
+          read('project_staff', sb.from('project_staff').select('*').order('ProjectNo').order('StaffName').order('id')),
         ]);
         return { errors, apply: () => {
           setRawProjects(proj.map(mapProjectRow));
@@ -480,28 +530,47 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return { errors, apply: () => setImportEvents(rows.map(mapImportEventRow)) };
       }
     }
-  }, [loadContracts, loadRecruitment, loadDataOps]);
+  }, [loadContracts, loadRecruitment, loadDataOps, user?.id]);
 
-  /** Load slices and mark them settled. A slice refreshed meanwhile keeps the newer rows. */
+  /** Load slices and mark them settled. Deduplicates overlapping loads per epoch while dropping stale seq results. */
   const loadSlices = useCallback(async (keys: SeqKey[]): Promise<TableError[]> => {
     const epoch = authEpochRef.current;
-    const results = await Promise.all(keys.map(async key => {
+    const results = await Promise.all(keys.map(key => {
+      const existing = inFlightRef.current[key];
+      if (existing && existing.epoch === epoch) return existing.promise;
+
       const seq = ++sliceSeqRef.current[key];
-      let errors: TableError[];
-      let apply = () => {};
-      try {
-        ({ errors, apply } = await readSlice(key));
-      } catch (err) {
-        errors = [{ table: key, message: err instanceof Error ? err.message : String(err) }];
-      }
-      if (epoch !== authEpochRef.current) return [];
-      if (seq === sliceSeqRef.current[key]) apply();
-      setSettled(prev => new Set(prev).add(key));
-      setFailedSlices(prev => withKey(prev, key, errors.length > 0));
-      return errors;
+      const promise = (async (): Promise<TableError[]> => {
+        let errors: TableError[];
+        let apply = () => {};
+        try {
+          ({ errors, apply } = await readSlice(key));
+        } catch (err) {
+          errors = [{ table: key, message: err instanceof Error ? err.message : String(err) }];
+        }
+        if (epoch !== authEpochRef.current) return [];
+        if (seq === sliceSeqRef.current[key]) {
+          apply();
+          updateSettled(prev => {
+            const next = new Set(prev);
+            next.add(key);
+            if (key === 'startup') next.add('holidays');
+            return next;
+          });
+          updateFailedSlices(prev => withKey(prev, key, errors.length > 0));
+        }
+        return errors;
+      })().finally(() => {
+        if (inFlightRef.current[key]?.promise === promise) {
+          delete inFlightRef.current[key];
+        }
+      });
+
+      inFlightRef.current[key] = { epoch, promise };
+      return promise;
     }));
     return epoch === authEpochRef.current ? results.flat() : [];
-  }, [readSlice]);
+  }, [readSlice, updateSettled, updateFailedSlices]);
 
   const reportTableErrors = useCallback((tableErrors: TableError[]) => {
     if (tableErrors.length === 0) return;
@@ -524,19 +593,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // round of requests and an empty-data flash.
     if (!provisioned || !supabase || !isAuthenticated) {
       resetAll();
-      setSettled(new Set(ALL_SEQ_KEYS));
+      updateSettled(() => new Set(ALL_SEQ_KEYS));
       return;
     }
 
-    setSettled(new Set());
+    updateSettled(() => new Set());
     const coreErrors = await loadSlices(CORE_KEYS);
     if (!isCurrentLoad()) return;
-    // From here a page that asks for a new slice loads it itself (requestSlices).
+    // From here a page that asks for a new slice loads it itself (requestSlices / ensureSliceLoaded).
     coreReadyRef.current = true;
-    const restErrors = await loadSlices([...demandedRef.current]);
+    const restKeys = [...demandedRef.current].filter(k => !CORE_KEYS.includes(k) && k !== 'holidays');
+    const restErrors = restKeys.length > 0 ? await loadSlices(restKeys) : [];
     if (!isCurrentLoad()) return;
     reportTableErrors([...coreErrors, ...restErrors]);
-  }, [provisioned, isAuthenticated, identityKey, loadSlices, reportTableErrors, resetAll]);
+  }, [provisioned, isAuthenticated, identityKey, loadSlices, reportTableErrors, resetAll, updateSettled]);
 
   /** A mounted consumer reads these slices: load the ones nobody asked for yet. */
   const requestSlices = useCallback((keys: Iterable<SeqKey>) => {
@@ -546,6 +616,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setDemanded(new Set(demandedRef.current));
     if (coreReadyRef.current) void loadSlices(fresh).then(reportTableErrors);
   }, [loadSlices, reportTableErrors]);
+
+  /** Imperatively ensure a lazy slice is loaded and settled (deduplicated per epoch, race-safe). */
+  const ensureSliceLoaded = useCallback(async (slice: LazyDataSlice) => {
+    if (!supabase || !provisioned || !isAuthenticated || identityKey !== identityRef.current) return;
+    if (settledRef.current.has(slice) && !failedSlicesRef.current.has(slice)) return;
+    if (!demandedRef.current.has(slice)) {
+      demandedRef.current.add(slice);
+      setDemanded(new Set(demandedRef.current));
+    }
+    const joiningInFlight = inFlightRef.current[slice]?.epoch === authEpochRef.current;
+    const errs = await loadSlices([slice]);
+    if (!joiningInFlight) reportTableErrors(errs);
+  }, [provisioned, isAuthenticated, identityKey, loadSlices, reportTableErrors]);
 
   const staff = useMemo(() => scopeData(rawStaff, role, divisionCode), [rawStaff, role, divisionCode]);
   const projects = useMemo(() => scopeProjects(rawProjects, role, divisionCode), [rawProjects, role, divisionCode]);
@@ -559,6 +642,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!supabase || !provisioned || !isAuthenticated || identityKey !== identityRef.current) return;
     const epoch = authEpochRef.current;
     const seq = ++sliceSeqRef.current[key];
+    delete inFlightRef.current[key];
     let failure: unknown = null;
     let apply = () => {};
     try {
@@ -577,9 +661,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // The rows are here, so a page that opens later need not fetch them again.
     demandedRef.current.add(key);
     apply();
-    setSettled(prev => new Set(prev).add(key));
-    setFailedSlices(prev => withKey(prev, key, false));
-  }, [provisioned, isAuthenticated, identityKey, readSlice, pushToast]);
+    updateSettled(prev => new Set(prev).add(key));
+    updateFailedSlices(prev => withKey(prev, key, false));
+  }, [provisioned, isAuthenticated, identityKey, readSlice, pushToast, updateSettled, updateFailedSlices]);
 
   const refreshContributions = useCallback(() => refreshKey('contributions', 'Requests refresh'), [refreshKey]);
   const refreshCalendar = useCallback(() => refreshKey('calendar', 'Calendar refresh'), [refreshKey]);
@@ -627,24 +711,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const loadFailed = failedSlices.size > 0;
 
   const value = useMemo(() => ({
-    divisions, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
+    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
     vacancyApplications, committees, committeeMembers, meetings, agendaItems, actionItems,
     meetingDocs, tickets, ticketResponses, ticketEvents, helpdeskRouting, calendarEvents, holidays,
     importEvents, contributionRequests, dataStewards, refreshContributions, refreshCalendar,
-    refreshHolidays, refreshSlice, isLoading,
+    refreshHolidays, refreshSlice, ensureSliceLoaded, isLoading,
     isBackendProvisioned: provisioned,
     refreshData: loadData,
     saveEquipment,
     identityLinkGaps, setIdentityLink, runIdentityAutolink,
     error, settled, isSlicePending, loadFailed, requestSlices,
   }), [
-    divisions, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
+    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
     vacancyApplications, committees, committeeMembers, meetings, agendaItems, actionItems,
     meetingDocs, tickets, ticketResponses, ticketEvents, helpdeskRouting, calendarEvents, holidays,
     importEvents, contributionRequests, dataStewards, refreshContributions, refreshCalendar,
-    refreshHolidays, refreshSlice, isLoading, provisioned, loadData, saveEquipment,
+    refreshHolidays, refreshSlice, ensureSliceLoaded, isLoading, provisioned, loadData, saveEquipment,
     identityLinkGaps, setIdentityLink, runIdentityAutolink, error, settled, isSlicePending, loadFailed, requestSlices,
   ]);
 
