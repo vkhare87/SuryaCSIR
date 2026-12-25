@@ -90,7 +90,13 @@ jobs:
       # postgres service container — the migrations reference auth.users,
       # auth.uid() and storage.objects throughout.
       - name: Start local Supabase stack
-        run: supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector
+        run: |
+          supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector || {
+            echo "Transient supabase start failure; cleaning up and retrying once..."
+            supabase stop --no-backup || true
+            sleep 2
+            supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector
+          }
 
       # Fails the job if any migration errored on the way up. `supabase start`
       # surfaces migration failures, but re-running the reset makes the

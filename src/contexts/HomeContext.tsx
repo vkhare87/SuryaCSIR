@@ -22,7 +22,9 @@ import type {
   WorkPriority,
 } from '../lib/home/stage3Api';
 import { homeSnoozeTomorrow, listSnoozedKeys } from '../lib/home/stage3Api';
-import type { ActionItem, StaffMember } from '../types';
+import type {
+  ActionItem, ContributionRequest, ContractStaff, DataSteward, StaffMember, Ticket,
+} from '../types';
 import type { ClosureItem, DueSlot, MyChangeStep, ProjectMilestone } from '../types/projectFile';
 
 export interface ReportTimerRow {
@@ -140,11 +142,15 @@ function localIsoDate(d: Date = new Date()): string {
 }
 
 const NO_ACTION_ITEMS: ActionItem[] = [];
+const NO_STAFF: StaffMember[] = [];
+const NO_TICKETS: Ticket[] = [];
+const NO_CONTRACTS: ContractStaff[] = [];
+const NO_CONTRIBUTIONS: ContributionRequest[] = [];
+const NO_STEWARDS: DataSteward[] = [];
 
 export function HomeProvider({ children }: { children: ReactNode }) {
   const { user, activeRole } = useAuth();
   const data = useData();
-  const { staff, tickets, contractStaff, contributionRequests, dataStewards } = data;
   const { reports, evaluations } = usePMS();
   const { proposals } = useProposals();
   const { reports: progressReports } = useProjectReports();
@@ -169,8 +175,13 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const [activated, setActivated] = useState(false);
-  // Mounted on every page; committee tables load only once the home screen opens.
+  // Mounted on every page; heavy slices load only once the home screen opens.
   const actionItems = activated ? data.actionItems : NO_ACTION_ITEMS;
+  const staff = activated ? data.staff : NO_STAFF;
+  const tickets = activated ? data.tickets : NO_TICKETS;
+  const contractStaff = activated ? data.contractStaff : NO_CONTRACTS;
+  const contributionRequests = activated ? data.contributionRequests : NO_CONTRIBUTIONS;
+  const dataStewards = activated ? data.dataStewards : NO_STEWARDS;
   const [loading, setLoading] = useState(false);
   const [dueSlots, setDueSlots] = useState<DueSlot[]>([]);
   const [changeSteps, setChangeSteps] = useState<MyChangeStep[]>([]);
@@ -217,11 +228,12 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [userId, todayIso]);
 
-  // SH1: Match staff strictly by linked user_id (never name or email)
-  const ownStaff = useMemo(
-    () => (userId ? staff.find((s) => s.user_id === userId) ?? null : null),
-    [staff, userId],
-  );
+  // SH1: Match staff strictly by linked user_id (never name or email); prefer startup currentStaff.
+  const ownStaff = useMemo(() => {
+    if (!userId) return null;
+    if (data.currentStaff?.user_id === userId) return data.currentStaff;
+    return staff.find((s) => s.user_id === userId) ?? null;
+  }, [data.currentStaff, staff, userId]);
   const ownStaffId = ownStaff?.ID ?? '';
   const ownStaffName = ownStaff?.Name ?? '';
 

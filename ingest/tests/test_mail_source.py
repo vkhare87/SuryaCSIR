@@ -9,17 +9,20 @@ class _FakeIMAP:
         self.fetch_calls: list[tuple[bytes, str]] = []
         self.store_calls: list[tuple[bytes, str, str]] = []
 
-    def search(self, charset, criterion):
-        assert criterion == "UNSEEN"
-        return "OK", [b" ".join(self.messages.keys())]
-
-    def fetch(self, uid: bytes, parts: str):
-        self.fetch_calls.append((uid, parts))
-        return "OK", [(b"1 (BODY[] {0})", self.messages[uid])]
-
-    def store(self, uid: bytes, command: str, flags: str):
-        self.store_calls.append((uid, command, flags))
-        return "OK", []
+    def uid(self, command: str, *args):
+        if command == "SEARCH":
+            _, criterion = args
+            assert criterion == "UNSEEN"
+            return "OK", [b" ".join(self.messages.keys())]
+        if command == "FETCH":
+            uid, parts = args
+            self.fetch_calls.append((uid, parts))
+            return "OK", [(b"1 (BODY[] {0})", self.messages[uid])]
+        if command == "STORE":
+            uid, op, flags = args
+            self.store_calls.append((uid, op, flags))
+            return "OK", []
+        raise AssertionError(f"Unexpected IMAP UID command: {command}")
 
 
 def _build_mail(sender: str, attachments: list[tuple[str, bytes]]) -> bytes:
@@ -56,4 +59,4 @@ def test_mark_seen_sets_seen_flag_explicitly():
 
     box.mark_seen(b"42")
 
-    assert conn.store_calls == [(b"42", "+FLAGS", "\\Seen")]
+    assert conn.store_calls == [(b"42", "+FLAGS", "(\\Seen)")]

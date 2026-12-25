@@ -5,27 +5,16 @@ import { Card, Badge } from '../ui/Cards';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { friendlyError } from '../../lib/errors';
+import {
+  beatTile,
+  evaluateOperationalAlerts,
+  formatAlertTimestamp as when,
+  type PlatformHealthSnapshot as Health,
+  type RagPingState as RagState,
+  type ServiceHeartbeat as Heartbeat,
+} from '../../lib/admin/operationalAlerts';
 
-interface Health {
-  checked_at: string;
-  postgres_version: string;
-  db_size_bytes: number;
-  users: number;
-  tables: number;
-  tables_without_rls: string[];
-  policies: number;
-  storage: { bucket: string; objects: number; bytes: number }[];
-  migrations: { applied: number; latest: string } | null;
-  jobs: { job: string; schedule: string; last_status: string | null; last_run: string | null }[] | null;
-}
-
-interface Heartbeat { service: 'rag-worker' | 'rag-briefs'; seen_at: string; info: { model?: string; processed?: number; posted?: number; poll_s?: number } }
 interface NoticeRule { kind: string; rule_version: number; sent: number; unopened: number; dismissed: number; dismiss_pct: number }
-type RagState = { ok: true; model: string; ms: number } | { ok: false; why: string } | null;
-
-// A worker polls every poll_s; three missed polls (at least 5 min) means it stopped.
-// Briefs run hourly from the host scheduler, so allow two hours.
-const STALE_MS = { 'rag-worker': (h: Heartbeat) => Math.max(3 * (h.info.poll_s ?? 60), 300) * 1000, 'rag-briefs': () => 2 * 3600 * 1000 };
 
 async function pingRag(base: string): Promise<RagState> {
   const started = performance.now();
@@ -39,15 +28,7 @@ async function pingRag(base: string): Promise<RagState> {
   }
 }
 
-function beatTile(h: Heartbeat | undefined, service: Heartbeat['service']): { value: string; tone: 'ok' | 'warn' } {
-  if (!h) return { value: 'Never reported', tone: 'warn' };
-  const age = Date.now() - new Date(h.seen_at).getTime();
-  const what = service === 'rag-worker' ? `${h.info.processed ?? 0} doc(s) last pass` : `${h.info.posted ?? 0} brief(s) last run`;
-  return { value: `${when(h.seen_at)} · ${h.info.model ?? '?'} · ${what}`, tone: age > STALE_MS[service](h) ? 'warn' : 'ok' };
-}
-
 const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN') : 'never');
 
 // The URL is public (it ships in the bundle); only the kind of host is shown.
 function databaseHost(): string {
@@ -101,12 +82,7 @@ export function PlatformHealth() {
 
   const worker = beatTile(beats.find(b => b.service === 'rag-worker'), 'rag-worker');
   const briefs = beatTile(beats.find(b => b.service === 'rag-briefs'), 'rag-briefs');
-  const alerts: string[] = [];
-  if (worker.tone === 'warn') alerts.push(`Document worker alert: ${worker.value}`);
-  if (ragUrl && rag && !rag.ok) alerts.push(`Ask SURYA AI service unreachable: ${rag.why}`);
-  if (health && health.tables_without_rls.length > 0) {
-    alerts.push(`Row-Level Security disabled on ${health.tables_without_rls.length} table(s): ${health.tables_without_rls.join(', ')}`);
-  }
+  const alerts = evaluateOperationalAlerts({ health, beats, rag, ragUrl });
 
   return (
     <div className="space-y-6">

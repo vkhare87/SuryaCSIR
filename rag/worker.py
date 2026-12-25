@@ -17,6 +17,10 @@ from corpus import build_collection_summaries
 CHECKPOINT_INTERVAL = 5
 
 
+def _lab_code() -> str:
+    return os.environ.get("SURYA_LAB_CODE", "AMPRI").strip() or "AMPRI"
+
+
 def _log(event: str, message: str, **fields) -> None:
     if os.environ.get("RAG_LOG_FORMAT", "").lower() == "json":
         payload = {
@@ -24,6 +28,7 @@ def _log(event: str, message: str, **fields) -> None:
             "service": "rag-worker",
             "event": event,
             "message": message,
+            "lab_code": _lab_code(),
             **fields,
         }
         print(json.dumps(payload, default=str), flush=True)
@@ -109,7 +114,7 @@ def brief_client_factory(cfg, db, log=lambda line: print(line, flush=True)):
 def beat(db, service, llm, **info):
     """Tell the Control Plane this service is alive. Never stops the worker."""
     try:
-        db.heartbeat(service, {"model": getattr(llm, "model", "fake"), **info})
+        db.heartbeat(service, {"model": getattr(llm, "model", "fake"), "lab_code": _lab_code(), **info})
     except Exception as e:
         _log("heartbeat_failed", f"heartbeat failed: {type(e).__name__}", service=service, error=type(e).__name__)
 
@@ -143,6 +148,16 @@ def main():
         model = sys.argv[sys.argv.index("--reindex-model") + 1]
         n = db.requeue_stale_model(model)
         _log("requeued_model", f"requeued {n} document(s) not built by {model}", requeued=n, model=model)
+        return
+    if "--check-alerts" in sys.argv:
+        from alerts import AlertConfig, dispatch_alerts, evaluate_alerts
+
+        alert_cfg = AlertConfig.from_env()
+        health = db.c.rpc("platform_health").execute().data
+        heartbeats = db.c.table("platform_heartbeats").select("service, seen_at, info").execute().data or []
+        alerts = evaluate_alerts(health, heartbeats)
+        sent = dispatch_alerts(alerts, alert_cfg, log=lambda m: _log("alert", m))
+        _log("alerts_checked", f"{len(alerts)} alert(s) found, sent={sent}", count=len(alerts), sent=sent)
         return
     once = "--once" in sys.argv
     while True:

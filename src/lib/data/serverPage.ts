@@ -43,3 +43,17 @@ export async function fetchServerPage<T>(
     error: null,
   };
 }
+
+/**
+ * Converts free-text user input into a safe PostgreSQL prefix tsquery string
+ * (e.g. "solar foam" -> "solar:* & foam:*") for use with `.textSearch(..., { config: 'simple' })`.
+ */
+export function toPrefixTsQuery(raw: string): string {
+  const tokens = raw
+    .replace(/[^\p{L}\p{N}_-]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return '';
+  return tokens.map((t) => `${t}:*`).join(' & ');
+}

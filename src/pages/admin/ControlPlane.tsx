@@ -10,6 +10,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/Ta
 import { PlatformHealth } from '../../components/admin/PlatformHealth';
 import { PlatformAuditLog } from '../../components/admin/PlatformAuditLog';
 import { PlatformAiSettings } from '../../components/admin/PlatformAiSettings';
+import { PlatformIntegrations } from '../../components/admin/PlatformIntegrations';
+import { MfaEnrollmentCard } from '../../components/auth/MfaEnrollmentCard';
 import { NAV_SECTIONS } from '../../constants/navigation';
 import { refreshAnalyticsViews } from '../../lib/analytics/snapshotsApi';
 import { friendlyError } from '../../lib/errors';
@@ -74,10 +76,11 @@ export default function ControlPlane() {
           <TabsTrigger value="settings">Settings</TabsTrigger>
           <TabsTrigger value="ai">AI models</TabsTrigger>
           <TabsTrigger value="health">Health</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="audit">Change log</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="settings" className="pt-6">
+        <TabsContent value="settings" className="pt-6 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {links.map(item => item && (
               <Link key={item.path} to={item.path}>
@@ -91,9 +94,11 @@ export default function ControlPlane() {
               </Link>
             ))}
           </div>
+          <MfaEnrollmentCard showPolicyControl />
         </TabsContent>
         <TabsContent value="ai" className="pt-6"><PlatformAiSettings /></TabsContent>
         <TabsContent value="health" className="pt-6"><PlatformHealth /></TabsContent>
+        <TabsContent value="integrations" className="pt-6"><PlatformIntegrations /></TabsContent>
         <TabsContent value="audit" className="pt-6"><PlatformAuditLog /></TabsContent>
       </Tabs>
     </div>

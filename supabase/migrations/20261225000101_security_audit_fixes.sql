@@ -1,10 +1,12 @@
 -- 20261225000101_security_audit_fixes.sql
 -- Security audit remediation (reconciled with PRs #43-#47, re-sequenced after 20261225000004):
 --   1. Authorize public.signature_attest (preserving 20261204000002 guards + verified caller + removing dead 'Admin')
---   2. Enable security_invoker = true on public.project_lessons view
+--   2. Preserve public.project_lessons view (security_invoker=false + WHERE status='APPROVED' AND caller_is_verified())
 --   3. Revoke PUBLIC/anon execute on public.my_decisions() (role fix already applied by 20261205000401)
 --   4. Constrain access_requests_insert_own to status = 'PENDING' with null reviewer fields
---   5. Gate operational/partner SELECT policies with public.caller_is_verified()
+--   5. Gate previously open operational/partner SELECT policies with public.caller_is_verified()
+--      (preserving stricter committee_can_read on agenda_items and division-scoped outside_contacts_read,
+--       and allowing stewards to read their own row on data_stewards for contribution_is_reviewer())
 --   6. Gate unverified SECURITY DEFINER RPCs with public.caller_is_verified()
 --      (preserving 20261205000101 supervisor_meeting_log & 20261206000003 equipment_fault_report bodies,
 --       and keeping 20261205000006 no_dues_request / campus_request_create bodies intact)
@@ -150,9 +152,10 @@ $$;
 REVOKE ALL ON FUNCTION public.signature_attest(text, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.signature_attest(text, text, text, text) TO authenticated;
 
--- ── 2. Enforce RLS on public.project_lessons view ──
-
-ALTER VIEW public."project_lessons" SET (security_invoker = true);
+-- ── 2. public.project_lessons view ──
+-- Intentionally kept as security_invoker=false (20261121000008): its WHERE clause already enforces
+-- r.status = 'APPROVED' AND public.caller_is_verified(), letting verified staff read institutional
+-- lessons across divisions without exposing underlying private project/completion rows.
 
 -- ── 3. Tighten grants on public.my_decisions() (body already updated in 20261205000401) ──
 
@@ -197,9 +200,7 @@ DROP POLICY IF EXISTS outside_threads_read ON public.outside_threads;
 CREATE POLICY outside_threads_read ON public.outside_threads
     FOR SELECT TO authenticated USING (public.caller_is_verified());
 
-DROP POLICY IF EXISTS outside_contacts_read ON public.outside_contacts;
-CREATE POLICY outside_contacts_read ON public.outside_contacts
-    FOR SELECT TO authenticated USING (public.caller_is_verified());
+-- outside_contacts_read is already division-scoped in 20261205000201_division_records.sql; do not widen it.
 
 DROP POLICY IF EXISTS equipment_faults_read ON public.equipment_faults;
 CREATE POLICY equipment_faults_read ON public.equipment_faults
@@ -227,15 +228,13 @@ CREATE POLICY staff_expertise_select ON public.staff_expertise
 
 DROP POLICY IF EXISTS data_stewards_select ON public.data_stewards;
 CREATE POLICY data_stewards_select ON public.data_stewards
-    FOR SELECT TO authenticated USING (public.caller_is_verified());
+    FOR SELECT TO authenticated USING (public.caller_is_verified() OR user_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS action_items_select ON public.action_items;
 CREATE POLICY action_items_select ON public.action_items
     FOR SELECT TO authenticated USING (public.caller_is_verified());
 
-DROP POLICY IF EXISTS agenda_items_select ON public.agenda_items;
-CREATE POLICY agenda_items_select ON public.agenda_items
-    FOR SELECT TO authenticated USING (public.caller_is_verified());
+-- agenda_items_select is already committee-scoped via committee_can_read() in 20261121000010; do not widen it.
 
 -- ── 6. Gate unverified SECURITY DEFINER RPCs ──
 

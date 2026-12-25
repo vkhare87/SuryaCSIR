@@ -210,4 +210,39 @@ describe('Production readiness workflows (20261225000103)', () => {
     );
     expect(portfolio.rows.some((r) => r.project_no === 'GAP-901' && r.active_engagements >= 1)).toBe(true);
   });
+
+  it('claims pending documents once via rag_claim_next_document and skips dead-letter rows', async () => {
+    const d1 = (await db.query<{ id: string }>(
+      `INSERT INTO public.documents (entity_type, entity_id, doc_type, title, storage_bucket, storage_path, file_name, mime_type, ingest_status, ingest_attempts, owner_id, created_at)
+       VALUES ('project', 'PR-P1', 'report', 'Claim Doc 1', 'documents', 'u/c1.pdf', 'c1.pdf', 'application/pdf', 'pending', 0, $1, now() - interval '3 minutes')
+       RETURNING id`,
+      [U.admin],
+    )).rows[0].id;
+    const d2 = (await db.query<{ id: string }>(
+      `INSERT INTO public.documents (entity_type, entity_id, doc_type, title, storage_bucket, storage_path, file_name, mime_type, ingest_status, ingest_attempts, owner_id, created_at)
+       VALUES ('project', 'PR-P1', 'report', 'Claim Doc 2', 'documents', 'u/c2.pdf', 'c2.pdf', 'application/pdf', 'pending', 0, $1, now() - interval '2 minutes')
+       RETURNING id`,
+      [U.admin],
+    )).rows[0].id;
+    await db.query(
+      `INSERT INTO public.documents (entity_type, entity_id, doc_type, title, storage_bucket, storage_path, file_name, mime_type, ingest_status, ingest_attempts, owner_id, created_at)
+       VALUES ('project', 'PR-P1', 'report', 'Dead Letter', 'documents', 'u/dead.pdf', 'dead.pdf', 'application/pdf', 'failed', 3, $1, now() - interval '1 minute')`,
+      [U.admin],
+    );
+
+    const c1 = (await db.query<{ id: string }>(`SELECT id FROM public.rag_claim_next_document(3)`)).rows;
+    const c2 = (await db.query<{ id: string }>(`SELECT id FROM public.rag_claim_next_document(3)`)).rows;
+    const c3 = (await db.query<{ id: string }>(`SELECT id FROM public.rag_claim_next_document(3)`)).rows;
+
+    expect(c1.map((r) => r.id)).toEqual([d1]);
+    expect(c2.map((r) => r.id)).toEqual([d2]);
+    expect(c3).toEqual([]);
+
+    const states = (await db.query<{ id: string; ingest_status: string; started: boolean }>(
+      `SELECT id, ingest_status, (processing_started_at IS NOT NULL) AS started
+         FROM public.documents WHERE id IN ($1, $2) ORDER BY id`,
+      [d1, d2],
+    )).rows;
+    expect(states.every((s) => s.ingest_status === 'processing' && s.started)).toBe(true);
+  });
 });

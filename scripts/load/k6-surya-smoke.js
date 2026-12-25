@@ -13,6 +13,10 @@ export const options = {
   ],
   thresholds: {
     http_req_duration: ['p(95)<300'],
+    'http_req_duration{rpc:institute_dashboard_summary}': ['p(95)<300'],
+    'http_req_duration{rpc:division_metrics_snapshot}': ['p(95)<300'],
+    'http_req_duration{rpc:portfolio_health_snapshot}': ['p(95)<300'],
+    'http_req_duration{rpc:my_decisions}': ['p(95)<300'],
     http_req_failed: ['rate<0.01'],
   },
 };
@@ -48,6 +52,15 @@ export default function () {
     });
     check(res, {
       [`${rpc} HTTP 200`]: (r) => r.status === 200,
+      [`${rpc} valid JSON`]: (r) => {
+        if (!r.body || r.body.length === 0) return false;
+        try {
+          JSON.parse(r.body);
+          return true;
+        } catch {
+          return false;
+        }
+      },
     });
   }
 

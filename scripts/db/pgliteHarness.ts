@@ -92,11 +92,16 @@ export async function migratedDb(): Promise<PGlite> {
 }
 
 /** Run `fn` as a signed-in user, the way PostgREST does (role + JWT claims). */
-export async function as<T>(db: PGlite, userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function as<T>(
+  db: PGlite,
+  userId: string,
+  fn: (tx: Tx) => Promise<T>,
+  extraClaims: Record<string, unknown> = {},
+): Promise<T> {
   return db.transaction(async tx => {
     await tx.exec(`SET LOCAL ROLE authenticated`);
     await tx.query(`SELECT set_config('request.jwt.claims', $1, true)`,
-      [JSON.stringify({ sub: userId, role: 'authenticated' })]);
+      [JSON.stringify({ sub: userId, role: 'authenticated', ...extraClaims })]);
     return fn(tx);
   });
 }

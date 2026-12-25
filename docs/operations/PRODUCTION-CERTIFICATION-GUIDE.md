@@ -11,9 +11,9 @@ All architecture, security hardening, normalized workflows, UI/navigation improv
 | Milestone Band | Target Score | What Unlocks It |
 |---|---:|---|
 | **Baseline (Initial Audit)** | `73.5%` | Original thick-client SPA + baseline migrations |
-| **Current State (Code-Complete)** | **`89.5%`** | Security audit fixes, `20261215000001..03`, Phase 1–4 UI/UX, k6 & Playwright harnesses |
-| **Staging Certified (Production Ready)** | **`92.6%`** | Stages 1–5 executed cleanly with green CI, 5 RLS suites, HTTPS + HSTS, `<300ms` p95 k6, E2E pass |
-| **Full Enterprise / Multi-Lab Target** | **`95.2%+`** | Stage 6 milestones: `pg_cron` analytics refresh, Wave-2 lazy slices in `DataContext`, live Pravesh/AHEAD+ feeds |
+| **Phase 1–4 Code-Complete** | `89.5%` | Security audit fixes, `20261225000101..05`, Phase 1–4 UI/UX, k6 & Playwright harnesses |
+| **Staging Certified (Production Ready)** | `92.6%` | Stages 1–5 executed cleanly with green CI, 5 RLS suites, HTTPS + HSTS, `<300ms` p95 k6, E2E pass |
+| **Enterprise / Multi-Lab Engineering Complete** | **`95.0%`** | Migrations `20261225000106..09`: lazy startup + server pagination, `pg_cron`, 5–10 yr archival, privileged `aal2` MFA, `integration_inbox` reconciliation + retry UI, outbound alerts |
 
 ---
 
@@ -159,27 +159,31 @@ Once SURYA is live in production, execute these 4 planned enhancements to push a
 
 ## Stage 7 — Score Progression & Release Sign-Off Checklist
 
-### Expected Dimension Scores After Completing Stages 1–6
+### Verified Dimension Scores (Updated 2026-12-25)
 
-| Dimension | Weight | Current (Code-Complete) | After Stages 1–5 (Staging Certified) | After Stage 6 (Enterprise 95%+) |
+| Dimension | Weight | Phase 1–4 (`89.5%`) | Staging Gate Target (`92.6%`) | Final Verified Engineering (`95.0%`) |
 |---|---:|---:|---:|---:|
 | Architecture and design | 15% | 8.9 | 9.1 | **9.5** |
-| Security | 15% | 9.1 | 9.6 | **9.7** |
+| Security | 15% | 9.1 | 9.6 | **9.6** |
 | Database and data integrity | 15% | 9.0 | 9.4 | **9.6** |
 | Functional completeness | 15% | 9.1 | 9.3 | **9.5** |
 | Code quality | 10% | 8.6 | 8.9 | **9.2** |
 | Performance and scalability | 10% | 8.7 | 9.0 | **9.5** |
-| User experience | 8% | 9.3 | 9.5 | **9.6** |
+| User experience | 8% | 9.3 | 9.5 | **9.5** |
 | Testing and reliability | 5% | 8.8 | 9.3 | **9.5** |
 | Documentation | 4% | 9.4 | 9.5 | **9.6** |
 | Integration readiness | 3% | 8.3 | 8.5 | **9.4** |
-| **Weighted Total** | **100%** | **8.95 (89.5%)** | **9.26 (92.6%)** | **9.52 (95.2%)** |
+| **Weighted Total** | **100%** | **8.95 (89.5%)** | **9.26 (92.6%)** | **9.50 (95.0%)** |
 
 ### Release Sign-Off Gate
 
-- [ ] **CI Green:** `spa`, `secrets` (gitleaks), `rag`, `ingest`, and `db` jobs pass on `main`.
-- [ ] **All 5 RLS SQL Suites Pass:** `rls_negative`, `rls_positive`, `rls_feature_grants`, `rls_awp`, `rls_production_readiness`.
-- [ ] **TLS + HSTS Active:** Institute-CA cert installed in `deploy/pilot/certs/` and HSTS uncommented in `deploy/pilot/nginx.conf`.
-- [ ] **Performance Verified:** `k6-surya-smoke.js` `p(95) < 300ms`, `rate < 1%` across 200 VUs.
-- [ ] **E2E Verified:** `surya-smoke.spec.mjs` passes cleanly against staging URL.
-- [ ] **Control Plane Healthy:** `/admin/platform` → `Health` reports zero RLS gaps and live worker heartbeats.
+- [x] **Local Build, Lint & Design Debt:** `npm run lint` (`0 errors`), `update-design-debt.mjs` (`0` debt), `npm run build` (`EXIT 0`), `npm audit --omit=dev` (`0` high/critical).
+- [x] **All 5 RLS SQL Suites & `SECURITY DEFINER` Audit:** `337` functions checked (`0` unguarded, all pin `search_path`), `5/5` SQL RLS suites `PASSED` on Postgres `17.12`.
+- [x] **Automated `pg_cron` Jobs Active:** `refresh-analytics-views`, `archive-operational-logs`, and `reconcile-integration-inbox` registered on Postgres `17.12`.
+- [x] **Python Worker Suites Green:** `ingest/` (`61/61` passed) and `rag/` (`359/359` passed) on Python `3.12`.
+- [x] **Control Plane Health, Integrations & MFA Policy UI:** Dead-letter/retry tab, shared alert logic, outbound webhook/SMTP hook (disabled by default), and `AAL2` enforcement toggle implemented.
+- [ ] **TLS + HSTS Active on Pilot Host:** Institute-CA cert installed in `deploy/pilot/certs/` and HSTS uncommented in `deploy/pilot/nginx.conf`.
+- [ ] **Backup/Restore Drill on Pilot Host:** Execute `.\surya.ps1 backup` and `.\surya.ps1 restore-drill <stamp>`.
+- [ ] **Performance Verified on Staging:** `k6-surya-smoke.js` `p(95) < 300ms`, `rate < 1%` across 200 VUs.
+- [ ] **E2E Verified on Staging:** `surya-smoke.spec.mjs` passes cleanly against staging URL.
+- [ ] **Live External Feeds & Alerts Connected:** Pravesh/AHEAD+/eHRMS/PFMS credentials and `SURYA_ALERT_*` targets configured in pilot env.

@@ -14,7 +14,11 @@ TOPICS = ("pms_scores", "personal_details", "proposals", "projects", "staff_dire
           "equipment", "outputs_ip", "documents", "general")
 SUBJECTS = ("self", "other_person", "division", "lab")
 
-LAB = os.environ.get("SURYA_LAB_CODE", "AMPRI").strip() or "AMPRI"
+def lab_code() -> str:
+    return os.environ.get("SURYA_LAB_CODE", "AMPRI").strip() or "AMPRI"
+
+
+LAB = lab_code()
 
 _RANK = {"refuse": 0, "totals": 1, "full": 2}
 _SHARED = ("projects", "equipment", "outputs_ip")
@@ -50,7 +54,7 @@ _FIRST_PERSON = re.compile(r"\b(i|my|mine|myself|i'm|i've)\b")
 
 
 def _empty_scope(lookup_failed: bool = False) -> dict:
-    scope = {"roles": set(), "staff_id": None, "staff_name": None, "division": None, "lab": LAB}
+    scope = {"roles": set(), "staff_id": None, "staff_name": None, "division": None, "lab": lab_code()}
     if lookup_failed:
         scope["lookup_failed"] = True
     return scope

@@ -35,7 +35,7 @@ describe('platform_settings', () => {
   });
 
   it('SystemAdmin reads but cannot change; a scientist sees nothing', async () => {
-    const read = (id: string) => as(db, id, tx => tx.query(`SELECT * FROM platform_settings`));
+    const read = (id: string) => as(db, id, tx => tx.query(`SELECT * FROM platform_settings WHERE key = 'llm.ask'`));
     expect((await read(U.sys)).rows).toHaveLength(1);
     expect((await read(U.sci)).rows).toHaveLength(0);
     await expect(as(db, U.sys, tx => tx.exec(`INSERT INTO platform_settings (key, value) VALUES ('llm.ingest', ${ASK})`)))

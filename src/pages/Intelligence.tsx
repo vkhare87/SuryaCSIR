@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useData } from '../contexts/DataContext';
 import { commercialisationSummary } from '../lib/intelligence/commercialisation';
 import { emergingThemes } from '../lib/intelligence/themes';
@@ -10,6 +10,8 @@ import { DataTable } from '../components/ui/DataTable';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { supabase } from '../utils/supabaseClient';
+import { mapScientificOutputRow } from '../utils/dataMapper';
+import { fetchServerPage, toPrefixTsQuery } from '../lib/data/serverPage';
 import { useUrlTab } from '../utils/useUrlTab';
 import type { ScientificOutput, IPIntelligence } from '../types';
 import type { PubFormState, IPFormState } from '../components/intelligence/IntelligenceModals';
@@ -28,12 +30,83 @@ import { friendlyError } from '../lib/errors';
 
 const IntelligenceModals = lazy(() => import('../components/intelligence/IntelligenceModals'));
 const INTELLIGENCE_TABS = ['publications', 'ipr'] as const;
+const PUB_PAGE_SIZE = 20;
+const NO_PUBLICATIONS: ScientificOutput[] = [];
 
 export default function Intelligence() {
-  const { scientificOutputs, ipIntelligence, projects, techTransfers, refreshSlice, isLoading, error } = useData();
+  const data = useData();
+  const { ipIntelligence, projects, techTransfers, refreshSlice, isLoading, error } = data;
+  const mockScientificOutputs = supabase ? NO_PUBLICATIONS : data.scientificOutputs;
   const toast = useToast();
   const [activeTab, setActiveTab] = useUrlTab(INTELLIGENCE_TABS);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [pubPage, setPubPage] = useState(1);
+  const [pubRows, setPubRows] = useState<ScientificOutput[]>([]);
+  const [pubTotalCount, setPubTotalCount] = useState(0);
+  const [pubTotalAll, setPubTotalAll] = useState(0);
+  const [pubAvgIF, setPubAvgIF] = useState<number | null>(null);
+  const [pubLoading, setPubLoading] = useState(false);
+  const [pubError, setPubError] = useState<string | null>(null);
+  const [pubReloadTick, setPubReloadTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPubPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  const reloadPubs = useCallback(() => setPubReloadTick((t) => t + 1), []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    setPubLoading(true);
+    setPubError(null);
+    const tsQuery = toPrefixTsQuery(debouncedSearch);
+    let query = supabase
+      .from('scientific_outputs')
+      .select('*', { count: 'exact' })
+      .order('year', { ascending: false })
+      .order('id', { ascending: true });
+    if (tsQuery) query = query.textSearch('search_tsv', tsQuery, { config: 'simple' });
+    void fetchServerPage<Record<string, unknown>>(query, { page: pubPage, pageSize: PUB_PAGE_SIZE }).then((res) => {
+      if (cancelled) return;
+      if (res.error) {
+        setPubError(friendlyError(res.error));
+        setPubRows([]);
+        setPubTotalCount(0);
+      } else {
+        setPubRows(res.rows.map(mapScientificOutputRow));
+        setPubTotalCount(res.totalCount);
+      }
+      setPubLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [pubPage, debouncedSearch, pubReloadTick]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void Promise.all([
+      supabase.from('scientific_outputs').select('id', { count: 'exact', head: true }),
+      supabase.from('scientific_outputs').select('impact_factor').not('impact_factor', 'is', null),
+    ]).then(([countRes, ifRes]) => {
+      if (cancelled) return;
+      if (!countRes.error && typeof countRes.count === 'number') {
+        setPubTotalAll(countRes.count);
+      }
+      if (!ifRes.error && ifRes.data) {
+        const vals = (ifRes.data as { impact_factor: number | null }[])
+          .map((r) => r.impact_factor)
+          .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+        setPubAvgIF(vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [pubReloadTick]);
 
   const commercial = useMemo(
     () => commercialisationSummary(ipIntelligence, projects, techTransfers),
@@ -80,18 +153,24 @@ export default function Intelligence() {
   // -------------------------------------------------------------------------
 
   const filteredPubs = useMemo(() => {
+    if (supabase) return pubRows;
     const q = searchTerm.toLowerCase();
-    return scientificOutputs
+    return mockScientificOutputs
       .filter((p) => p.title.toLowerCase().includes(q) || p.authors.some((a) => a.toLowerCase().includes(q)))
       .sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-  }, [scientificOutputs, searchTerm]);
+  }, [pubRows, mockScientificOutputs, searchTerm]);
 
   const filteredIP = useMemo(() => {
     const q = searchTerm.toLowerCase();
     return ipIntelligence.filter((p) => p.title.toLowerCase().includes(q) || p.inventors.some((i) => i.toLowerCase().includes(q)));
   }, [ipIntelligence, searchTerm]);
 
-  const avgImpactFactor = useMemo(() => averageImpactFactor(scientificOutputs), [scientificOutputs]);
+  const avgImpactFactor = useMemo(
+    () => (supabase ? (pubAvgIF ?? 0) : averageImpactFactor(mockScientificOutputs)),
+    [pubAvgIF, mockScientificOutputs],
+  );
+  const totalPublicationsCount = supabase ? pubTotalAll : mockScientificOutputs.length;
+  const matchedPublicationsCount = supabase ? pubTotalCount : filteredPubs.length;
 
   // -------------------------------------------------------------------------
   // Publication CRUD handlers
@@ -124,7 +203,7 @@ export default function Intelligence() {
       if (error) { toast.push(`Update failed: ${friendlyError(error)}`, 'error'); setIsSaving(false); return; }
       toast.push('Publication updated', 'success');
     }
-    await refreshSlice('outputs');
+    reloadPubs();
     setPubModalMode(null);
     setIsSaving(false);
   };
@@ -139,7 +218,7 @@ export default function Intelligence() {
       return;
     }
     toast.push('Publication deleted', 'success');
-    await refreshSlice('outputs');
+    reloadPubs();
     setPubModalMode(null);
     setDeleteConfirm(false);
     setIsSaving(false);
@@ -306,7 +385,7 @@ export default function Intelligence() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatCard title="Total Publications" value={scientificOutputs.length} icon={<BookOpen />} />
+        <StatCard title="Total Publications" value={totalPublicationsCount} icon={<BookOpen />} />
         <StatCard title="Total IP Assets" value={ipIntelligence.length} icon={<Lightbulb />} />
         <StatCard
           title="Avg Impact Factor"
@@ -402,14 +481,14 @@ export default function Intelligence() {
         </div>
 
         {activeTab === 'publications' ? (
-          !isLoading && error && scientificOutputs.length === 0 ? (
+          pubError && pubRows.length === 0 ? (
             <EmptyState
               variant="error"
               title="Couldn't load publications"
-              description={error}
+              description={pubError}
               className="h-64 m-4"
             />
-          ) : scientificOutputs.length === 0 ? (
+          ) : !pubLoading && totalPublicationsCount === 0 && !debouncedSearch ? (
             <EmptyState
               icon={BarChart3}
               title="No publications"
@@ -421,6 +500,13 @@ export default function Intelligence() {
               data={filteredPubs}
               columns={pubColumns}
               keyExtractor={(item) => item.id}
+              itemsPerPage={PUB_PAGE_SIZE}
+              serverPagination={supabase ? {
+                totalCount: pubTotalCount,
+                page: pubPage,
+                pageSize: PUB_PAGE_SIZE,
+                onPageChange: setPubPage,
+              } : undefined}
               onRowClick={(pub) => {
                 setSelectedPub(pub);
                 setPubForm({
@@ -479,7 +565,7 @@ export default function Intelligence() {
         <div className="p-4 border-t border-border bg-surface text-xs text-text-muted flex items-center gap-2">
           <BarChart3 size={14} />
           {activeTab === 'publications'
-            ? `Total ${filteredPubs.length} journals matched`
+            ? `Total ${matchedPublicationsCount} journals matched`
             : `Total ${filteredIP.length} IP records matched`}
         </div>
       </Card>

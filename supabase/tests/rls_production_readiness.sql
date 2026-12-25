@@ -25,7 +25,8 @@ INSERT INTO public.user_roles (user_id, role, division_code) VALUES
   ('9a000000-0000-0000-0000-000000000002', 'Scientist', 'T-D1'),
   ('9a000000-0000-0000-0000-000000000003', 'ProjectStaff', 'T-D1'),
   ('9a000000-0000-0000-0000-000000000004', 'DefaultUser', NULL),
-  ('9a000000-0000-0000-0000-000000000005', 'SystemAdmin', NULL);
+  ('9a000000-0000-0000-0000-000000000005', 'SystemAdmin', NULL)
+ON CONFLICT (user_id, role) DO NOTHING;
 
 UPDATE public.user_profiles p
    SET active_role = (
