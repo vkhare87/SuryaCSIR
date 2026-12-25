@@ -18,6 +18,8 @@ and the frame, they carry the implementation detail):
 |---|---|
 | [VISION-ARCHITECTURE.md](VISION-ARCHITECTURE.md) | The north star: four pillars, adoption phases A/B/C, non-goals |
 | [sources/FEATURE-IDEAS.md](sources/FEATURE-IDEAS.md) | 36 feature ideas, IDs `A1`–`F7` |
+| [sources/PRIORITY-RANKING-2026-12-25.md](sources/PRIORITY-RANKING-2026-12-25.md) | Build-next ranking (9 items) by value to existing features; what's done; what to defer |
+| [sources/CLAUDE-SCOUT-AUDIT-2026-12-11.md](sources/CLAUDE-SCOUT-AUDIT-2026-12-11.md) | 55 Claude Scout ideas (Drive, 27 Sep–11 Dec) checked against the repo: 0 built, 12 partly, 43 not |
 | [sources/improvement-proposals-deepseek.md](sources/improvement-proposals-deepseek.md) | Implementation schemes for those same IDs, plus defer/revisit triggers |
 | [sources/IMPROVEMENT-PROPOSALS.md](sources/IMPROVEMENT-PROPOSALS.md) | RAG/retrieval upgrades, IDs `P1`–`P10` |
 | [sources/improvement-proposals-grok.md](sources/improvement-proposals-grok.md) | On-prem architecture + navigation/UX/a11y, IDs `A`–`R` |
@@ -157,7 +159,7 @@ The cheapest work in this document, and it removes footguns everything else woul
 | ID | Item | Effort | Source |
 |---|---|---|---|
 | A7.1 | **Get the CI `db` job green.** The RLS suite is wired but has never actually executed. Until it runs, the policy tests are decoration | S | ARCHITECTURE-REMEDIATION |
-| A3b | **Drive `admin_staff_link_gaps()` to zero**, then delete the name-string fallback in the staff-linking path | M | ARCHITECTURE-REMEDIATION |
+| A3b | **Drive the People Links list to zero** (`/data/links`), then delete the exact-name fallback in `refersToStaff()`. Since 2026-12-25 the link decides, and a part-name never matches | S (data work) | ARCHITECTURE-REMEDIATION |
 | A2 | **Finish aggregate pushdown** — continue moving per-page aggregation from the browser to SQL, page by page | M (ongoing) | ARCHITECTURE-REMEDIATION |
 | — | **Mail-in ack-after-land.** `ingest/mail_source.py` marks a message `\Seen` before `land_file` confirms; a Storage outage silently drops that mail | S | TODOS.md |
 | — | **`EmptyState` error-variant rollout** beyond Projects / HumanCapital / PhDTracker | S | CLAUDE.md deferred |

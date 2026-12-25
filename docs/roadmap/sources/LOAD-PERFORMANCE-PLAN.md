@@ -236,6 +236,6 @@ Targets (production build, so no StrictMode doubling): `user_roles` 1, `user_pro
 
 - **Supabase cold start.** The free project pauses when idle; the first load after a pause fails or takes many seconds. No code change fixes this. The fix is a paid plan.
 - **A query cache (React Query / SWR).** A new dependency and a rewrite of every loader. Revisit only if the targets above are missed.
-- **Per-page lazy slices in `DataContext`.** A bigger change to every page. Revisit when a table passes about 5,000 rows.
+- **Per-page lazy slices in `DataContext`.** A bigger change to every page. Revisit when a table passes about 5,000 rows. **Superseded 2026-12-25:** built as ranking item 1; `isLoading` now covers the core plus the slices the caller reads.
 - **One `home_bootstrap` RPC.** Saves round trips but couples home to a new SECURITY DEFINER function. Revisit after Task 2 numbers.
 - **Fonts.** Nine `@fontsource` CSS imports, but each font file loads only when a glyph needs it.

@@ -43,8 +43,9 @@ export function EvidencePanel({ report, sections }: Props) {
   const { users, loading } = useUserDirectory();
 
   // Resolve the appraisee (report.scientistId is an auth uid) to a staff row:
-  // the login link first, then the directory (uid → email/name) for staff
-  // whose login is not linked yet.
+  // the login link first, then the directory (uid → email) for staff
+  // whose login is not linked yet. Never by name: namesakes would show the
+  // wrong person's evidence in an appraisal.
   const staffMember = useMemo(() => {
     const linked = data.staff.find(s => s.user_id && s.user_id === report.scientistId);
     if (linked) return linked;
@@ -53,7 +54,6 @@ export function EvidencePanel({ report, sections }: Props) {
     const email = (dir.email ?? '').toLowerCase();
     return (
       data.staff.find(s => email && (s.Email ?? '').toLowerCase() === email) ??
-      (dir.name ? data.staff.find(s => s.Name === dir.name) : undefined) ??
       null
     );
   }, [users, report.scientistId, data.staff]);

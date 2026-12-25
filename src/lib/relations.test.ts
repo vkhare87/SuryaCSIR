@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { projectsForStaff, teamForProject, buildGraph } from './relations';
+import { projectsForStaff, refersToStaff, teamForProject, buildGraph } from './relations';
 import type { StaffMember, ProjectInfo, ProjectStaff, DivisionInfo } from '../types';
 
 const s = (id: string, Name: string, Division: string) => ({ ID: id, Name, Division } as StaffMember);
@@ -34,6 +34,22 @@ describe('relations', () => {
     expect(g.nodes.length).toBe(3 + 2 + 1);
     // Alice→Materials, Bob→Materials, Alice→Alloys, Bob→Coatings
     expect(g.links.length).toBe(4);
+  });
+
+  it('a staff link beats the written name, and a part-name never matches', () => {
+    const ram = { ID: 'S1', Name: 'Dr. Ram Kumar' };
+    expect(refersToStaff('S2', 'Dr. Ram Kumar', ram)).toBe(false);
+    expect(refersToStaff('S1', 'Someone Else', ram)).toBe(true);
+    expect(refersToStaff(null, 'Ram Kumar', ram)).toBe(true);
+    expect(refersToStaff(null, 'Ram', ram)).toBe(false);
+    expect(refersToStaff(null, '', { ID: '', Name: '' })).toBe(false);
+  });
+
+  it('a seat with a project link does not leak to another package with the same ProjectNo', () => {
+    const packages = [p('w1', 'HCP-54', 'One', ''), p('w2', 'HCP-54', 'Two', '')];
+    const seat = [{ ProjectNo: 'HCP-54', projectId: 'w2', staffId: '2', StaffName: 'x' } as ProjectStaff];
+    expect(projectsForStaff(staff[1], packages, seat).map(x => x.ProjectID)).toEqual(['w2']);
+    expect(teamForProject(packages[0], staff, seat)).toEqual([]);
   });
 
   it('omits a kind when toggled off', () => {

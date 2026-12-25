@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useEffect } from 'react';
 import { render, renderHook, screen, waitFor, act } from '@testing-library/react';
-import { DataProvider, useData } from './DataContext';
+import { DataProvider, useData, useDataLoadFailed } from './DataContext';
 
 const { from, auth, push, tableRows } = vi.hoisted(() => {
   const tableRows: Record<string, () => Promise<{ data: unknown[]; error: { message: string; code?: string } | null }>> = {};
@@ -202,7 +203,7 @@ describe('DataProvider boot load and scoping (BUG-12)', () => {
   });
 });
 
-describe('DataProvider two-wave loading', () => {
+describe('DataProvider on-demand loading', () => {
   const pushToast = push;
   const held = new Map<string, { resolve: (v: { data: unknown[]; error: null }) => void; fallback: () => Promise<{ data: unknown[]; error: { message: string; code?: string } | null }> }>();
 
@@ -275,20 +276,57 @@ describe('DataProvider two-wave loading', () => {
     });
   });
 
-  it('shows divisions, staff and projects before the second wave settles', async () => {
+  // Reads the core lists plus committees, as a committee page does.
+  const useCommitteePage = () => {
+    const { isLoading, divisions, projects, committees } = useData();
+    return { isLoading, divisions, projects, committees };
+  };
+
+  it('shows the core lists while a slice the page reads is still loading', async () => {
     hold('committees');
-    const { result } = renderHook(() => useData(), { wrapper: DataProvider });
+    const { result } = renderHook(useCommitteePage, { wrapper: DataProvider });
     await waitFor(() => expect(result.current.divisions.length).toBe(2));
     expect(result.current.projects.length).toBe(1);
     expect(result.current.isLoading).toBe(true);
-    expect(requested('committees')).toBe(true);
+    await waitFor(() => expect(requested('committees')).toBe(true));
     release('committees');
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.committees.length).toBe(1);
   });
 
-  it('does not request second-wave tables until the first wave has answered', async () => {
+  it('never requests a slice nobody reads', async () => {
+    const { result } = renderHook(() => {
+      const { isLoading, divisions } = useData();
+      return { isLoading, divisions };
+    }, { wrapper: DataProvider });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    for (const t of ['committees', 'tickets', 'phd_students', 'equipment', 'mous', 'calendar_events']) {
+      expect(requested(t)).toBe(false);
+    }
+  });
+
+  it('loads a slice first read after boot, with isLoading true and no empty flash', async () => {
+    const committeeFrames: { isLoading: boolean; rows: number }[] = [];
+    const { result, rerender } = renderHook(({ open }: { open: boolean }) => {
+      const data = useData();
+      const isLoading = data.isLoading;
+      const rows = open ? data.committees.length : 0;
+      useEffect(() => { if (open) committeeFrames.push({ isLoading, rows }); });
+      return { isLoading, rows };
+    }, { wrapper: DataProvider, initialProps: { open: false } });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(requested('committees')).toBe(false);
+    rerender({ open: true });
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(result.current).toEqual({ isLoading: false, rows: 1 }));
+    // Only the render that discovers the read may be unflagged; it is replaced before paint.
+    expect(committeeFrames.slice(1).some(f => !f.isLoading && f.rows === 0)).toBe(false);
+    expect(from.mock.calls.filter(c => c[0] === 'committees')).toHaveLength(1);
+  });
+
+  it('does not request page slices until the core has answered', async () => {
     hold('staff');
-    const { result } = renderHook(() => useData(), { wrapper: DataProvider });
+    const { result } = renderHook(useCommitteePage, { wrapper: DataProvider });
     await waitFor(() => expect(requested('divisions')).toBe(true));
     expect(requested('committees')).toBe(false);
     release('staff');
@@ -296,17 +334,18 @@ describe('DataProvider two-wave loading', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 
-  it('still runs the second wave and ends loading when a first-wave table errors', async () => {
+  it('still loads page slices and ends loading when a core table errors', async () => {
     failTable('staff', 'boom');
-    const { result } = renderHook(() => useData(), { wrapper: DataProvider });
+    const { result } = renderHook(() => ({ ...useCommitteePage(), failed: useDataLoadFailed() }), { wrapper: DataProvider });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.failed).toBe(true);
     expect(requested('committees')).toBe(true);
     expect(pushToast).toHaveBeenCalledWith(expect.stringContaining('1 table(s) failed'), 'warning');
   });
 
-  it('drops second-wave rows when the account changes between waves', async () => {
+  it('drops page-slice rows when the account changes mid-load', async () => {
     hold('committees');
-    const { result, rerender } = renderHook(() => useData(), { wrapper: DataProvider });
+    const { result, rerender } = renderHook(useCommitteePage, { wrapper: DataProvider });
     await waitFor(() => expect(result.current.divisions.length).toBe(2));
     switchAccount('other-user', rerender);
     release('committees');

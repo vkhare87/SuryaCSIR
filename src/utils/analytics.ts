@@ -40,6 +40,19 @@ export function normalizePersonName(name: string | null | undefined): string {
     .trim();
 }
 
+/**
+ * Does a record point at this person? The staff link decides. The written name
+ * counts only while the record has no link (see /data/links), and only when
+ * it is the whole name: "Ram" is not "Ramesh".
+ */
+export function refersToStaff(linkedId: string | null | undefined, writtenName: string | undefined, member: { ID: string; Name: string }): boolean {
+  if (linkedId) return linkedId === member.ID;
+  if (member.ID !== '' && writtenName?.trim().toLowerCase() === member.ID.toLowerCase()) return true;
+  const written = normalizePersonName(writtenName);
+  return written !== '' && written === normalizePersonName(member.Name);
+}
+
+/** Loose match for suggestions a person confirms (IdentityLinks). Never decide a link with it. */
 export function personNamesMatch(a: string | null | undefined, b: string | null | undefined): boolean {
   const first = normalizePersonName(a);
   const second = normalizePersonName(b);
@@ -59,12 +72,11 @@ export function getDivisionMetrics(params: {
 
   return divisions.map((division) => {
     const divisionStaff = staff.filter(item => item.Division === division.divCode);
-    const divisionStaffNames = divisionStaff.map(item => item.Name);
     const divisionProjects = projects.filter(item => item.DivisionCode === division.divCode);
     const divisionPhDs = phDStudents.filter(student =>
-      divisionStaffNames.some(name =>
-        personNamesMatch(name, student.SupervisorName) ||
-        personNamesMatch(name, student.CoSupervisorName)
+      divisionStaff.some(member =>
+        refersToStaff(student.supervisorStaffId, student.SupervisorName, member) ||
+        refersToStaff(student.coSupervisorStaffId, student.CoSupervisorName, member)
       )
     );
 

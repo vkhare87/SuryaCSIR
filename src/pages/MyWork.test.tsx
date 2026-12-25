@@ -34,6 +34,8 @@ let requests: ContributionRequest[] = [];
 const refreshContributions = vi.fn(async () => {});
 vi.mock('../contexts/DataContext', () => ({
   useData: () => ({ contributionRequests: requests, dataStewards: [], staff: [], refreshContributions }),
+  useDataLoading: () => false,
+  useDataLoadFailed: () => false,
 }));
 
 function renderAt(path: string) {

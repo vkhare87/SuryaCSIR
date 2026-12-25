@@ -82,6 +82,7 @@ export type Project = ProjectInfo;
 
 export interface ProjectStaff {
   projectId?: string | null;
+  staffId?: string | null;
   id: string; // Generated UUID
   ProjectNo: string; // References ProjectInfo.ProjectNo
   StaffName: string;

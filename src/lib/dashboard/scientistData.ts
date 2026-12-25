@@ -1,5 +1,5 @@
 import type { Meeting, CommitteeMember, CalendarEvent, Holiday, ActionItem } from '../../types';
-import { staffNameMatchesAuthor } from '../../utils/dateUtils';
+import { refersToStaff } from '../relations';
 
 /** Parse a YYYY-MM-DD string to a Date at UTC midnight. Returns null if invalid. */
 function parseISODate(s: string): Date | null {
@@ -71,10 +71,7 @@ export function deriveOwnActionItems(
   if (!staffName && !staffId) return [];
   return items
     .filter(i => i.status !== 'Completed' && i.status !== 'Verified' && i.status !== 'Dropped')
-    .filter(i => {
-      if (staffId && i.assigned_staff_id) return i.assigned_staff_id === staffId;
-      return staffName ? staffNameMatchesAuthor(staffName, i.assigned_to) : false;
-    })
+    .filter(i => refersToStaff(i.assigned_staff_id, i.assigned_to, { ID: staffId ?? '', Name: staffName }))
     // Correct because deadline is a YYYY-MM-DD ISO string (DB-enforced); lexical = chronological.
     .sort((a, b) => (a.deadline || '').localeCompare(b.deadline || ''));
 }

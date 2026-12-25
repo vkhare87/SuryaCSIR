@@ -39,7 +39,8 @@ const normalizePersonName = (name?: string | null) =>
   (name ?? '').toLowerCase().replace(/^(dr\.|sh\.|smt\.)\s+/i, '').trim();
 
 export default function ProjectDetail() {
-  const { id } = useParams<{ id: string }>();
+  // A splat, not :id — project ids hold slashes, and links built in SQL do not encode them.
+  const id = useParams()['*'];
   const navigate = useNavigate();
   const goBack = useBack('/projects');
   const { projects, projectStaff, phDStudents, staff, divisions, refreshSlice } = useData();

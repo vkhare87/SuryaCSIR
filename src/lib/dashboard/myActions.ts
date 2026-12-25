@@ -5,7 +5,7 @@ import type { ProjectReport } from '../../types/projectReport';
 import type { ChangeStepKind, ClosureItem, DueSlot, MyChangeStep } from '../../types/projectFile';
 import { CLOSURE_STEP_LABELS } from '../projects/closure';
 import { STEP_LABELS, changeKindInfo } from '../projects/changes';
-import { staffNameMatchesAuthor } from '../../utils/dateUtils';
+import { refersToStaff } from '../relations';
 import { retirementDate, yearsUntilRetirement } from '../staff/retirement';
 import { inboxBucket, isReviewer } from '../contributions/state';
 
@@ -196,8 +196,9 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     }
   }
 
+  const me = { ID: staff.find(s => s.user_id === userId)?.ID ?? '', Name: staffName };
   for (const a of actionItems) {
-    if (a.status !== 'Completed' && staffName && staffNameMatchesAuthor(staffName, a.assigned_to)) {
+    if (a.status !== 'Completed' && refersToStaff(a.assigned_staff_id, a.assigned_to, me)) {
       actions.push({
         id: `ai-${a.id}`,
         kind: 'action-item',
@@ -247,7 +248,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     if (!Number.isFinite(t)) continue;
     const days = (t - now.getTime()) / MS_PER_DAY;
     if (days < 0 || days > CONTRACT_HORIZON_DAYS) continue;
-    const isSelf = staffName !== '' && staffNameMatchesAuthor(staffName, c.Name);
+    const isSelf = refersToStaff(null, c.Name, me);
     if (!CONTRACT_WATCHERS.includes(role) && !isSelf) continue;
     actions.push({
       id: `contract-${c.id}`,

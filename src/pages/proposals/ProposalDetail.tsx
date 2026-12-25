@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
+import { refersToStaff } from '../../lib/relations';
 import { useProposals } from '../../contexts/ProposalsContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
@@ -35,7 +36,7 @@ export default function ProposalDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { getProposal } = useProposals();
-  const { projects } = useData();
+  const { staff, projects } = useData();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState('');
   const [changes, setChanges] = useState<FieldChange[]>([]);
@@ -52,8 +53,12 @@ export default function ProposalDetail() {
   );
 
   const trackRecord = useMemo(
-    () => (proposal ? piTrackRecord(projects, proposal.piName) : null),
-    [projects, proposal],
+    () => {
+      if (!proposal) return null;
+      const pi = { ID: staff.find(s => s.user_id === proposal.piUserId)?.ID ?? '', Name: proposal.piName };
+      return piTrackRecord(projects.filter(p => refersToStaff(p.piStaffId, p.PrincipalInvestigator, pi)), proposal.piName, true);
+    },
+    [projects, proposal, staff],
   );
 
   const reload = useCallback(async () => {

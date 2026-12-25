@@ -8,7 +8,7 @@ import { useData } from '../contexts/DataContext';
 import { useCopilot } from '../contexts/CopilotContext';
 import { useFeatureControls } from '../contexts/FeatureControlContext';
 import { ENTITY_META } from '../lib/entities';
-import { divisionOfStaff, projectsForStaff, teamForProject } from '../lib/relations';
+import { divisionOfStaff, projectsForStaff, refersToStaff, teamForProject } from '../lib/relations';
 import { isActiveProject, isCompletedProject, projectStatusLabel } from '../lib/projects/stage';
 import { equipmentStatusClass } from '../utils/equipmentStatus';
 
@@ -42,7 +42,7 @@ export function QuickInspectorSheet({ target, onClose }: QuickInspectorSheetProp
       if (!s) return null;
       const div = divisionOfStaff(s, divisions);
       const linkedProjects = projectsForStaff(s, projects, projectStaff);
-      const scholars = phDStudents.filter(p => p.SupervisorName === s.Name);
+      const scholars = phDStudents.filter(p => refersToStaff(p.supervisorStaffId, p.SupervisorName, s));
       return {
         kicker: 'Scientific Staff',
         icon: Users,

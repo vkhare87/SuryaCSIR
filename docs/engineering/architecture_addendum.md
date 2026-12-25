@@ -252,6 +252,13 @@ Page ──useData()──> DataContext ──fetchAll()──> supabaseClient �
                           └──> dataMapper.map*Row()  raw row → typed entity
 ```
 
+`DataContext` loads by slice. Staff, divisions and projects load for everyone at sign-in
+(`CORE_KEYS`). Every other table loads the first time a mounted component reads its field
+(`LAZY_FIELDS`), then stays for the session. `isLoading` from `useData()` covers the core plus
+the fields that component reads. So a page destructures only what it shows, and chrome that is
+always mounted reads a lazy field conditionally (`useEntityBreadcrumb`), or every page pays for it.
+`EmptyState`, `DataTable` and `KpiCard` show "Loading…" by themselves while a slice is pending.
+
 `fetchAll` (`src/lib/data/fetchAll.ts`) pages at `PAGE_SIZE = 1000` against the PostgREST
 `max_rows = 1000` cap declared in `supabase/config.toml`. The two numbers must stay equal:
 a page size above the cap makes a capped response indistinguishable from a final short one,
@@ -341,7 +348,7 @@ anything was processed.
 |---|---|---|---|
 | `rag/worker.py` | Poll `documents.ingest_status='pending'` every `POLL_INTERVAL_S`; `--briefs` answers due `scheduled_queries` into `notifications` | Service key | Per-document try/except; stale-claim reclamation (`processing_started_at`) |
 | `ingest/worker.py` | Poll `WATCH_ROOT` and/or IMAP mailbox | Service key | SHA-256 content-hash dedupe; either source disabled by unsetting its env |
-| `pg_cron` jobs | Scheduled SQL sweeps (`notifications-sweep`, `contribution-requests-sweep`, `profile-consistency-sweep`, `pms-timeline-sweep`, `metric-snapshot`, `metric-digest`, `ai-suggest-sweep`) | Postgres | Idempotent dedupe keys on generated notifications/requests |
+| `pg_cron` jobs | Scheduled SQL sweeps (`notifications-sweep`, `contribution-requests-sweep`, `profile-consistency-sweep`, `pms-timeline-sweep`, `metric-snapshot`, `metric-digest`, `ai-suggest-sweep`, `contract-notice-sweep`, …; full list in [database_design.md](database_design.md)) | Postgres | Idempotent dedupe keys on generated notifications/requests |
 
 **There is no message bus.** "Events" in SURYA are database facts, and the event layer is
 the set of append-only tables plus the triggers that write them:

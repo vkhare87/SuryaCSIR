@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, Badge } from '../components/ui/Cards';
+import { TableSkeleton } from '../components/ui/Skeleton';
 import { InstrumentForm } from '../components/InstrumentForm';
 import { RequestUpdateButton } from '../components/RequestUpdateButton';
 import { RelatedRail, type RailSection } from '../components/RelatedRail';
@@ -32,7 +33,7 @@ export default function InstrumentDetail() {
   const { uInsID } = useParams<{ uInsID: string }>();
   const navigate = useNavigate();
   const goBack = useBack('/facilities');
-  const { equipment, labs, staff, projects } = useData();
+  const { equipment, labs, staff, projects, isLoading } = useData();
   const { user } = useAuth();
 
   const [editOpen, setEditOpen] = useState(false);
@@ -58,6 +59,7 @@ export default function InstrumentDetail() {
 
   const isAdmin = user && (ADMIN_ROLES as readonly string[]).includes(user.activeRole);
 
+  if (!instrument && isLoading) return <TableSkeleton />;
   if (!instrument) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-center space-y-4">

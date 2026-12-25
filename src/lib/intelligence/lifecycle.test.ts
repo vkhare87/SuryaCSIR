@@ -83,4 +83,9 @@ describe('lifecycleThreads', () => {
     expect(threads[0].stage).toBe('Under Evaluation');
     expect(threads[0].projectNo).toBeUndefined();
   });
+
+  it('gives projects that share a project number their own rows', () => {
+    const threads = lifecycleThreads([], [proj({ ProjectID: 'A/1' }), proj({ ProjectID: 'A/2' })], []);
+    expect(new Set(threads.map(t => t.key)).size).toBe(2);
+  });
 });
