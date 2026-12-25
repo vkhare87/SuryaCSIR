@@ -7,6 +7,7 @@ import { TableSkeleton } from '../components/ui/Skeleton';
 import { InstrumentForm } from '../components/InstrumentForm';
 import { RequestUpdateButton } from '../components/RequestUpdateButton';
 import { RelatedRail, type RailSection } from '../components/RelatedRail';
+import { InstrumentInCharge } from '../components/InstrumentInCharge';
 import { UsageLogPanel } from '../components/UsageLogPanel';
 import { Dossier } from '../components/layout/Dossier';
 import { amcStatus, AMC_CARD_COLORS, AMC_TEXT_COLORS, findStaffByName } from '../utils/dateUtils';
@@ -195,6 +196,8 @@ export default function InstrumentDetail() {
               ))}
             </div>
           </Card>
+
+          <InstrumentInCharge equipmentId={instrument.UInsID} staff={staff} />
 
           <UsageLogPanel equipmentId={instrument.UInsID} staff={staff} />
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { Modal } from '../ui/Modal';
 import { supabase } from '../../utils/supabaseClient';
 import type { Committee } from '../../types';
@@ -13,7 +14,8 @@ interface ActionItemModalProps {
 }
 
 export function ActionItemModal({ isOpen, onClose, meetingId }: ActionItemModalProps) {
-  const { staff, committees: dataCommittees, refreshSlice } = useData();
+  const { committees: dataCommittees, refreshSlice } = useData();
+  const staff = useCommitteePeople();
 
   const isStandalone = !meetingId;
 

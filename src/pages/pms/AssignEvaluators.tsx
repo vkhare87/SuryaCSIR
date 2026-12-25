@@ -11,7 +11,7 @@ import { friendlyError } from '../../lib/errors';
 
 export default function AssignEvaluators() {
   const { user } = useAuth();
-  const { reports, committees, isLoading, assignEvaluators } = usePMS();
+  const { reports, committees, isLoading, assignEvaluators, personName } = usePMS();
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [selectedCommitteeId, setSelectedCommitteeId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -78,8 +78,8 @@ export default function AssignEvaluators() {
             >
               <div>
                 <p className="font-medium text-text text-sm">{r.cycle?.name ?? r.cycleId}</p>
-                <p className="text-xs text-text-muted font-mono mt-0.5">
-                  Scientist: {r.scientistId.slice(0, 8)}…
+                <p className="text-xs text-text-muted mt-0.5">
+                  {personName(r.scientistId)}
                 </p>
                 {r.periodFrom && r.periodTo && (
                   <p className="text-xs text-text-muted mt-0.5">{r.periodFrom} – {r.periodTo}</p>
@@ -105,7 +105,7 @@ export default function AssignEvaluators() {
         title="Assign Evaluation Committee"
       >
         <div className="space-y-4 p-4">
-          <p className="text-sm font-medium text-text-muted">{selectedReport?.cycle?.name}</p>
+          <p className="text-sm font-medium text-text-muted">{selectedReport && personName(selectedReport.scientistId)} · {selectedReport?.cycle?.name}</p>
 
           {cycleCommittees.length === 0 ? (
             <p className="text-sm text-text-muted">

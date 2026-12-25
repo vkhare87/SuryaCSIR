@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Ticket as TicketIcon, CalendarDays, UserCog, UserCheck,
   ScanText, Sparkles, Share2, Microscope, SlidersHorizontal, Inbox, Gauge,
   Lightbulb, Link2, Scale, ClipboardList, TrendingUp, GraduationCap, Compass,
-  ShieldCheck, Wrench, DoorOpen, FileCheck2, Stamp, ServerCog,
+  ShieldCheck, Wrench, DoorOpen, FileCheck2, Stamp, ServerCog, Settings2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -98,6 +98,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/irins-sync',            label: 'IRINS Sync',       icon: Cloud,             keywords: ['orcid', 'vidwan'] },
       { path: '/admin/rag',             label: 'RAG Ingestion',    icon: ScanText,          keywords: ['embeddings', 'documents', 'ocr'] },
       { path: '/admin/holidays',        label: 'Holidays',         icon: CalendarDays,      keywords: ['gazetted', 'rh'] },
+      { path: '/admin/setup',           label: 'Desks & Setup',    icon: Settings2,         keywords: ['desk officer', 'rooms', 'labs', 'scheme leader', 'no-dues'] },
     ],
   },
 ];

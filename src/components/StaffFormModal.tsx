@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useData } from '../contexts/DataContext';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
+import { ExitModal } from './EarlierStaffPanel';
 import { supabase } from '../utils/supabaseClient';
 import type { StaffMember } from '../types';
 import { friendlyError } from '../lib/errors';
@@ -51,6 +52,7 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,6 +60,7 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
     setErrors({});
     setSubmitError(null);
     setShowDeleteConfirm(false);
+    setLeaving(false);
   }, [isOpen, staffMember]);
 
   function update<K extends keyof StaffMember>(key: K, value: StaffMember[K]) {
@@ -112,6 +115,14 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
     }
     await refreshSlice('hr');
     onClose();
+  }
+
+  if (isOpen && leaving && staffMember) {
+    return (
+      <ExitModal table="staff" person={{ id: staffMember.ID, name: staffMember.Name }}
+        onClose={() => setLeaving(false)}
+        onSaved={() => { void refreshSlice('hr'); onClose(); }} />
+    );
   }
 
   return (
@@ -245,7 +256,10 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
                 <Button variant="ghost" size="sm" onClick={() => setShowDeleteConfirm(false)}>Cancel</Button>
               </div>
             ) : (
-              <Button variant="ghost" onClick={() => setShowDeleteConfirm(true)}>Delete</Button>
+              <>
+                <Button variant="secondary" onClick={() => setLeaving(true)}>Mark as left</Button>
+                <Button variant="ghost" onClick={() => setShowDeleteConfirm(true)}>Delete</Button>
+              </>
             )
           )}
         </div>

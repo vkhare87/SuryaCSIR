@@ -194,6 +194,9 @@ export default function EvaluationCommittees() {
                 ? <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-archive-green/10 text-archive-green">Valid</span>
                 : <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-badge-warning-bg text-badge-warning-fg">Needs 3, 5, or 7 members + Chairman</span>}
             </div>
+            <p className="text-xs text-text-muted">
+              Each member also needs the EmpoweredCommittee role to open the decision queue. A system admin gives it in Access Requests.
+            </p>
             {cycleEmpowered.length === 0 ? (
               <p className="text-sm text-text-muted">No members configured.</p>
             ) : (

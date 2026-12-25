@@ -12,7 +12,7 @@ import { friendlyError } from '../../lib/errors';
 
 export default function Grievance() {
   const { user } = useAuth();
-  const { reports, representations, grievanceMembers, isLoading, resolveRepresentation } = usePMS();
+  const { reports, representations, grievanceMembers, isLoading, resolveRepresentation, personName } = usePMS();
 
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [resolution, setResolution] = useState('');
@@ -126,8 +126,8 @@ export default function Grievance() {
               >
                 <div>
                   <p className="font-medium text-text text-sm">{report?.cycle?.name ?? rep.reportId}</p>
-                  <p className="text-xs text-text-muted mt-0.5 font-mono">
-                    Scientist: {rep.scientistId.slice(0, 8)}… · {new Date(rep.submittedAt).toLocaleDateString()}
+                  <p className="text-xs text-text-muted mt-0.5">
+                    {personName(rep.scientistId)} · {new Date(rep.submittedAt).toLocaleDateString()}
                   </p>
                   <p className="text-xs text-text-muted mt-1 line-clamp-2">{rep.grounds}</p>
                 </div>
@@ -144,7 +144,7 @@ export default function Grievance() {
         title="Resolve Representation"
       >
         <div className="space-y-4 p-4">
-          <p className="text-sm font-medium text-text-muted">{selectedReport?.cycle?.name}</p>
+          <p className="text-sm font-medium text-text-muted">{selectedReport && personName(selectedReport.scientistId)} · {selectedReport?.cycle?.name}</p>
           {selected && (
             <div className="p-4 bg-surface border border-border rounded-xl">
               <h3 className="text-sm font-semibold text-text mb-1">Grounds</h3>

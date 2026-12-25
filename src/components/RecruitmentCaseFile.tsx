@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/Cards';
 import { caseFileGaps, fetchCaseFile, linkSelectionMeeting, type CaseFile } from '../lib/recruitment/caseFile';
+import { CaseCandidates } from './CaseCandidates';
 import { friendlyError } from '../lib/errors';
 
 /** 7.3 EH2: the case dossier of one recruitment drive. */
@@ -79,6 +80,7 @@ export function RecruitmentCaseFile({ advtId, onClose }: { advtId: string; onClo
               </select>
             )}
           </section>
+          <CaseCandidates advtId={advtId} onChanged={load} />
           {gaps.length > 0 && (
             <section className="md:col-span-2 border-t border-border pt-2">
               <p className="font-semibold text-turmeric">Missing from the file</p>

@@ -12,6 +12,7 @@ import { ROLE_ROUTES } from '../../constants/roleRoutes';
 import { PRIMARY_NAV } from '../../constants/access';
 import { ALL_NAV_ITEMS, NAV_SECTIONS, type NavItem, type NavSection } from '../../constants/navigation';
 import { useDialog } from '../../utils/useDialog';
+import { SuryaMark } from '../ui/SuryaMark';
 import { navSpring } from '../../utils/motion';
 
 const OPEN_DOMAIN_KEY = 'surya_sidebar_open_domain';
@@ -200,7 +201,7 @@ function SidebarBody({
       <div className="h-16 flex items-center justify-between px-4 border-b border-dark-surface shrink-0">
         {expanded && (
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-terracotta shrink-0" aria-hidden="true" />
+            <SuryaMark alt="" className="h-9 w-9 rounded-lg p-0.5" />
             <span className="font-bold text-lg tracking-wider text-ivory font-serif">SURYA</span>
             <span className="text-[10px] font-mono text-warm-silver/60">AMPRI</span>
           </div>
@@ -229,6 +230,7 @@ function SidebarBody({
 
       {/* Navigation */}
       <nav aria-label="Main navigation" className={clsx('flex-1 py-4 px-2', expanded ? 'overflow-y-auto' : 'overflow-visible')}>
+        {!expanded && <SuryaMark className="mx-auto mb-4 h-10 w-10 rounded-lg p-0.5" />}
         {/* Tier 1: Role-tailored pinned items */}
         <div className="space-y-0.5">
           {expanded && (

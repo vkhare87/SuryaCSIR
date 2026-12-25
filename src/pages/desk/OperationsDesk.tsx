@@ -7,10 +7,11 @@ import { SafetyPanel } from '../../components/desk/SafetyPanel';
 import { FormsShelfPanel } from '../../components/desk/FormsShelfPanel';
 import { downloadLetter } from '../../lib/pdf/downloadLetter';
 import { ServicesPanel } from '../../components/desk/ServicesPanel';
+import { RefreshmentsPanel } from '../../components/desk/RefreshmentsPanel';
 import { GrievancePanel } from '../../components/desk/GrievancePanel';
+import { friendlyError } from '../../lib/errors';
 import { useHome } from '../../contexts/HomeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { useData } from '../../contexts/DataContext';
 import {
   applyProjectLeave,
   bookInstrument,
@@ -20,6 +21,8 @@ import {
   fetchOperationsDeskData,
   issueOfficialLetter,
   requestOfficialLetter,
+  fetchBookableInstruments,
+  type BookableInstrument,
   type DakLetterRow,
   type FormShelfItem,
   type InstrumentBookingRow,
@@ -33,12 +36,12 @@ const TABS: Tab[] = ['shelf', 'instruments', 'leave', 'dak', 'safety', 'services
 
 export default function OperationsDesk() {
   const { user, activeRole } = useAuth();
-  const { equipment } = useData();
   const { todayIso, ownStaff } = useHome();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab') ?? '';
   const tab: Tab = (TABS as string[]).includes(tabParam) ? (tabParam as Tab) : 'shelf';
   const setTab = (t: Tab) => setParams((p) => { p.set('tab', t); return p; }, { replace: true });
+  const [instruments, setInstruments] = useState<BookableInstrument[]>([]);
   const [bookings, setBookings] = useState<InstrumentBookingRow[]>([]);
   const [leaves, setLeaves] = useState<ProjectLeaveRow[]>([]);
   const [letters, setLetters] = useState<OfficialLetterRow[]>([]);
@@ -89,6 +92,11 @@ export default function OperationsDesk() {
   useEffect(() => {
     if (user?.id) fetchMyDesks(user.id).then(setMyDesks, () => setMyDesks([]));
   }, [user?.id]);
+
+  // The page reads names only: `equipment` itself is closed to most of the people who book.
+  useEffect(() => {
+    if (tab === 'instruments') fetchBookableInstruments().then(setInstruments, (e) => setErr(friendlyError(e)));
+  }, [tab]);
 
   const runAction = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -174,8 +182,8 @@ export default function OperationsDesk() {
             >
               <select value={equipId} onChange={(e) => setEquipId(e.target.value)} required className="px-2.5 py-1.5 rounded border border-border bg-background text-xs text-text">
                 <option value="">Select instrument…</option>
-                {equipment.slice(0, 60).map((eq) => (
-                  <option key={eq.UInsID} value={eq.UInsID}>{eq.Name}</option>
+                {instruments.map((i) => (
+                  <option key={i.id} value={i.id}>{[i.name, i.location || i.division].filter(Boolean).join(' · ')}</option>
                 ))}
               </select>
               <input type="datetime-local" value={bkStart} onChange={(e) => setBkStart(e.target.value)} required className="px-2.5 py-1.5 rounded border border-border bg-background text-xs font-mono text-text" />
@@ -194,7 +202,7 @@ export default function OperationsDesk() {
                 {bookings.map((b) => (
                   <li key={b.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono text-text-muted mr-2">{b.equipment_id}</span>
+                      <span className="text-text-muted mr-2">{instruments.find((i) => i.id === b.equipment_id)?.name ?? b.equipment_id}</span>
                       <span className="font-medium text-text">{b.purpose}</span>
                       <span className="ml-2 font-mono text-text-muted">{b.status}</span>
                     </div>
@@ -315,6 +323,7 @@ export default function OperationsDesk() {
           todayIso={todayIso}
         />
       )}
+      {tab === 'services' && (isAdmin || activeRole === 'Director' || myDesks.includes('hospitality')) && <RefreshmentsPanel />}
       {tab === 'services' && (isAdmin || activeRole === 'Director' || myDesks.includes('grievance')) && <GrievancePanel />}
 
       {tab === 'safety' && (

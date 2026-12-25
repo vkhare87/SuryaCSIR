@@ -12,6 +12,7 @@ import { useChartFilter } from '../utils/useChartFilter';
 import { applyChartFilter } from '../utils/applyChartFilter';
 import { useUrlTab } from '../utils/useUrlTab';
 import { VACANCY_DIMS } from '../lib/analytics/chartDims';
+import { NewVacancyModal } from '../components/NewVacancyModal';
 import { RecruitmentCaseFile } from '../components/RecruitmentCaseFile';
 
 const RecruitmentAnalytics = lazy(() => import('./RecruitmentAnalytics'));
@@ -47,7 +48,9 @@ const STATUS_TO_VARIANT: Record<VacancyApplication['status'], 'info' | 'warning'
 export default function Recruitment() {
   const { vacancyAdvertisements, vacancyApplications, isLoading, error } = useData();
   const { hasPermission } = useAuth();
-  const canManage = hasPermission(['HRAdmin', 'SystemAdmin', 'MasterAdmin']);
+  // Same roles as the vacancy_advertisements insert policy.
+  const canManage = hasPermission(['HRAdmin', 'MasterAdmin']);
+  const [newOpen, setNewOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [caseFileId, setCaseFileId] = useState<string | null>(null);
   const { filter, clearFilter } = useChartFilter();
@@ -89,7 +92,8 @@ export default function Recruitment() {
 
   // Onboarding pipeline = recently Selected applicants.
   const selected = useMemo(() => vacancyApplications.filter(p => p.status === 'Selected'), [vacancyApplications]);
-  const pipeline = selected.slice(0, 5);
+  const [showAll, setShowAll] = useState(false);
+  const pipeline = showAll ? selected : selected.slice(0, 5);
   const selectedCount = selected.length;
   const funnelPreview = useMemo(() => {
     const order: VacancyApplication['status'][] = ['Received', 'Shortlisted', 'Interviewed', 'Selected', 'Rejected'];
@@ -108,13 +112,15 @@ export default function Recruitment() {
         </div>
         {canManage && (
           <div className="flex gap-2">
-            <button className="bg-terracotta text-ivory px-4 py-2 rounded-lg text-sm font-medium hover:bg-terracotta-hover transition-colors flex items-center gap-2">
+            <button type="button" onClick={() => setNewOpen(true)} className="bg-terracotta text-ivory px-4 py-2 rounded-lg text-sm font-medium hover:bg-terracotta-hover transition-colors flex items-center gap-2">
               <UserPlus size={16} />
               New Vacancy
             </button>
           </div>
         )}
       </div>
+
+      {newOpen && <NewVacancyModal onClose={() => setNewOpen(false)} onCreated={(id) => { setNewOpen(false); setCaseFileId(id); }} />}
 
       {!isLoading && error && vacancyAdvertisements.length === 0 ? (
         <EmptyState
@@ -126,8 +132,7 @@ export default function Recruitment() {
         <EmptyState
           icon={Megaphone}
           title="No active vacancies"
-          description={canManage ? 'Create a vacancy advertisement to start recruiting.' : 'There are no open positions at this time.'}
-          action={canManage ? { label: 'Upload via Data Management', to: '/data' } : undefined}
+          description={canManage ? 'Press New Vacancy to start recruiting.' : 'There are no open positions at this time.'}
         />
       ) : (
       <>
@@ -272,9 +277,11 @@ export default function Recruitment() {
               })}
             </div>
           )}
-          <button className="w-full mt-6 py-2 border border-dashed border-border rounded-lg text-xs font-medium text-text-muted hover:text-terracotta hover:border-terracotta transition-all">
-            View All Candidates
-          </button>
+          {selectedCount > 5 && (
+            <button type="button" onClick={() => setShowAll(!showAll)} className="w-full mt-6 py-2 border border-dashed border-border rounded-lg text-xs font-medium text-text-muted hover:text-terracotta hover:border-terracotta transition-all">
+              {showAll ? 'Show first 5' : `Show all ${selectedCount}`}
+            </button>
+          )}
         </Card>
           </div>
         </TabsContent>

@@ -104,6 +104,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | CSIR Rules | `/admin/rules` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
 | IRINS Sync | `/irins-sync` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 | RAG Ingestion | `/admin/rag` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
+| Desks & Setup | `/admin/setup` | ● | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · |
 | Control Plane | `/admin/platform` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 | Holidays | `/admin/holidays` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
 

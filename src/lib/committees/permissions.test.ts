@@ -158,8 +158,14 @@ describe('canWriteMinutes', () => {
 // ---------------------------------------------------------------------------
 
 describe('canEditActionItems', () => {
-  const ALLOWED = ['DivisionHead', 'HOD', 'Director', 'SystemAdmin', 'MasterAdmin'];
-  const DENIED = ['Scientist', 'Technician', 'Guest', 'DefaultUser'];
+  const ALLOWED = ['Director', 'SystemAdmin', 'MasterAdmin'];
+  const DENIED = ['DivisionHead', 'HOD', 'Scientist', 'Technician', 'Guest', 'DefaultUser'];
+
+  it('allows the secretary of that committee', () => {
+    const committee = makeCommittee({ secretary_id: 'S-9' });
+    expect(canEditActionItems(makeUser({ activeRole: 'Scientist' }), committee, 'S-9')).toBe(true);
+    expect(canEditActionItems(makeUser({ activeRole: 'Scientist' }), committee, 'S-8')).toBe(false);
+  });
 
   it.each(ALLOWED)('returns true for %s', (role) => {
     expect(canEditActionItems(makeUser({ activeRole: role as UserAccount['activeRole'] }))).toBe(true);

@@ -1,4 +1,5 @@
 import { supabase } from '../../utils/supabaseClient';
+import type { AgendaItem } from '../../types';
 
 function sb() {
   if (!supabase) throw new Error('Database not configured');
@@ -82,4 +83,26 @@ export async function fetchTranscript(meetingId: string): Promise<string | null>
   const { data, error } = await sb().from('meeting_transcripts').select('content').eq('meeting_id', meetingId).maybeSingle();
   if (error) throw error;
   return data ? data.content : null;
+}
+
+/** Saves the edited agenda: removes the items taken out, updates the rest, adds the new ones (ids starting `new_`). */
+export async function saveAgenda(meetingId: string, before: string[], items: AgendaItem[]): Promise<void> {
+  const removed = before.filter((id) => !items.some((i) => i.id === id));
+  if (removed.length > 0) {
+    const { error } = await sb().from('agenda_items').delete().in('id', removed);
+    if (error) throw error;
+  }
+  const row = (i: AgendaItem) => ({
+    meeting_id: meetingId, sequence: i.sequence, description: i.description, proposed_by: i.proposed_by, status: i.status,
+  });
+  const kept = items.filter((i) => !i.id.startsWith('new_')).map((i) => ({ id: i.id, ...row(i) }));
+  if (kept.length > 0) {
+    const { error } = await sb().from('agenda_items').upsert(kept, { onConflict: 'id' });
+    if (error) throw error;
+  }
+  const added = items.filter((i) => i.id.startsWith('new_')).map(row);
+  if (added.length > 0) {
+    const { error } = await sb().from('agenda_items').insert(added);
+    if (error) throw error;
+  }
 }

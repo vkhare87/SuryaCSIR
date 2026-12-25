@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation, NavLink, Link } from 'react-router-dom';
 import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { StatCard } from '../../components/ui/Cards';
@@ -53,7 +54,8 @@ export default function CommitteeDetail() {
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const location = useLocation();
 
-  const { committees, meetings, actionItems, committeeMembers, staff, isLoading, refreshSlice } = useData();
+  const { committees, meetings, actionItems, committeeMembers, isLoading, refreshSlice } = useData();
+  const staff = useCommitteePeople();
   const { user } = useAuth();
 
   // --- Derived State ---

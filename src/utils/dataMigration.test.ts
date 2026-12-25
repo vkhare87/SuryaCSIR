@@ -265,6 +265,42 @@ describe('upload limits (SEC-03)', () => {
   });
 });
 
+describe('pushToSupabase ids for tables without a database default', () => {
+  const run = async (table: string, existing: Record<string, unknown>[], rows: Record<string, string>[]) => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const range = vi.fn().mockResolvedValue({ data: existing, error: null });
+    const client = { from: vi.fn(() => ({ upsert, select: () => ({ order: () => ({ range }) }) })) };
+    await pushToSupabase(client, table, rows, () => {});
+    return upsert.mock.calls[0][0] as { id: string }[];
+  };
+
+  it('keeps the id of a person already there, whatever the date format, and gives new people a new id', async () => {
+    const saved = await run('project_staff',
+      [{ id: 'PS-001', StaffName: 'R. Verma', ProjectNo: 'GAP-1', DateOfJoining: '10.05.2024' }],
+      [
+        { StaffName: ' r. verma', ProjectNo: 'GAP-1', DateOfJoining: '2024-05-10' },
+        { StaffName: 'R. Verma', ProjectNo: 'GAP-1', DateOfJoining: '2025-05-10' },
+        { StaffName: 'R. Verma', ProjectNo: 'GAP-1', DateOfJoining: '2025-05-10' },
+      ]);
+    expect(saved[0].id).toBe('PS-001');
+    expect(new Set(saved.map((r) => r.id)).size).toBe(3);
+  });
+
+  it('gives contract staff an id', async () => {
+    const saved = await run('contract_staff', [], [{ Name: 'K. Nair', Designation: 'Technician' }]);
+    expect(saved[0].id).toBeTruthy();
+  });
+
+  it('saves nothing when the existing records cannot be read', async () => {
+    const upsert = vi.fn();
+    const range = vi.fn().mockResolvedValue({ data: null, error: { message: 'offline' } });
+    const client = { from: () => ({ upsert, select: () => ({ order: () => ({ range }) }) }) };
+    const res = await pushToSupabase(client, 'contract_staff', [{ Name: 'K. Nair' }], () => {});
+    expect(res).toEqual({ upserted: 0, failed: 1 });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
 describe('pushToSupabase atomic upsert', () => {
   it('sends all rows in a single atomic upsert call and converts empty strings to null', async () => {
     const upsert = vi.fn().mockResolvedValue({ error: null });

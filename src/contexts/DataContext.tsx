@@ -132,7 +132,7 @@ const CORE_KEYS: SeqKey[] = ['startup'];
 
 /** Fields that load only when a mounted component reads them or calls ensureSliceLoaded(). */
 const LAZY_FIELDS = {
-  staff: 'hr', contractStaff: 'hr',
+  staff: 'hr', earlierStaff: 'hr', contractStaff: 'hr',
   projects: 'projects', projectStaff: 'projects',
   phDStudents: 'phd', phdMilestones: 'phd',
   scientificOutputs: 'outputs', ipIntelligence: 'outputs',
@@ -167,6 +167,8 @@ interface DataContextType {
   projectStaff: ProjectStaff[];
   phDStudents: PhDStudent[];
   phdMilestones: PhDMilestone[];
+  /** People who left (archived_on set). `staff` holds only those in service. */
+  earlierStaff: StaffMember[];
   contractStaff: ContractStaff[];
   scientificOutputs: ScientificOutput[];
   ipIntelligence: IPIntelligence[];
@@ -258,6 +260,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [phDStudents, setPhDStudents] = useState<PhDStudent[]>([]);
   const [phdMilestones, setPhdMilestones] = useState<PhDMilestone[]>([]);
   const [contractStaff, setContractStaff] = useState<ContractStaff[]>([]);
+  const [earlierStaff, setEarlierStaff] = useState<StaffMember[]>([]);
   const [scientificOutputs, setScientificOutputs] = useState<ScientificOutput[]>([]);
   const [ipIntelligence, setIPIntelligence] = useState<IPIntelligence[]>([]);
   const [mous, setMous] = useState<MoU[]>([]);
@@ -331,6 +334,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setPhDStudents([]);
     setPhdMilestones([]);
     setContractStaff([]);
+    setEarlierStaff([]);
     setRawEquipment([]);
     setLabs([]);
     setScientificOutputs([]);
@@ -421,10 +425,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           all('staff', 'ID'),
           loadContracts ? read('contract_staff', sb.from('contract_staff').select('*').order('Name').order('id')) : [],
         ]);
-        const mappedStaff = stf.map(mapStaffRow);
+        const mappedStaff = stf.filter(r => !r.archived_on).map(mapStaffRow);
         const ownFromAll = user?.id ? mappedStaff.find(s => s.user_id === user.id) ?? null : null;
         return { errors, apply: () => {
           setRawStaff(mappedStaff);
+          setEarlierStaff(stf.filter(r => r.archived_on).map(mapStaffRow));
           setContractStaff(contract.map(mapContractStaffRow));
           if (ownFromAll) setCurrentStaff(ownFromAll);
         } };
@@ -436,7 +441,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ]);
         return { errors, apply: () => {
           setRawProjects(proj.map(mapProjectRow));
-          setProjectStaff(ps.map(mapProjectStaffRow));
+          setProjectStaff(ps.filter(r => !r.archived_on).map(mapProjectStaffRow));
         } };
       }
       case 'phd': {
@@ -711,7 +716,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const loadFailed = failedSlices.size > 0;
 
   const value = useMemo(() => ({
-    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
+    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff, earlierStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
     vacancyApplications, committees, committeeMembers, meetings, agendaItems, actionItems,
     meetingDocs, tickets, ticketResponses, ticketEvents, helpdeskRouting, calendarEvents, holidays,
@@ -723,7 +728,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     identityLinkGaps, setIdentityLink, runIdentityAutolink,
     error, settled, isSlicePending, loadFailed, requestSlices,
   }), [
-    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff,
+    divisions, currentStaff, staff, projects, projectStaff, phDStudents, phdMilestones, contractStaff, earlierStaff,
     scientificOutputs, ipIntelligence, mous, techTransfers, equipment, labs, vacancyAdvertisements,
     vacancyApplications, committees, committeeMembers, meetings, agendaItems, actionItems,
     meetingDocs, tickets, ticketResponses, ticketEvents, helpdeskRouting, calendarEvents, holidays,

@@ -11,12 +11,13 @@ import { ProjectStaffAnalytics, type Facet } from './ProjectStaffAnalytics';
 import { useUrlTab } from '../utils/useUrlTab';
 import { useAuth } from '../contexts/AuthContext';
 import { ProjectEngagementsPanel } from '../components/ProjectEngagementsPanel';
+import { EarlierStaffPanel, ExitModal } from '../components/EarlierStaffPanel';
 import { supabase } from '../utils/supabaseClient';
 import { mapProjectStaffRow } from '../utils/dataMapper';
 import { fetchServerPage, toPrefixTsQuery } from '../lib/data/serverPage';
 import { friendlyError } from '../lib/errors';
 
-const ROSTER_TABS = ['list', 'analytics', 'engagements'] as const;
+const ROSTER_TABS = ['list', 'analytics', 'engagements', 'earlier'] as const;
 const ROSTER_PAGE_SIZE = 12;
 
 const FACET_FIELD: Record<Facet['dim'], keyof ProjectStaff> = {
@@ -33,7 +34,7 @@ const FACET_LABEL: Record<Facet['dim'], string> = {
 };
 
 export default function ProjectStaffRoster() {
-  const { divisions } = useData();
+  const { divisions, refreshSlice } = useData();
   const { hasPermission } = useAuth();
   const keeps = hasPermission(['PME', 'HRAdmin', 'MasterAdmin']);
   const [activeTab, setActiveTab] = useUrlTab(ROSTER_TABS);
@@ -46,6 +47,7 @@ export default function ProjectStaffRoster() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [leaving, setLeaving] = useState<ProjectStaff | null>(null);
   const selectedDivision = searchParams.get('division') || 'ALL';
   const rawPreset = searchParams.get('preset');
   const preset: 'all' | 'assigned' | 'missing_doj' =
@@ -89,6 +91,7 @@ export default function ProjectStaffRoster() {
     let query = supabase
       .from('project_staff')
       .select('*', { count: 'exact' })
+      .is('archived_on', null)
       .order('ProjectNo', { ascending: true })
       .order('StaffName', { ascending: true })
       .order('id', { ascending: true });
@@ -157,6 +160,12 @@ export default function ProjectStaffRoster() {
       accessorKey: 'DateOfJoining' as const,
       cell: (m: ProjectStaff) => <span className="text-sm text-text-muted">{m.DateOfJoining || '—'}</span>,
     },
+    ...(keeps ? [{
+      header: 'Action',
+      cell: (m: ProjectStaff) => (
+        <Button variant="ghost" size="sm" aria-label={`Mark ${m.StaffName} as left`} onClick={() => setLeaving(m)}>Mark as left</Button>
+      ),
+    }] : []),
   ];
 
   const tabBtn = (tab: typeof ROSTER_TABS[number], label: string) => (
@@ -181,11 +190,14 @@ export default function ProjectStaffRoster() {
           {tabBtn('list', 'List')}
           {tabBtn('analytics', 'Analytics')}
           {keeps && tabBtn('engagements', 'Engagements')}
+          {keeps && tabBtn('earlier', 'Earlier staff')}
         </div>
       </div>
 
       {activeTab === 'engagements' && keeps ? (
         <ProjectEngagementsPanel />
+      ) : activeTab === 'earlier' && keeps ? (
+        <EarlierStaffPanel table="project_staff" />
       ) : activeTab === 'analytics' ? (
         <ProjectStaffAnalytics
           onFacet={(f) => {
@@ -272,6 +284,11 @@ export default function ProjectStaffRoster() {
             )}
           </Card>
         </>
+      )}
+      {leaving && (
+        <ExitModal table="project_staff" person={{ id: leaving.id, name: leaving.StaffName }}
+          onClose={() => setLeaving(null)}
+          onSaved={() => { setLeaving(null); setReloadTick((t) => t + 1); void refreshSlice('projects'); }} />
       )}
     </div>
   );

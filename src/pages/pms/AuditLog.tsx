@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useData } from '../../contexts/DataContext';
 import { canAdmin } from '../../lib/pms/permissions';
 import { supabase } from '../../utils/supabaseClient';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -60,6 +61,7 @@ async function fetchLogs(source: Source, limit: number, offset: number): Promise
 
 export default function AuditLog() {
   const { user } = useAuth();
+  const { staff } = useData();
   const [source, setSource] = useState<Source>('pms');
   const [logs, setLogs] = useState<UnifiedLog[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -191,7 +193,7 @@ export default function AuditLog() {
                     )}
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-xs text-text-muted font-mono">{log.actorId.slice(0, 8)}…</p>
+                    <p className="text-xs text-text-muted">{staff.find((s) => s.user_id === log.actorId)?.Name ?? `${log.actorId.slice(0, 8)}…`}</p>
                     <p className="text-xs text-text-muted/60 mt-0.5">
                       {new Date(log.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
                     </p>

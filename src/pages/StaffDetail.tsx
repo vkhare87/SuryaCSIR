@@ -160,9 +160,10 @@ export default function StaffDetail() {
   const [facts, setFacts] = useState<ProfileFact[] | null>(null);
   const [factsError, setFactsError] = useState('');
   const [issues, setIssues] = useState<ProfileIssue[]>([]);
-  const { staff, divisions, projects, projectStaff, phDStudents, scientificOutputs, ipIntelligence, equipment, techTransfers, mous } = useData();
+  const { staff, earlierStaff, divisions, projects, projectStaff, phDStudents, scientificOutputs, ipIntelligence, equipment, techTransfers, mous } = useData();
 
-  const member = useMemo(() => staff.find(s => s.ID === id), [staff, id]);
+  const earlier = useMemo(() => earlierStaff.find(s => s.ID === id), [earlierStaff, id]);
+  const member = useMemo(() => staff.find(s => s.ID === id) ?? earlier, [staff, earlier, id]);
   const isOwn = Boolean(member?.user_id && user?.id && member.user_id === user.id);
 
   // --- 3. Load the person's record and, for them or HR, what to confirm ---
@@ -265,6 +266,7 @@ export default function StaffDetail() {
             {member.Name.charAt(0)}
           </div>
           <div className="flex justify-center gap-2 flex-wrap">
+            {earlier && <Badge variant="warning">Earlier staff</Badge>}
             <Badge variant={member.Group === 'Scientific' ? 'success' : 'neutral'}>Group: {member.Group}</Badge>
             <Badge variant="info">Level: {member.Level}</Badge>
             {member.Cat && <Badge variant="neutral">{member.Cat}</Badge>}
@@ -416,7 +418,7 @@ export default function StaffDetail() {
             <button className={btn} disabled={!facts} onClick={() => void downloadPdf('cv')}><FileDown size={14} /> CV</button>
             <button className={btn} disabled={!facts} onClick={() => void downloadPdf('nomination')}><FileDown size={14} /> Nomination brief</button>
             {dossier && <button className={btn} onClick={downloadBrief}><FileDown size={14} /> Brief</button>}
-            {canEdit && <button className={btn} onClick={() => setEditOpen(true)}><Edit size={14} /> Edit</button>}
+            {canEdit && !earlier && <button className={btn} onClick={() => setEditOpen(true)}><Edit size={14} /> Edit</button>}
           </>
         }
         tabs={[

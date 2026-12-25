@@ -1,4 +1,5 @@
 import { supabase } from '../../utils/supabaseClient';
+import type { VacancyApplication } from '../../types';
 
 // 7.3 EH2: one dossier per recruitment drive — posts and their sanctioned posts, stage log with orders,
 // applications, and the selection meeting's committee seats and COI declarations. Each part is what the
@@ -70,5 +71,42 @@ export function caseFileGaps(cf: CaseFile): string[] {
 /** HR links the drive to its selection committee meeting (vacancy_advertisements update policy: HR / admin). */
 export async function linkSelectionMeeting(advtId: string, meetingId: string | null): Promise<void> {
   const { error } = await sb().from('vacancy_advertisements').update({ selection_meeting_id: meetingId }).eq('id', advtId);
+  if (error) throw error;
+}
+
+export interface NewVacancy {
+  advtNo: string; title: string; category: 'Permanent' | 'Project'; division: string;
+  designation: string; positions: number; qualifications: string; closingDate: string; description: string;
+}
+
+/** Opens a drive: the advertisement and its first post. The advertisement number is the record's id, so it cannot repeat. */
+export async function createVacancy(v: NewVacancy): Promise<string> {
+  const id = v.advtNo.trim();
+  const { error } = await sb().from('vacancy_advertisements').insert({
+    id, advt_no: id, title: v.title.trim(), staff_category: v.category, division_code: v.division || null,
+    status: 'Open', closing_date: v.closingDate, description: v.description.trim(), issue_date: new Date().toLocaleDateString('en-CA'),
+  });
+  if (error) throw error;
+  const { error: postError } = await sb().from('vacancy_posts').insert({
+    id: `${id}-1`, post_code: `${id}-1`, advertisement_id: id, designation: v.designation.trim(), no_of_positions: v.positions,
+    qualifications: v.qualifications.trim(), status: 'Open',
+  });
+  if (postError) {
+    await sb().from('vacancy_advertisements').delete().eq('id', id);
+    throw postError;
+  }
+  return id;
+}
+
+export interface NewCandidate { name: string; email: string; phone: string; qualifications: string }
+export async function addCandidate(advtId: string, c: NewCandidate): Promise<void> {
+  const { error } = await sb().from('vacancy_applications').insert({
+    advertisement_id: advtId, candidate_name: c.name.trim(), email: c.email.trim() || null,
+    phone: c.phone.trim() || null, qualifications: c.qualifications.trim() || null,
+  });
+  if (error) throw error;
+}
+export async function setCandidateStatus(id: string, status: VacancyApplication['status']): Promise<void> {
+  const { error } = await sb().from('vacancy_applications').update({ status }).eq('id', id);
   if (error) throw error;
 }

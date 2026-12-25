@@ -5,6 +5,7 @@ import { ActionTrackerFilters } from './ActionTrackerFilters';
 import { Badge } from '../ui/Cards';
 import { Button } from '../ui/Button';
 import { useData } from '../../contexts/DataContext';
+import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { useAuth } from '../../contexts/AuthContext';
 import { canEditActionItems } from '../../lib/committees/permissions';
 import { ActionItemModal } from './ActionItemModal';
@@ -74,9 +75,11 @@ function Column({
 // --- Main Board ---
 
 export function KanbanBoard({ committeeId }: KanbanBoardProps) {
-  const { actionItems, committees, meetings, staff, refreshSlice } = useData();
+  const { actionItems, committees, meetings, refreshSlice } = useData();
+  const staff = useCommitteePeople();
   const { user } = useAuth();
-  const canEdit = user ? canEditActionItems(user) : false;
+  const canEdit = !!user && canEditActionItems(
+    user, committees.find((c) => c.id === committeeId), staff.find((s) => s.user_id === user.id)?.ID);
 
   // --- Filters state ---
 

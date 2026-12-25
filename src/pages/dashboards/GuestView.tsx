@@ -1,17 +1,16 @@
-import { Building2, Users, Briefcase, Microscope } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { useHome } from '../../contexts/HomeContext';
 import { NoticesBlock } from '../../components/home/common/NoticesBlock';
 import { KpiCard } from '../../components/ui/KpiCard';
 import { Card } from '../../components/ui/Cards';
-import { isActiveProject } from '../../lib/projects/stage';
 
 export function GuestView() {
-  const { divisions, staff, projects, scientificOutputs } = useData();
+  // Guests may read divisions only; staff, projects and outputs would always show 0.
+  const { divisions } = useData();
   const { notices = [] } = useHome();
 
   const activeDivisions = divisions.filter(d => d.divStatus === 'Active').length;
-  const activeProjects = projects.filter(isActiveProject).length;
 
   return (
     <div className="space-y-8 pb-12">
@@ -26,9 +25,6 @@ export function GuestView() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard label="Divisions" value={activeDivisions} icon={<Building2 size={18} />} sublabel="Active research units" />
-        <KpiCard label="Staff" value={staff.length} icon={<Users size={18} />} sublabel="Institute personnel" />
-        <KpiCard label="Active Projects" value={activeProjects} icon={<Briefcase size={18} />} sublabel={`of ${projects.length} total`} />
-        <KpiCard label="Publications" value={scientificOutputs.length} icon={<Microscope size={18} />} sublabel="Scientific outputs" />
       </div>
 
       <Card className="p-0 overflow-hidden">

@@ -67,6 +67,41 @@ export const loadHandover = (staffId: string) => rpc<HandoverItem[]>('staff_hand
 export interface CareerEventInput { staff_id: string; kind: string; effective_on: string; order_ref?: string; detail?: { summary?: string } }
 export const importCareerEvents = (events: CareerEventInput[]) => rpc<number>('career_events_import', { p_rows: events });
 
+// --- Earlier staff (20261225000300): people who left are marked, never deleted ---
+export const EXIT_REASONS = {
+  RESIGNED: 'Resigned', TENURE_COMPLETED: 'Completed tenure', TERMINATED: 'Terminated',
+  SUPERANNUATED: 'Superannuated', TRANSFERRED: 'Transferred', OTHER: 'Other',
+} as const;
+export type ExitReason = keyof typeof EXIT_REASONS;
+export type ExitTable = 'staff' | 'project_staff';
+export interface ExitDetails { exit_reason: ExitReason | null; left_on: string | null; exit_note: string | null }
+export interface EarlierPerson extends ExitDetails {
+  id: string; name: string; designation: string; division: string; project: string; pi: string;
+  joined_on: string | null; ends_on: string | null; archived_on: string;
+}
+const EXIT_KEY: Record<ExitTable, string> = { staff: 'ID', project_staff: 'id' };
+
+export async function loadEarlier(table: ExitTable): Promise<EarlierPerson[]> {
+  const res = await rows<Record<string, string | null>>(
+    client().from(table).select('*').not('archived_on', 'is', null).order(EXIT_KEY[table]));
+  return res.map(r => ({
+    id: r[EXIT_KEY[table]] ?? '', name: r.Name ?? r.StaffName ?? '', designation: r.Designation ?? '',
+    division: r.Division ?? r.DivisionCode ?? '', project: r.ProjectNo ?? '', pi: r.PIName ?? '',
+    joined_on: r.doj_date ?? r.joined_on ?? null, ends_on: r.project_ends_on ?? null, archived_on: r.archived_on ?? '',
+    exit_reason: r.exit_reason as ExitReason | null, left_on: r.left_on, exit_note: r.exit_note,
+  }));
+}
+
+/** Mark a person as left, or correct why and when. `null` puts the person back on the current list. */
+export async function saveExit(table: ExitTable, id: string, exit: (ExitDetails & { archived_on: string }) | null): Promise<void> {
+  const { data, error } = await client().from(table)
+    .update(exit ?? { archived_on: null, exit_reason: null, left_on: null, exit_note: null })
+    .eq(EXIT_KEY[table], id).select(EXIT_KEY[table]);
+  if (error) throw error;
+  // Row security hides a refused update as "0 rows"; say so instead of showing success.
+  if (!data?.length) throw new Error('Nothing was saved. You may not have permission to change this record.');
+}
+
 // --- Acting charge ---
 export interface ActingAssignment {
   id: string; role: 'HOD' | 'DivisionHead' | 'Director'; division_code: string | null; principal_user_id: string | null;

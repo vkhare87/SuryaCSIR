@@ -99,7 +99,10 @@ minimum_password_length = 12
 password_requirements = "lower_upper_letters_digits_symbols"
 
 [auth.email]
-enable_signup = false
+# This is the email LOGIN switch, not only sign-up: false makes GoTrue refuse
+# every password sign-in ("Email logins are disabled"). Public sign-up is already
+# closed by [auth].enable_signup above. Never set it to false and `config push`.
+enable_signup = true
 # A8.1 — THE fix for MED-6. The audit found ChangePassword.tsx skipped
 # re-authentication whenever the current-password field was left blank,
 # turning any hijacked session into permanent account takeover. That form is

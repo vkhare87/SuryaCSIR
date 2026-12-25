@@ -25,6 +25,7 @@ import { useNavBadges } from '../../hooks/useNavBadges';
 import { useRecentRoutes } from '../../hooks/useRecentRoutes';
 import { useFocusMode } from '../../hooks/useFocusMode';
 import { ErrorBoundary, PageErrorCard } from '../ErrorBoundary';
+import { SuryaMark } from '../ui/SuryaMark';
 import { OfflineServiceBanner } from '../ui/OfflineServiceBanner';
 
 // Lazy-loaded overlays — zero bundle/mount cost until opened.
@@ -127,7 +128,7 @@ export function Layout() {
         {focusMode ? (
           <header className="h-11 glass-header flex items-center justify-between px-4 md:px-6 z-20 shrink-0">
             <div className="flex items-center gap-2 min-w-0 text-xs text-text-muted">
-              <span className="h-2 w-2 rounded-full bg-terracotta shrink-0" aria-hidden="true" />
+              <SuryaMark className="h-7 w-7 rounded-md p-0.5" />
               <span className="font-serif text-sm text-text truncate">{currentTitle}</span>
               <span className="hidden sm:inline text-text-muted">· Focus Mode</span>
             </div>
@@ -147,10 +148,10 @@ export function Layout() {
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="p-2 -ml-2 hover:bg-surface-hover rounded-xl text-text transition-colors"
+                  className="p-1 -ml-1 shrink-0 hover:bg-surface-hover rounded-xl transition-colors"
                   aria-label="Open menu"
                 >
-                  <Menu size={22} />
+                  <SuryaMark alt="" className="h-9 w-9 rounded-lg p-0.5" />
                 </button>
               )}
               <nav aria-label="Breadcrumb" className="min-w-0">

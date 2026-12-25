@@ -1,6 +1,7 @@
-# Phase 7 — Pending Plan List (not started)
+# Phase 7 — Pending Plan List (built 2026-12-06)
 
-> Status: **pending.** Written 2026-12-05, checked against `feat/phase6-leaders` (PR #43). Nothing below is built yet.
+> Status: **built** in migrations `20261206000002`–`000005`; the open items need outside inputs and are listed in [`../EXECUTION-PLAN.md`](../EXECUTION-PLAN.md) Stages 7–8. The list below is the original.
+> Original status: **pending.** Written 2026-12-05, checked against `feat/phase6-leaders` (PR #43). Nothing below is built yet.
 > Turn this list into a task-level plan (writing-plans skill) at the start of the Phase 7 session.
 
 **Spec:** [`MISSING-FEATURES-PHASE-PLAN.md`](MISSING-FEATURES-PHASE-PLAN.md) §3 Phase 7.

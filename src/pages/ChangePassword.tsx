@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sun, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { SuryaMark } from '../components/ui/SuryaMark';
 import { supabase } from '../utils/supabaseClient';
 import { ROLE_ROUTES } from '../constants/roleRoutes';
 import { validatePassword, MIN_PASSWORD_LENGTH } from '../lib/auth/passwordPolicy';
@@ -98,11 +99,9 @@ export default function ChangePassword() {
         </div>
 
         <div className="relative z-10 flex flex-col gap-4 py-20 lg:py-0">
-          <div className="flex items-center gap-6">
-            <h1 className="text-8xl lg:text-[10rem] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
-            <div className="text-coral animate-pulse">
-              <Sun size={80} strokeWidth={3} />
-            </div>
+          <div className="flex items-center gap-3 lg:gap-6">
+            <SuryaMark alt="" className="h-16 w-16 rounded-xl p-1 lg:h-24 lg:w-24 lg:rounded-2xl lg:p-2" />
+            <h1 className="text-7xl lg:text-[clamp(4.5rem,10vw,9rem)] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
           </div>
           <p className="text-warm-silver text-base max-w-md mt-4 leading-relaxed">
             Your account requires a password change before you can access the system.

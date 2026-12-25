@@ -277,7 +277,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
           requester_user_id: r.requester_user_id ? String(r.requester_user_id) : null,
           waiting_since: String(r.waiting_since ?? ''),
           quick: Boolean(r.quick),
-          link: String(r.link ?? '/'),
+          // my_decisions() links two kinds to a page their reader cannot use: refreshments are decided on
+          // the desk page, and a reviewer reads a progress report, not its author's edit form.
+          link: r.kind === 'HOSPITALITY' ? '/desk?tab=services' : String(r.link ?? '/').replace(/^(\/reports\/[^/]+)\/edit$/, '$1'),
           days_waiting: Number(r.days_waiting ?? 0),
           open_question: Boolean(r.open_question),
         })));

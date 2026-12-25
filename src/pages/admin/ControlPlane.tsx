@@ -19,7 +19,7 @@ import { friendlyError } from '../../lib/errors';
 // Settings pages that already exist; this page links to them instead of copying them.
 const SETTINGS_PATHS = [
   '/admin/features', '/admin/access-requests', '/admin/acting', '/admin/rules',
-  '/admin/holidays', '/data', '/data/links', '/irins-sync', '/admin/rag',
+  '/admin/holidays', '/admin/setup', '/data', '/data/links', '/irins-sync', '/admin/rag',
 ];
 
 export default function ControlPlane() {

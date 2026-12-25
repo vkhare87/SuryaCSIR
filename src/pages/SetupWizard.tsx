@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { provisionDatabase, isProvisioned } from '../utils/supabaseClient';
 import { Card } from '../components/ui/Cards';
 import { Button } from '../components/ui/Button';
+import { SuryaMark } from '../components/ui/SuryaMark';
 
 export default function SetupWizard() {
   const [url, setUrl] = useState('');
@@ -45,6 +46,7 @@ export default function SetupWizard() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-terracotta/5 rounded-full blur-3xl" />
 
       <Card className="w-full max-w-lg p-8 z-10 mx-4 border-border-cream dark:border-dark-surface">
+        <SuryaMark className="mx-auto mb-6 h-20 w-20 rounded-2xl p-1.5" />
         <div className="flex items-center gap-3 mb-6">
           <div className="p-3 bg-border-cream text-terracotta rounded-lg">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
