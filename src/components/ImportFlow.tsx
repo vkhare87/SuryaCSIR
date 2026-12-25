@@ -248,8 +248,15 @@ export function ImportFlow({ type, showTypePicker = false, initialFile, onComple
     if (!supabase) return;
     setIsCommitting(true);
     const resolvedData = resolveImportDivisions(parsedData, effectiveType, projects, staff);
-    const result = await pushToSupabase(supabase, TABLE_NAMES[effectiveType], resolvedData, (msg) => console.log(msg));
+    const logs: string[] = [];
+    const result = await pushToSupabase(supabase, TABLE_NAMES[effectiveType], resolvedData, (msg) => {
+      logs.push(msg);
+      console.log(msg);
+    });
     setCommitResult(result);
+    if (result.failed > 0 && logs.length > 0) {
+      pushToast(logs[logs.length - 1], 'error');
+    }
 
     if (result.upserted > 0 && user) {
       const attributions = attributeImportDivisions(resolvedData, effectiveType, projects, staff);

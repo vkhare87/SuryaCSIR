@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { Card, Badge } from '../components/ui/Cards';
+import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Gauge } from 'lucide-react';
 import { loadPortfolio } from '../lib/projects/projectFileApi';
+import { fetchPortfolioHealthSnapshot, type PortfolioHealthRow } from '../lib/analytics/snapshotsApi';
 import { DECISION_LABELS, portfolioHealth, type Health } from '../lib/projects/monitoring';
 import { STAGE_LABELS } from '../lib/projects/stage';
 import { rupees } from '../lib/projects/heads';
@@ -34,15 +36,62 @@ function Bar({ value, label }: { value: number | null; label: string }) {
 
 export default function Portfolio() {
   const [rows, setRows] = useState<PortfolioRow[] | null>(null);
+  const [snapshot, setSnapshot] = useState<PortfolioHealthRow[]>([]);
   const [error, setError] = useState('');
-  const [track, setTrack] = useState<'ALL' | 'ULIP' | 'HQ' | 'NONE'>('ALL');
-  const [onlyAttention, setOnlyAttention] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTrack = searchParams.get('track');
+  const track: 'ALL' | 'ULIP' | 'HQ' | 'NONE' =
+    rawTrack === 'ULIP' || rawTrack === 'HQ' || rawTrack === 'NONE' ? rawTrack : 'ALL';
+  const onlyAttention = searchParams.get('attention') === '1';
+
+  const setTrack = useCallback((nextTrack: 'ALL' | 'ULIP' | 'HQ' | 'NONE') => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextTrack === 'ALL') next.delete('track');
+      else next.set('track', nextTrack);
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const setOnlyAttention = useCallback((checked: boolean) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!checked) next.delete('attention');
+      else next.set('attention', '1');
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const loadAll = useCallback(async () => {
+    setError('');
+    try {
+      const [portfolioRows, healthRows] = await Promise.all([
+        loadPortfolio(),
+        fetchPortfolioHealthSnapshot().catch(() => [] as PortfolioHealthRow[]),
+      ]);
+      setRows(portfolioRows);
+      setSnapshot(healthRows);
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    loadPortfolio().then((r) => { if (!cancelled) setRows(r); }, (e) => { if (!cancelled) setError(friendlyError(e)); });
-    return () => { cancelled = true; };
-  }, []);
+    void loadAll();
+  }, [loadAll]);
+
+  const snapshotTotals = useMemo(() => {
+    if (snapshot.length === 0) return null;
+    return snapshot.reduce(
+      (acc, r) => ({
+        sanctioned: acc.sanctioned + r.sanctioned_cost,
+        received: acc.received + r.total_received,
+        spent: acc.spent + r.total_spent,
+        engagements: acc.engagements + r.active_engagements,
+      }),
+      { sanctioned: 0, received: 0, spent: 0, engagements: 0 },
+    );
+  }, [snapshot]);
 
   const view = useMemo(() => (rows ?? [])
     .map(r => ({ r, health: portfolioHealth(r) }))
@@ -73,6 +122,30 @@ export default function Portfolio() {
         </p>
       )}
 
+      {snapshotTotals && (
+        <div
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+          aria-label="Portfolio Financial & Engagement Snapshot"
+        >
+          <Card className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Sanctioned Cost</div>
+            <div className="mt-1 text-lg font-semibold font-mono tabular-nums text-text">{rupees(snapshotTotals.sanctioned)}</div>
+          </Card>
+          <Card className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Funds Received</div>
+            <div className="mt-1 text-lg font-semibold font-mono tabular-nums text-text">{rupees(snapshotTotals.received)}</div>
+          </Card>
+          <Card className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Total Spent</div>
+            <div className="mt-1 text-lg font-semibold font-mono tabular-nums text-text">{rupees(snapshotTotals.spent)}</div>
+          </Card>
+          <Card className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Active Engagements</div>
+            <div className="mt-1 text-lg font-semibold font-mono tabular-nums text-text">{snapshotTotals.engagements}</div>
+          </Card>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-3 items-center">
         <select aria-label="Track" value={track} onChange={(e) => setTrack(e.target.value as typeof track)}
           className="px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text">
@@ -85,7 +158,16 @@ export default function Portfolio() {
         </label>
       </div>
 
-      {error && <EmptyState variant="error" title="The portfolio could not be loaded" description={error} />}
+      {error && (
+        <div className="space-y-3">
+          <EmptyState variant="error" title="The portfolio could not be loaded" description={error} />
+          <div className="flex justify-center">
+            <Button variant="secondary" size="sm" onClick={() => void loadAll()}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      )}
       {!error && rows && view.length === 0 && (
         <EmptyState icon={Gauge} title="No running projects to show" description="Projects appear here once sanctioned." />
       )}

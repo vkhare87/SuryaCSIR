@@ -1,7 +1,9 @@
+import json
 import os
 import sys
 import time
 import uuid
+from datetime import datetime, timezone
 
 from config import load_config
 from parse import parse_pdf
@@ -13,6 +15,20 @@ from corpus import build_collection_summaries
 
 
 CHECKPOINT_INTERVAL = 5
+
+
+def _log(event: str, message: str, **fields) -> None:
+    if os.environ.get("RAG_LOG_FORMAT", "").lower() == "json":
+        payload = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "service": "rag-worker",
+            "event": event,
+            "message": message,
+            **fields,
+        }
+        print(json.dumps(payload, default=str), flush=True)
+    else:
+        print(f"[rag] {message}", flush=True)
 
 
 def process_document(doc, db, ocr, llm) -> None:
@@ -51,7 +67,10 @@ def process_document(doc, db, ocr, llm) -> None:
                 db.save_checkpoint(doc.id, model, checkpoint, page_count)
             except Exception:
                 pass
-        db.mark(doc.id, "failed", str(e))
+        try:
+            db.mark(doc.id, "failed", str(e))
+        except Exception as mark_err:
+            _log("mark_failed", f"failed to mark {doc.id} as failed: {mark_err}", doc_id=str(doc.id), error=str(mark_err))
 
 
 def run_once(db, ocr, llm) -> int:
@@ -92,7 +111,7 @@ def beat(db, service, llm, **info):
     try:
         db.heartbeat(service, {"model": getattr(llm, "model", "fake"), **info})
     except Exception as e:
-        print(f"[rag] heartbeat failed: {type(e).__name__}", flush=True)
+        _log("heartbeat_failed", f"heartbeat failed: {type(e).__name__}", service=service, error=type(e).__name__)
 
 
 def main():
@@ -107,7 +126,7 @@ def main():
     llm = ingest_source.get(db.c)
     if "--build-collections" in sys.argv:
         n = build_collections(db, llm)
-        print(f"[rag] built {n} collection index(es)", flush=True)
+        _log("built", f"built {n} collection index(es)", collections=n)
         return
     if "--briefs" in sys.argv:
         # One pass, then exit — the host scheduler runs it hourly (deploy/README.md).
@@ -117,28 +136,33 @@ def main():
 
         brief_llm = LlmSource("ask", env_llm).get(db.c)
         n = run_briefs(db, brief_llm, brief_client_factory(cfg, db))
-        print(f"[rag] posted {n} brief(s)", flush=True)
+        _log("briefs_posted", f"posted {n} brief(s)", posted=n)
         beat(db, "rag-briefs", brief_llm, posted=n)
         return
     if "--reindex-model" in sys.argv:
         model = sys.argv[sys.argv.index("--reindex-model") + 1]
         n = db.requeue_stale_model(model)
-        print(f"[rag] requeued {n} document(s) not built by {model}", flush=True)
+        _log("requeued_model", f"requeued {n} document(s) not built by {model}", requeued=n, model=model)
         return
     once = "--once" in sys.argv
     while True:
-        # Before draining, take back anything a dead worker left mid-flight;
-        # otherwise those documents are never retried and never surface as failed.
-        stale = db.requeue_stale_processing()
-        if stale:
-            print(f"[rag] requeued {stale} stalled document(s)", flush=True)
-        llm = ingest_source.get(db.c)  # picks up a Control Plane change within a minute
-        n = run_once(db, ocr, llm)
-        print(f"[rag] processed {n} document(s)", flush=True)
-        beat(db, "rag-worker", llm, processed=n, poll_s=cfg.poll_interval_s)
-        if n:  # keep collection summaries fresh for the collection-stage pick
-            c = build_collections(db, llm)
-            print(f"[rag] built {c} collection index(es)", flush=True)
+        try:
+            # Before draining, take back anything a dead worker left mid-flight;
+            # otherwise those documents are never retried and never surface as failed.
+            stale = db.requeue_stale_processing()
+            if stale:
+                _log("requeued", f"requeued {stale} stalled document(s)", requeued=stale)
+            llm = ingest_source.get(db.c)  # picks up a Control Plane change within a minute
+            n = run_once(db, ocr, llm)
+            _log("processed", f"processed {n} document(s)", processed=n, model=getattr(llm, "model", "unknown"))
+            beat(db, "rag-worker", llm, processed=n, poll_s=cfg.poll_interval_s)
+            if n:  # keep collection summaries fresh for the collection-stage pick
+                c = build_collections(db, llm)
+                _log("built", f"built {c} collection index(es)", collections=c)
+        except Exception as e:
+            if once:
+                raise
+            _log("worker_pass_failed", f"worker pass failed ({type(e).__name__}: {e}); retrying next interval", error=f"{type(e).__name__}: {e}")
         if once:
             return
         time.sleep(cfg.poll_interval_s)

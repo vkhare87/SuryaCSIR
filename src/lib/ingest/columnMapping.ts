@@ -78,6 +78,7 @@ export async function suggestMappingsViaAI(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ raw_headers: rawHeaders, target_fields: targetFields }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`Mapping suggestion failed (${res.status})`);
 

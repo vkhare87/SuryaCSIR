@@ -16,6 +16,8 @@ import { usePMS } from '../../contexts/PMSContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Card } from '../../components/ui/Cards';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
+import { ChartDataTableToggle } from '../../components/ui/ChartDataTableToggle';
 import { averageImpactFactor } from '../../lib/intelligence/impact';
 import type { Role } from '../../types';
 import type { ReportStatus } from '../../types/pms';
@@ -254,6 +256,8 @@ export function MasterAdminView() {
         </button>
       </div>
 
+      <InstituteSummaryStrip />
+
       {dataError && (
         <div className="rounded-lg border border-danger/30 bg-badge-danger-bg px-4 py-3 text-xs text-badge-danger-fg">
           Data load error: {dataError}
@@ -297,41 +301,53 @@ export function MasterAdminView() {
       {/* ── Charts ───────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">PMS Reports by Status</h2>
-            <p className="text-xs text-text-muted mt-1">Across the appraisal state machine</p>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={pmsByStatus} margin={{ top: 10, right: 16, left: -20, bottom: 0 }}>
-                <CartesianGrid stroke="#e8e6dc" vertical={false} />
-                <XAxis dataKey="label" stroke="#87867f" tickLine={false} axisLine={false} fontSize={11} />
-                <YAxis stroke="#87867f" tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ background: '#faf9f5', border: '1px solid #e8e6dc', borderRadius: 8 }} />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  {pmsByStatus.map((entry) => (<Cell key={entry.status} fill={entry.color} />))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartDataTableToggle
+            title="PMS Reports by Status"
+            columns={[
+              { key: 'label', label: 'Status' },
+              { key: 'count', label: 'Reports', align: 'right' },
+            ]}
+            rows={pmsByStatus.map((r) => ({ label: r.label, count: r.count }))}
+          >
+            <p className="text-xs text-text-muted">Across the appraisal state machine</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={pmsByStatus} margin={{ top: 10, right: 16, left: -20, bottom: 0 }}>
+                  <CartesianGrid stroke="#e8e6dc" vertical={false} />
+                  <XAxis dataKey="label" stroke="#87867f" tickLine={false} axisLine={false} fontSize={11} />
+                  <YAxis stroke="#87867f" tickLine={false} axisLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: '#faf9f5', border: '1px solid #e8e6dc', borderRadius: 8 }} />
+                  <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                    {pmsByStatus.map((entry) => (<Cell key={entry.status} fill={entry.color} />))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartDataTableToggle>
         </Card>
 
         <Card className="space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">Role Assignment Distribution</h2>
-            <p className="text-xs text-text-muted mt-1">Total role grants (composite roles counted per assignment)</p>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={roleDistribution} dataKey="count" nameKey="role" outerRadius={90} innerRadius={45}>
-                  {roleDistribution.map((_, i) => (<Cell key={i} fill={ROLE_PALETTE[i % ROLE_PALETTE.length]} />))}
-                </Pie>
-                <Tooltip contentStyle={{ background: '#faf9f5', border: '1px solid #e8e6dc', borderRadius: 8 }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartDataTableToggle
+            title="Role Assignment Distribution"
+            columns={[
+              { key: 'role', label: 'Role' },
+              { key: 'count', label: 'Assignments', align: 'right' },
+            ]}
+            rows={roleDistribution}
+          >
+            <p className="text-xs text-text-muted">Total role grants (composite roles counted per assignment)</p>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={roleDistribution} dataKey="count" nameKey="role" outerRadius={90} innerRadius={45}>
+                    {roleDistribution.map((_, i) => (<Cell key={i} fill={ROLE_PALETTE[i % ROLE_PALETTE.length]} />))}
+                  </Pie>
+                  <Tooltip contentStyle={{ background: '#faf9f5', border: '1px solid #e8e6dc', borderRadius: 8 }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartDataTableToggle>
         </Card>
       </div>
 

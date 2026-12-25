@@ -1,14 +1,16 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, Filter, Ticket as TicketIcon, AlertTriangle, CheckCircle2,
-  Clock, RotateCcw, Inbox, Plus, BarChart3,
+  Clock, RotateCcw, Inbox, Plus, BarChart3, Columns2, LayoutGrid,
 } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
+import { Button } from '../../components/ui/Button';
 import { CardSkeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { SplitQueueLayout } from '../../components/ui/SplitQueueLayout';
 import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { KpiTile } from '../../components/viz/KpiTile';
 import { MiniBar } from '../../components/viz/MiniBar';
@@ -40,15 +42,46 @@ const STATUS_VARIANT: Record<TicketStatus, 'info' | 'warning' | 'success' | 'neu
 };
 
 export default function TicketList() {
-  const { tickets, staff, isLoading, error } = useData();
+  const { tickets, staff, refreshSlice, isLoading, error } = useData();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<TicketStatus | 'All'>('All');
-  const [urgencyFilter, setUrgencyFilter] = useState<TicketUrgency | 'All'>('All');
-  const [categoryFilter, setCategoryFilter] = useState<TicketCategory | 'All'>('All');
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>('all');
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'split'>('grid');
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+
+  const rawStatus = searchParams.get('status');
+  const statusFilter: TicketStatus | 'All' =
+    rawStatus && (STATUS_SORT_ORDER as readonly string[]).includes(rawStatus)
+      ? (rawStatus as TicketStatus)
+      : 'All';
+  const rawUrgency = searchParams.get('urgency');
+  const urgencyFilter: TicketUrgency | 'All' =
+    rawUrgency && (URGENCY_SORT_ORDER as readonly string[]).includes(rawUrgency)
+      ? (rawUrgency as TicketUrgency)
+      : 'All';
+  const rawCat = searchParams.get('category');
+  const categoryFilter: TicketCategory | 'All' =
+    rawCat && CATEGORY_CONFIG.some((c) => c.value === rawCat)
+      ? (rawCat as TicketCategory)
+      : 'All';
+  const scopeFilter: 'all' | 'mine' = searchParams.get('scope') === 'mine' ? 'mine' : 'all';
+
+  const updateParam = useCallback((key: string, val: string, defaultVal: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (val === defaultVal) next.delete(key);
+      else next.set(key, val);
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const setStatusFilter = useCallback((v: TicketStatus | 'All') => updateParam('status', v, 'All'), [updateParam]);
+  const setUrgencyFilter = useCallback((v: TicketUrgency | 'All') => updateParam('urgency', v, 'All'), [updateParam]);
+  const setCategoryFilter = useCallback((v: TicketCategory | 'All') => updateParam('category', v, 'All'), [updateParam]);
+  const setScopeFilter = useCallback((v: 'all' | 'mine') => updateParam('scope', v, 'all'), [updateParam]);
+
   const { filter, clearFilter } = useChartFilter();
 
   const seesAll = user ? canViewAllTickets(user) : false;
@@ -116,11 +149,20 @@ export default function TicketList() {
 
   const clearFilters = () => {
     setSearchTerm('');
-    setStatusFilter('All');
-    setUrgencyFilter('All');
-    setCategoryFilter('All');
-    setScopeFilter('all');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('status');
+      next.delete('urgency');
+      next.delete('category');
+      next.delete('scope');
+      return next;
+    });
   };
+
+  const selectedTicket = useMemo(
+    () => filteredTickets.find((t) => t.id === selectedTicketId) ?? null,
+    [filteredTickets, selectedTicketId],
+  );
 
   return (
     <div className="space-y-6">
@@ -240,6 +282,28 @@ export default function TicketList() {
             </button>
           </div>
         )}
+        <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 ml-auto" role="group" aria-label="Ticket view layout">
+          <button
+            type="button"
+            aria-pressed={layoutMode === 'grid'}
+            onClick={() => setLayoutMode('grid')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              layoutMode === 'grid' ? 'bg-surface-hover text-terracotta' : 'text-text-muted hover:text-text'
+            }`}
+          >
+            <LayoutGrid size={14} aria-hidden="true" /> Grid
+          </button>
+          <button
+            type="button"
+            aria-pressed={layoutMode === 'split'}
+            onClick={() => setLayoutMode('split')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              layoutMode === 'split' ? 'bg-surface-hover text-terracotta' : 'text-text-muted hover:text-text'
+            }`}
+          >
+            <Columns2 size={14} aria-hidden="true" /> Split Queue
+          </button>
+        </div>
       </div>
 
       <Tabs defaultValue="table">
@@ -261,11 +325,18 @@ export default function TicketList() {
       )}
 
       {!isLoading && error && visibleTickets.length === 0 && (
-        <EmptyState
-          variant="error"
-          title="Couldn't load tickets"
-          description={error}
-        />
+        <div className="space-y-3">
+          <EmptyState
+            variant="error"
+            title="Couldn't load tickets"
+            description={error}
+          />
+          <div className="flex justify-center">
+            <Button variant="secondary" size="sm" onClick={() => void refreshSlice('tickets')}>
+              Retry
+            </Button>
+          </div>
+        </div>
       )}
 
       {!isLoading && !error && visibleTickets.length === 0 && (
@@ -286,7 +357,80 @@ export default function TicketList() {
         </div>
       )}
 
-      {!isLoading && filteredTickets.length > 0 && (
+      {!isLoading && filteredTickets.length > 0 && layoutMode === 'split' && (
+        <SplitQueueLayout
+          list={
+            <div className="divide-y divide-border border border-border rounded-2xl bg-surface max-h-[70vh] overflow-y-auto">
+              {filteredTickets.map((t) => {
+                const urgency = URGENCY_COLORS[t.urgency];
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedTicketId(t.id)}
+                    className={`w-full text-left px-4 py-3 space-y-1 transition-colors hover:bg-surface-hover ${
+                      selectedTicket?.id === t.id
+                        ? 'bg-surface-hover border-l-2 border-terracotta font-medium'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-text-muted">{t.token}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${urgency.bg} ${urgency.text}`}>
+                        {urgency.label}
+                      </span>
+                    </div>
+                    <div className="text-sm text-text line-clamp-1">{t.subject}</div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
+                      <Badge variant={STATUS_VARIANT[t.status]}>{t.status}</Badge>
+                      <span>{CATEGORY_CONFIG.find((c) => c.value === t.category)?.label ?? t.category}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          }
+          detail={
+            selectedTicket ? (
+              <Card className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-mono text-xs text-text-muted">{selectedTicket.token}</div>
+                    <h2 className="text-lg font-serif font-medium text-text mt-0.5">{selectedTicket.subject}</h2>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant={STATUS_VARIANT[selectedTicket.status]}>{selectedTicket.status}</Badge>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs border-y border-border py-3">
+                  <div>
+                    <span className="block text-text-muted">From</span>
+                    <span className="font-medium text-text">{staffById.get(selectedTicket.submitted_by) ?? selectedTicket.submitted_by}</span>
+                  </div>
+                  <div>
+                    <span className="block text-text-muted">Assignee</span>
+                    <span className="font-medium text-text">{selectedTicket.assigned_to ? (staffById.get(selectedTicket.assigned_to) ?? selectedTicket.assigned_to) : 'Unassigned'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-text-muted">Created</span>
+                    <span className="font-medium text-text">{new Date(selectedTicket.created_at).toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+                <p className="text-sm text-text-muted whitespace-pre-wrap">{selectedTicket.description}</p>
+                <Button onClick={() => navigate(`/helpdesk/${selectedTicket.id}`)}>
+                  Open Full Thread
+                </Button>
+              </Card>
+            ) : (
+              <Card className="p-8 text-center text-sm text-text-muted">
+                Select a ticket from the queue to inspect its details and open the resolution thread.
+              </Card>
+            )
+          }
+        />
+      )}
+
+      {!isLoading && filteredTickets.length > 0 && layoutMode === 'grid' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredTickets.map((t) => {
             const urgency = URGENCY_COLORS[t.urgency];
@@ -298,7 +442,7 @@ export default function TicketList() {
                 onClick={() => navigate(`/helpdesk/${t.id}`)}
                 className="text-left"
               >
-                <Card className="h-full hover:shadow-[0px_0px_0px_1px_#c96442] transition-shadow">
+                <Card className="h-full hover:border-terracotta transition-colors">
                   <div className="flex flex-col h-full gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-xs font-mono text-text-muted">{t.token}</span>

@@ -8,6 +8,7 @@ import {
   type AskAnswer, type AskEntity, type AskEntityType,
 } from '../lib/ask/client';
 import { citationHref } from '../lib/ask/citations';
+import { openDocumentUrl } from '../lib/documents/registry';
 import { friendlyError } from '../lib/errors';
 
 interface DrawerTurn {
@@ -114,9 +115,8 @@ export default function AskSuryaDrawer() {
   }
 
   async function openCitation(c: AskAnswer['citations'][number]) {
-    const url = await citationHref(c);
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    else setError('Source document is unavailable.');
+    const ok = await openDocumentUrl(() => citationHref(c));
+    if (!ok) setError('Source document is unavailable.');
   }
 
   async function rate(index: number, value: 1 | -1) {

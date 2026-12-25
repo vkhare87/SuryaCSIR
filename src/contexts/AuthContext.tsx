@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { UserAccount, Role } from '../types';
 import { supabase } from '../utils/supabaseClient';
@@ -16,7 +16,7 @@ interface AuthContextType {
   mustChangePassword: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string; otpSent?: boolean }>;
   logout: () => Promise<void>;
-  clearMustChangePassword: () => Promise<void>;
+  clearMustChangePassword: () => Promise<{ error?: string }>;
   setActiveRole: (role: Role) => Promise<void>;
   isLoading: boolean;
   hasPermission: (allowedRoles: Role[]) => boolean;
@@ -31,13 +31,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [user, setUser] = useState<UserAccount | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const activeUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeUserIdRef.current = user?.id ?? null;
+  }, [user]);
 
   const resolveUserRoles = useCallback(async (authUser: SupabaseUser): Promise<boolean> => {
     if (!supabase) return false;
 
     // Fetch roles and per-user profile concurrently. ORDER BY is load-bearing:
     // roles[0] is the fallback active role.
-    const [{ data: roleRows, error: rolesError }, { data: profile }] = await Promise.all([
+    const [{ data: roleRows, error: rolesError }, { data: profile, error: profileError }] = await Promise.all([
       supabase
         .from('user_roles')
         .select('role, division_code')
@@ -51,6 +55,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
 
     if (rolesError || !roleRows || roleRows.length === 0) {
+      await supabase.auth.signOut();
+      setUser(null);
+      return false;
+    }
+
+    // Fail closed if user_profiles failed to load (network/RLS error) rather
+    // than defaulting mustChangePassword to false and bypassing rotation.
+    if (profileError && profileError.code !== 'PGRST116') {
+      console.error('[auth] user_profiles load failed — signing out', profileError);
       await supabase.auth.signOut();
       setUser(null);
       return false;
@@ -142,6 +155,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // the flag had already been cleared and bouncing the user back to
         // the form. Skip it; TOKEN_REFRESHED is likewise a no-op for roles.
         if (event === 'INITIAL_SESSION' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') return;
+        // Re-authentication of the already-active user (e.g. ChangePassword
+        // verifying the current password via signInWithPassword) emits SIGNED_IN.
+        // Re-resolving roles here races clearMustChangePassword() and can bounce
+        // the user back into /change-password.
+        if (event === 'SIGNED_IN' && session.user && activeUserIdRef.current === session.user.id) return;
         // Deferred: gotrue holds its internal auth lock while it awaits this
         // callback, and resolveUserRoles' queries need that lock for the
         // access token — awaiting them here froze reloads on the loading screen.
@@ -211,23 +229,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // must_change_password is no longer in the caller's column grant on
   // user_profiles (20260725000001) — clearing it goes through the RPC, and
   // only after the password actually changed. See ChangePassword.tsx.
-  const clearMustChangePassword = useCallback(async () => {
-    if (!supabase || !user) return;
+  const clearMustChangePassword = useCallback(async (): Promise<{ error?: string }> => {
+    if (!supabase || !user) return { error: 'Not connected to database.' };
     const { error } = await supabase.rpc('clear_must_change_password');
     if (error) {
       console.error('Failed to clear password-rotation flag:', error);
-      return;
+      return { error: error.message || 'Could not update password-rotation status. Please try again.' };
     }
     setUser((prev) => prev ? { ...prev, mustChangePassword: false } : prev);
+    return {};
   }, [user]);
 
   const setActiveRole = useCallback(async (role: Role) => {
     if (!user || !user.roles.includes(role)) return;
     const previousRole = user.activeRole;
+    const previousDivision = user.divisionCode;
 
     // Optimistic: switch immediately so nav/route guards see the new role
-    // without waiting on the network. Division code refreshes once fetched.
-    setUser((prev) => prev ? { ...prev, activeRole: role } : prev);
+    // without waiting on the network. Clear divisionCode until fetched so
+    // consumers never observe a mismatched role/division pair.
+    setUser((prev) => prev ? { ...prev, activeRole: role, divisionCode: null } : prev);
 
     if (!supabase) return;
 
@@ -240,13 +261,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // no signal — roll the optimistic switch back instead.
       if (persistError) {
         console.error('Failed to persist active role:', persistError);
-        setUser((prev) => (prev && prev.activeRole === role ? { ...prev, activeRole: previousRole } : prev));
+        setUser((prev) => (prev && prev.activeRole === role ? { ...prev, activeRole: previousRole, divisionCode: previousDivision } : prev));
         return;
       }
       setUser((prev) => (prev && prev.activeRole === role ? { ...prev, divisionCode: data?.division_code ?? null } : prev));
     } catch (err) {
       console.error('Failed to persist active role:', err);
-      setUser((prev) => (prev && prev.activeRole === role ? { ...prev, activeRole: previousRole } : prev));
+      setUser((prev) => (prev && prev.activeRole === role ? { ...prev, activeRole: previousRole, divisionCode: previousDivision } : prev));
     }
   }, [user]);
 

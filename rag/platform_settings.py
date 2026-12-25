@@ -10,6 +10,7 @@ Make a key once with:
     python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 """
 
+import ipaddress
 import os
 import threading
 import time
@@ -66,6 +67,29 @@ def key_allowed(provider: str, url: str) -> bool:
     return (u.hostname or "").lower() in allowed
 
 
+_INTERNAL_HOSTS = frozenset({"db", "auth", "rest", "storage", "web", "metadata.google.internal"})
+
+
+def _validate_base_url(url: str) -> None:
+    u = urlsplit(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError("base URL must be http(s) with a valid host")
+    if u.username or u.password:
+        raise ValueError("base URL must not contain credentials")
+    host = u.hostname.lower()
+    allowed = {h.strip().lower() for h in os.environ.get("SURYA_LLM_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    if host in allowed:
+        return
+    if host in _INTERNAL_HOSTS:
+        raise ValueError("base URL host is restricted")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return
+    if ip.is_link_local or ip.is_unspecified or ip.is_multicast:
+        raise ValueError("base URL IP range is restricted")
+
+
 def llm_from_config(cfg: dict | None):
     """The model a platform_llm_config() row describes, or None when nothing is set.
     A key that cannot be decrypted (rotated SURYA_SECRETS_KEY) raises InvalidToken."""
@@ -74,8 +98,7 @@ def llm_from_config(cfg: dict | None):
     provider = (cfg.get("provider") or "").strip().lower()
     url, model = resolve_endpoint("" if provider == "custom" else provider,
                                   (cfg.get("base_url") or "").strip(), (cfg.get("model") or "").strip())
-    if urlsplit(url).scheme not in ("http", "https"):
-        raise ValueError("base URL must be http(s)")
+    _validate_base_url(url)
     cipher = cfg.get("api_key_ciphertext")
     key = decrypt(cipher) if cipher else ""
     if key and not key_allowed(provider, url):

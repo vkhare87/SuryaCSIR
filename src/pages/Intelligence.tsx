@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
 import { useData } from '../contexts/DataContext';
 import { commercialisationSummary } from '../lib/intelligence/commercialisation';
 import { emergingThemes } from '../lib/intelligence/themes';
@@ -8,10 +8,11 @@ import { useToast } from '../contexts/ToastContext';
 import { Card, Badge, StatCard } from '../components/ui/Cards';
 import { DataTable } from '../components/ui/DataTable';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { supabase } from '../utils/supabaseClient';
+import { useUrlTab } from '../utils/useUrlTab';
 import type { ScientificOutput, IPIntelligence } from '../types';
+import type { PubFormState, IPFormState } from '../components/intelligence/IntelligenceModals';
 import {
   BarChart3,
   FileText,
@@ -22,14 +23,16 @@ import {
   ExternalLink,
   Award,
   Plus,
-  Trash2,
 } from 'lucide-react';
 import { friendlyError } from '../lib/errors';
+
+const IntelligenceModals = lazy(() => import('../components/intelligence/IntelligenceModals'));
+const INTELLIGENCE_TABS = ['publications', 'ipr'] as const;
 
 export default function Intelligence() {
   const { scientificOutputs, ipIntelligence, projects, techTransfers, refreshSlice, isLoading, error } = useData();
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState<'publications' | 'ipr'>('publications');
+  const [activeTab, setActiveTab] = useUrlTab(INTELLIGENCE_TABS);
   const [searchTerm, setSearchTerm] = useState('');
 
   const commercial = useMemo(
@@ -50,7 +53,7 @@ export default function Intelligence() {
   const [isSaving, setIsSaving] = useState(false);
 
   // Publication form state
-  const [pubForm, setPubForm] = useState({
+  const [pubForm, setPubForm] = useState<PubFormState>({
     title: '',
     authors: '',
     journal: '',
@@ -62,10 +65,10 @@ export default function Intelligence() {
   });
 
   // IP form state
-  const [ipForm, setIPForm] = useState({
+  const [ipForm, setIPForm] = useState<IPFormState>({
     title: '',
-    type: 'Patent' as string,
-    status: 'Filed' as string,
+    type: 'Patent',
+    status: 'Filed',
     filingDate: '',
     grantDate: '',
     inventors: '',
@@ -94,7 +97,7 @@ export default function Intelligence() {
   // Publication CRUD handlers
   // -------------------------------------------------------------------------
 
-  const handlePubSave = async (e: React.FormEvent) => {
+  const handlePubSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     setIsSaving(true);
@@ -129,7 +132,13 @@ export default function Intelligence() {
   const handlePubDelete = async () => {
     if (!supabase || !selectedPub) return;
     setIsSaving(true);
-    await supabase.from('scientific_outputs').delete().eq('id', selectedPub.id);
+    const { error: delErr } = await supabase.from('scientific_outputs').delete().eq('id', selectedPub.id);
+    if (delErr) {
+      toast.push(`Delete failed: ${friendlyError(delErr)}`, 'error');
+      setIsSaving(false);
+      return;
+    }
+    toast.push('Publication deleted', 'success');
     await refreshSlice('outputs');
     setPubModalMode(null);
     setDeleteConfirm(false);
@@ -140,7 +149,7 @@ export default function Intelligence() {
   // IP CRUD handlers
   // -------------------------------------------------------------------------
 
-  const handleIPSave = async (e: React.FormEvent) => {
+  const handleIPSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     setIsSaving(true);
@@ -174,7 +183,13 @@ export default function Intelligence() {
   const handleIPDelete = async () => {
     if (!supabase || !selectedIP) return;
     setIsSaving(true);
-    await supabase.from('ip_intelligence').delete().eq('id', selectedIP.id);
+    const { error: delErr } = await supabase.from('ip_intelligence').delete().eq('id', selectedIP.id);
+    if (delErr) {
+      toast.push(`Delete failed: ${friendlyError(delErr)}`, 'error');
+      setIsSaving(false);
+      return;
+    }
+    toast.push('IP record deleted', 'success');
     await refreshSlice('outputs');
     setIPModalMode(null);
     setDeleteConfirm(false);
@@ -261,13 +276,6 @@ export default function Intelligence() {
       className: 'text-sm text-text-muted font-mono',
     },
   ];
-
-  // -------------------------------------------------------------------------
-  // Shared input style
-  // -------------------------------------------------------------------------
-
-  const inputCls =
-    'w-full px-3 py-2 bg-surface-hover border border-border rounded-lg text-sm text-text outline-none focus:ring-2 focus:ring-terracotta focus:border-terracotta';
 
   // -------------------------------------------------------------------------
   // Render
@@ -476,300 +484,27 @@ export default function Intelligence() {
         </div>
       </Card>
 
-      {/* -------------------------------------------------------------------- */}
-      {/* Publication Modal (Add / Edit)                                        */}
-      {/* -------------------------------------------------------------------- */}
-      <Modal
-        isOpen={pubModalMode !== null}
-        onClose={() => setPubModalMode(null)}
-        title={pubModalMode === 'add' ? 'Add Publication' : 'Edit Publication'}
-      >
-        <form onSubmit={handlePubSave} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">Title *</label>
-            <input
-              required
-              value={pubForm.title}
-              onChange={(e) => setPubForm({ ...pubForm, title: e.target.value })}
-              className={inputCls}
-              placeholder="Publication title"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">
-              Authors * (comma-separated)
-            </label>
-            <input
-              required
-              value={pubForm.authors}
-              onChange={(e) => setPubForm({ ...pubForm, authors: e.target.value })}
-              className={inputCls}
-              placeholder="Author One, Author Two"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Journal *</label>
-              <input
-                required
-                value={pubForm.journal}
-                onChange={(e) => setPubForm({ ...pubForm, journal: e.target.value })}
-                className={inputCls}
-                placeholder="Journal name"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Year *</label>
-              <input
-                required
-                type="number"
-                value={pubForm.year}
-                onChange={(e) => setPubForm({ ...pubForm, year: e.target.value })}
-                className={inputCls}
-                placeholder="2024"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">DOI</label>
-            <input
-              value={pubForm.doi}
-              onChange={(e) => setPubForm({ ...pubForm, doi: e.target.value })}
-              className={inputCls}
-              placeholder="10.xxxx/xxxxx"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">
-                Impact Factor
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={pubForm.impactFactor}
-                onChange={(e) => setPubForm({ ...pubForm, impactFactor: e.target.value })}
-                className={inputCls}
-                placeholder="0.00"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Citations</label>
-              <input
-                type="number"
-                value={pubForm.citationCount}
-                onChange={(e) => setPubForm({ ...pubForm, citationCount: e.target.value })}
-                className={inputCls}
-                placeholder="0"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">
-              Division Code *
-            </label>
-            <input
-              required
-              value={pubForm.divisionCode}
-              onChange={(e) => setPubForm({ ...pubForm, divisionCode: e.target.value })}
-              className={inputCls}
-              placeholder="DIV-001"
-            />
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <Button type="submit" variant="primary" disabled={isSaving}>
-              {isSaving ? 'Saving...' : pubModalMode === 'add' ? 'Add Publication' : 'Save Changes'}
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setPubModalMode(null)}>
-              Cancel
-            </Button>
-          </div>
-
-          {/* Delete section inside Edit modal */}
-          {pubModalMode === 'edit' && (
-            <div className="border-t border-border pt-4 mt-2">
-              {!deleteConfirm ? (
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => setDeleteConfirm(true)}
-                  disabled={isSaving}
-                >
-                  <Trash2 size={14} className="mr-1" />
-                  Delete Publication
-                </Button>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-danger">Are you sure?</span>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={handlePubDelete}
-                    disabled={isSaving}
-                  >
-                    Yes, Delete
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setDeleteConfirm(false)}
-                    disabled={isSaving}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </form>
-      </Modal>
-
-      {/* -------------------------------------------------------------------- */}
-      {/* IP Intelligence Modal (Add / Edit)                                    */}
-      {/* -------------------------------------------------------------------- */}
-      <Modal
-        isOpen={ipModalMode !== null}
-        onClose={() => setIPModalMode(null)}
-        title={ipModalMode === 'add' ? 'Add IP Asset' : 'Edit IP Asset'}
-      >
-        <form onSubmit={handleIPSave} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">Title *</label>
-            <input
-              required
-              value={ipForm.title}
-              onChange={(e) => setIPForm({ ...ipForm, title: e.target.value })}
-              className={inputCls}
-              placeholder="IP title"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Type *</label>
-              <select
-                required
-                value={ipForm.type}
-                onChange={(e) => setIPForm({ ...ipForm, type: e.target.value })}
-                className={inputCls}
-              >
-                <option value="Patent">Patent</option>
-                <option value="Copyright">Copyright</option>
-                <option value="Design">Design</option>
-                <option value="Trademark">Trademark</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Status *</label>
-              <select
-                required
-                value={ipForm.status}
-                onChange={(e) => setIPForm({ ...ipForm, status: e.target.value })}
-                className={inputCls}
-              >
-                <option value="Filed">Filed</option>
-                <option value="Published">Published</option>
-                <option value="Granted">Granted</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">
-                Filing Date *
-              </label>
-              <input
-                required
-                type="date"
-                value={ipForm.filingDate}
-                onChange={(e) => setIPForm({ ...ipForm, filingDate: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">
-                Grant Date
-              </label>
-              <input
-                type="date"
-                value={ipForm.grantDate}
-                onChange={(e) => setIPForm({ ...ipForm, grantDate: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">
-              Inventors * (comma-separated)
-            </label>
-            <input
-              required
-              value={ipForm.inventors}
-              onChange={(e) => setIPForm({ ...ipForm, inventors: e.target.value })}
-              className={inputCls}
-              placeholder="Inventor One, Inventor Two"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">
-              Division Code *
-            </label>
-            <input
-              required
-              value={ipForm.divisionCode}
-              onChange={(e) => setIPForm({ ...ipForm, divisionCode: e.target.value })}
-              className={inputCls}
-              placeholder="DIV-001"
-            />
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <Button type="submit" variant="primary" disabled={isSaving}>
-              {isSaving ? 'Saving...' : ipModalMode === 'add' ? 'Add IP Asset' : 'Save Changes'}
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setIPModalMode(null)}>
-              Cancel
-            </Button>
-          </div>
-
-          {/* Delete section inside Edit modal */}
-          {ipModalMode === 'edit' && (
-            <div className="border-t border-border pt-4 mt-2">
-              {!deleteConfirm ? (
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => setDeleteConfirm(true)}
-                  disabled={isSaving}
-                >
-                  <Trash2 size={14} className="mr-1" />
-                  Delete IP Asset
-                </Button>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-danger">Are you sure?</span>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={handleIPDelete}
-                    disabled={isSaving}
-                  >
-                    Yes, Delete
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setDeleteConfirm(false)}
-                    disabled={isSaving}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </form>
-      </Modal>
+      {(pubModalMode !== null || ipModalMode !== null) && (
+        <Suspense fallback={null}>
+          <IntelligenceModals
+            pubModalMode={pubModalMode}
+            onClosePub={() => setPubModalMode(null)}
+            pubForm={pubForm}
+            setPubForm={setPubForm}
+            onSavePub={handlePubSave}
+            onDeletePub={handlePubDelete}
+            ipModalMode={ipModalMode}
+            onCloseIP={() => setIPModalMode(null)}
+            ipForm={ipForm}
+            setIPForm={setIPForm}
+            onSaveIP={handleIPSave}
+            onDeleteIP={handleIPDelete}
+            deleteConfirm={deleteConfirm}
+            setDeleteConfirm={setDeleteConfirm}
+            isSaving={isSaving}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

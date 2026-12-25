@@ -26,7 +26,7 @@ const inputCls = 'w-full px-3 py-2 bg-surface-hover border border-border rounded
  */
 export function mayActOn(user: UserAccount, p: Proposal, kind: ReviewStepKind | 'SANCTION', schemeLeaderId: string | null): boolean {
   if (p.piUserId === user.id || p.createdBy === user.id) return false;
-  const has = (r: string) => user.roles.includes(r as UserAccount['roles'][number]);
+  const has = (r: string) => user.activeRole === r;
   if (has('MasterAdmin')) return true;
   switch (kind) {
     case 'PME_VETTING': return has('PME');

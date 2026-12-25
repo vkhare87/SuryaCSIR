@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Cards';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { pmeDeskItems } from '../../lib/projects/pmeDesk';
 import { complianceCounts, cpdHalfYearly, loadPortfolio, milestonesAwaitingPme, myChangeSteps, myClosureItems } from '../../lib/projects/projectFileApi';
@@ -115,6 +116,8 @@ export function PMEView() {
         <KpiCard to="/proposals" label="Proposals in Process" value={inReview} icon={<FileText size={18} />} sublabel="Submitted, not yet a project" />
         <KpiCard label="Waiting on PME" value={queue.reduce((n, i) => n + i.count, 0)} icon={<ClipboardCheck size={18} />} sublabel="Items in the queue below" />
       </div>
+
+      <InstituteSummaryStrip />
 
       <CpdReportCard />
 

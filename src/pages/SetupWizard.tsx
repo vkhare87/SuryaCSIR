@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 export default function SetupWizard() {
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
+  const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   if (isProvisioned()) {
@@ -15,12 +16,26 @@ export default function SetupWizard() {
 
   const handleProvision = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    const trimmedUrl = url.trim();
+    const trimmedKey = key.trim();
+    try {
+      const parsed = new URL(trimmedUrl);
+      const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+        setError('Project URL must use https:// (or http://localhost for local development).');
+        return;
+      }
+    } catch {
+      setError('Enter a valid Supabase Project URL.');
+      return;
+    }
+    if (!trimmedKey) {
+      setError('Enter the Supabase anon key.');
+      return;
+    }
     setIsLoading(true);
-    // In a real app we'd try to connect first. Here we assume valid input.
-    setTimeout(() => {
-      provisionDatabase(url, key);
-      setIsLoading(false);
-    }, 1000);
+    provisionDatabase(trimmedUrl, trimmedKey);
   };
 
   return (
@@ -47,7 +62,22 @@ export default function SetupWizard() {
           </p>
         </div>
 
+        {import.meta.env.PROD ? (
+          <div className="bg-badge-danger-bg text-badge-danger-fg p-4 rounded-lg text-sm border border-border">
+            <p className="font-medium mb-1">Production environment not configured</p>
+            <p>
+              This production bundle was built without <code>VITE_SUPABASE_URL</code> and{' '}
+              <code>VITE_SUPABASE_ANON_KEY</code>. Runtime provisioning is disabled in production builds.
+              Rebuild and redeploy with those environment variables configured.
+            </p>
+          </div>
+        ) : (
         <form onSubmit={handleProvision} className="space-y-4">
+          {error && (
+            <div className="bg-badge-danger-bg text-badge-danger-fg p-3 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-text mb-1">
               Project URL
@@ -86,6 +116,7 @@ export default function SetupWizard() {
             </Button>
           </div>
         </form>
+        )}
       </Card>
     </div>
   );

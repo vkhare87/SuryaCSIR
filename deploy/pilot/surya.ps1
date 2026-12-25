@@ -106,7 +106,7 @@ function Invoke-AuthAdmin([string]$method, [string]$path, [hashtable]$body) {
 }
 
 function Get-UserId([string]$email) {
-    $id = Psql -tA -c "select id from auth.users where lower(email) = lower('$email')"
+    $id = Psql -tA -v "email=$email" -c "select id from auth.users where lower(email) = lower(:'email')"
     if (-not $id) { Fail "no account with e-mail $email" }
     "$id".Trim()
 }
@@ -124,8 +124,8 @@ function Add-SuryaUser([string]$email, [string]$role) {
     $pw = New-TempPassword
     $u = Invoke-AuthAdmin POST /admin/users @{ email = $email; password = $pw; email_confirm = $true }
     # The on_auth_user_created trigger already made the DefaultUser role + profile rows.
-    Psql -c "insert into public.user_roles (user_id, role) values ('$($u.id)', '$role') on conflict do nothing;
-             update public.user_profiles set active_role = '$role', must_change_password = true where user_id = '$($u.id)';" | Out-Null
+    Psql -v "uid=$($u.id)" -v "role=$role" -c "insert into public.user_roles (user_id, role) values (:'uid'::uuid, :'role') on conflict do nothing;
+             update public.user_profiles set active_role = :'role', must_change_password = true where user_id = :'uid'::uuid;" | Out-Null
     Write-Host "Account made with role $role."
     Show-Password $email $pw
 }
@@ -199,6 +199,22 @@ function Install {
     Write-Host 'The first visit shows a certificate warning. Choose Advanced > Continue. See deploy\pilot\README.md.'
 }
 
+function Protect-EnvBackup([string]$src, [string]$dest) {
+    Add-Type -AssemblyName System.Security
+    $raw = [IO.File]::ReadAllBytes($src)
+    $enc = [Security.Cryptography.ProtectedData]::Protect($raw, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [IO.File]::WriteAllBytes($dest, $enc)
+    Protect-Path $dest
+}
+
+function Unprotect-EnvBackup([string]$src, [string]$dest) {
+    Add-Type -AssemblyName System.Security
+    $enc = [IO.File]::ReadAllBytes($src)
+    $raw = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [IO.File]::WriteAllBytes($dest, $raw)
+    Protect-Path $dest
+}
+
 function Backup {
     $dir = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'backups')
     Protect-Path $dir.FullName
@@ -210,7 +226,7 @@ function Backup {
             docker run --rm -v "surya_${v}:/v:ro" -v "$($dir.FullName):/b" alpine tar czf "/b/$v-$stamp.tgz" -C /v .
             if ($LASTEXITCODE -ne 0) { Fail "backup of $v failed" }
         }
-        Copy-Item $EnvFile (Join-Path $dir "env-$stamp.txt")
+        Protect-EnvBackup $EnvFile (Join-Path $dir "env-$stamp.dpapi")
     }
     finally { Dc start }
     Write-Host "Saved to $($dir.FullName). Copy this folder to another disk too." -ForegroundColor Green
@@ -229,7 +245,16 @@ function Restore([string]$stamp) {
         if ($LASTEXITCODE -ne 0) { Fail "restore of $v failed" }
     }
     # The database keeps the passwords and keys it was made with, so the secrets must match.
-    Copy-Item (Join-Path $dir "env-$stamp.txt") $EnvFile -Force
+    $dpapi = Join-Path $dir "env-$stamp.dpapi"
+    $legacy = Join-Path $dir "env-$stamp.txt"
+    if (Test-Path $dpapi) {
+        Unprotect-EnvBackup $dpapi $EnvFile
+    } elseif (Test-Path $legacy) {
+        Copy-Item $legacy $EnvFile -Force
+        Protect-Path $EnvFile
+    } else {
+        Fail "missing encrypted env backup for stamp $stamp"
+    }
     Dc up -d --build --wait
     Write-Host "Backup $stamp is back." -ForegroundColor Green
 }
@@ -246,7 +271,7 @@ switch ($Command) {
         $id = Get-UserId $Arg1
         $pw = New-TempPassword
         Invoke-AuthAdmin PUT "/admin/users/$id" @{ password = $pw } | Out-Null
-        Psql -c "update public.user_profiles set must_change_password = true where user_id = '$id'" | Out-Null
+        Psql -v "uid=$id" -c "update public.user_profiles set must_change_password = true where user_id = :'uid'::uuid" | Out-Null
         Show-Password $Arg1 $pw
     }
     'backup' { Backup }

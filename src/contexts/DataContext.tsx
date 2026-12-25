@@ -86,7 +86,7 @@ function scopeData<T extends { Division?: string }>(
   role: Role | null,
   divisionCode: string | null
 ): T[] {
-  if ((role === 'DivisionHead' || role === 'Technician') && divisionCode) {
+  if ((role === 'DivisionHead' || role === 'HOD' || role === 'Technician') && divisionCode) {
     return items.filter(item => item.Division === divisionCode);
   }
   return items;
@@ -97,7 +97,7 @@ function scopeProjects(
   role: Role | null,
   divisionCode: string | null
 ): ProjectInfo[] {
-  if ((role === 'DivisionHead' || role === 'Technician') && divisionCode) {
+  if ((role === 'DivisionHead' || role === 'HOD' || role === 'Technician') && divisionCode) {
     return items.filter(item => item.DivisionCode === divisionCode);
   }
   return items;
@@ -369,9 +369,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         // and drop rows.
         fetchAll(supabase.from('divisions').select('*').order('divCode')),
         fetchAll(supabase.from('staff').select('*').order('ID')),
-        fetchAll(supabase.from('projects').select('*').order('ProjectNo')),
-        fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
-        loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name')) : skipped,
+        fetchAll(supabase.from('projects').select('*').order('ProjectNo').order('ProjectID')),
+        fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName').order('id')),
+        loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name').order('id')) : skipped,
         // Strength comes from the post register (division_strength, 20261113000001),
         // never the two integers kept on divisions: every page reads these fields.
         strengthCall,
@@ -435,6 +435,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       checkTable('staff', staffRes);
       checkTable('projects', projRes);
       checkTable('project_staff', psRes);
+      checkTable('division_strength', strengthRes);
       checkTable('phd_students', phdRes);
       checkTable('equipment', equipRes);
       checkTable('labs', labsRes);
@@ -627,13 +628,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const [divRes, staffRes, csRes, strengthRes] = await Promise.all([
           fetchAll(supabase.from('divisions').select('*').order('divCode')),
           fetchAll(supabase.from('staff').select('*').order('ID')),
-          loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name')) : Promise.resolve({ data: null, error: null }),
+          loadContracts ? fetchAll(supabase.from('contract_staff').select('*').order('Name').order('id')) : Promise.resolve({ data: null, error: null }),
           supabase.from('division_strength').select('*').order('division_code'),
         ]);
         if (!isCurrent()) return;
         if (divRes.error) throw divRes.error;
         if (staffRes.error) throw staffRes.error;
         if (csRes.error) throw csRes.error;
+        if (strengthRes.error) throw strengthRes.error;
         primeDivisionStrength((strengthRes.data as DivisionStrength[] | null) ?? []);
         if (divRes.data) setDivisions(withStrength(divRes.data.map(mapDivisionRow), strengthRes.data));
         if (staffRes.data) setRawStaff(staffRes.data.map(mapStaffRow));
@@ -642,8 +644,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       if (slice === 'projects') {
         const [projRes, psRes] = await Promise.all([
-          fetchAll(supabase.from('projects').select('*').order('ProjectNo')),
-          fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName')),
+          fetchAll(supabase.from('projects').select('*').order('ProjectNo').order('ProjectID')),
+          fetchAll(supabase.from('project_staff').select('*').order('ProjectNo').order('StaffName').order('id')),
         ]);
         if (!isCurrent()) return;
         if (projRes.error) throw projRes.error;

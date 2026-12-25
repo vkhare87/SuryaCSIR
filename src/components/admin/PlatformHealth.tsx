@@ -97,9 +97,26 @@ export function PlatformHealth() {
 
   const worker = beatTile(beats.find(b => b.service === 'rag-worker'), 'rag-worker');
   const briefs = beatTile(beats.find(b => b.service === 'rag-briefs'), 'rag-briefs');
+  const alerts: string[] = [];
+  if (worker.tone === 'warn') alerts.push(`Document worker alert: ${worker.value}`);
+  if (ragUrl && rag && !rag.ok) alerts.push(`Ask SURYA AI service unreachable: ${rag.why}`);
+  if (health && health.tables_without_rls.length > 0) {
+    alerts.push(`Row-Level Security disabled on ${health.tables_without_rls.length} table(s): ${health.tables_without_rls.join(', ')}`);
+  }
 
   return (
     <div className="space-y-6">
+      {alerts.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-badge-danger-bg px-4 py-3 text-xs text-badge-danger-fg space-y-1"
+        >
+          <div className="font-semibold uppercase tracking-wide">Operational Alerts</div>
+          <ul className="list-disc pl-4 space-y-0.5">
+            {alerts.map((msg) => <li key={msg}>{msg}</li>)}
+          </ul>
+        </div>
+      )}
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-text-muted uppercase tracking-wide">Environment</h2>

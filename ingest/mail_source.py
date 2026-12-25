@@ -1,4 +1,5 @@
 import email
+import email.policy
 import imaplib
 import ssl
 from contextlib import contextmanager
@@ -32,17 +33,23 @@ class Mailbox:
         self._conn = conn
 
     def unseen_messages(self) -> Iterator[MailMessage]:
-        status, data = self._conn.search(None, "UNSEEN")
-        if status != "OK":
+        status, data = self._conn.uid("SEARCH", None, "UNSEEN")
+        if status != "OK" or not data or not data[0]:
             return
         for uid in data[0].split():
             # BODY.PEEK[] fetches RFC822 bytes without implicitly setting \Seen
             # on the IMAP server; mark_seen() acknowledges only after every
             # attachment has landed cleanly in Storage/DB.
-            status, msg_data = self._conn.fetch(uid, "(BODY.PEEK[])")
-            if status != "OK" or not msg_data or not msg_data[0]:
+            status, msg_data = self._conn.uid("FETCH", uid, "(BODY.PEEK[])")
+            if status != "OK" or not msg_data:
                 continue
-            msg = email.message_from_bytes(msg_data[0][1])
+            raw_bytes = next(
+                (item[1] for item in msg_data if isinstance(item, tuple) and len(item) >= 2 and isinstance(item[1], (bytes, bytearray))),
+                None,
+            )
+            if raw_bytes is None:
+                continue
+            msg = email.message_from_bytes(bytes(raw_bytes), policy=email.policy.default)
             sender = parseaddr(msg.get("From", ""))[1].lower()
 
             attachments = []
@@ -60,7 +67,7 @@ class Mailbox:
         """Retire a message. Call only once it needs no further attempt —
         either everything landed, or it was rejected on purpose (an unmapped
         sender stays rejected, so re-reading it every poll is pure waste)."""
-        self._conn.store(uid, "+FLAGS", "\\Seen")
+        self._conn.uid("STORE", uid, "+FLAGS", "(\\Seen)")
 
 
 @contextmanager

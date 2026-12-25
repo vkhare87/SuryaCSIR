@@ -43,37 +43,44 @@ export default function ChangePassword() {
     }
 
     setIsLoading(true);
+    try {
+      // Step 1: re-authenticate. Previously skipped whenever the field was
+      // left blank, which turned any hijacked session into a permanent
+      // account takeover. Users who genuinely have no password (magic-link
+      // first login) set one via the recovery link, not this form.
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (signInError) {
+        setError('Current password is incorrect.');
+        return;
+      }
 
-    // Step 1: re-authenticate. Previously skipped whenever the field was
-    // left blank, which turned any hijacked session into a permanent
-    // account takeover. Users who genuinely have no password (magic-link
-    // first login) set one via the recovery link, not this form.
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: user.email,
-      password: currentPassword,
-    });
-    if (signInError) {
-      setError('Current password is incorrect.');
+      // Step 2: update to the new password.
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) {
+        setError(friendlyError(updateError));
+        return;
+      }
+
+      // Step 3: only now clear the rotation flag. Clearing it first meant a
+      // failed update left the user un-prompted with the old password intact.
+      const clearResult = await clearMustChangePassword();
+      if (clearResult.error) {
+        setError(clearResult.error);
+        return;
+      }
+
+      // Step 4: navigate to role dashboard
+      navigate(role ? ROLE_ROUTES[role] : '/');
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    // Step 2: update to the new password.
-    const { error: updateError } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-    if (updateError) {
-      setError(friendlyError(updateError));
-      setIsLoading(false);
-      return;
-    }
-
-    // Step 3: only now clear the rotation flag. Clearing it first meant a
-    // failed update left the user un-prompted with the old password intact.
-    await clearMustChangePassword();
-
-    // Step 4: navigate to role dashboard
-    navigate(role ? ROLE_ROUTES[role] : '/');
   };
 
   return (
@@ -137,7 +144,7 @@ export default function ChangePassword() {
                   Current Password
                 </label>
                 <span className="text-[10px] text-warm-silver italic">
-                  Leave blank if signing in for the first time
+                  Required to confirm this change
                 </span>
               </div>
               <div className="relative group">

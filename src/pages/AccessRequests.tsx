@@ -17,10 +17,13 @@ export default function AccessRequests() {
   const [tab, setTab] = useState<Tab>('pending');
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, { roles: Role[]; division: string }>>({});
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
+    setLoadError(null);
     try {
       const { data, error } = await supabase
         .from('access_requests')
@@ -33,6 +36,7 @@ export default function AccessRequests() {
       setDraft(Object.fromEntries(rows.map((r) => [r.id, { roles: r.requested_roles, division: r.requested_division ?? '' }])));
     } catch (e) {
       console.error('[access-requests] load failed', e);
+      setLoadError(friendlyError(e));
     } finally {
       setLoading(false);
     }
@@ -51,24 +55,35 @@ export default function AccessRequests() {
     });
 
   const approve = async (req: AccessRequest) => {
-    if (!supabase) return;
+    if (!supabase || busyId) return;
     const d = draft[req.id];
     if (!d || d.roles.length === 0) { push('Select at least one role to grant', 'warning'); return; }
-    const { error } = await supabase.rpc('approve_access_request', {
-      p_request_id: req.id, p_roles: d.roles, p_division: d.division || null,
-    });
-    if (error) { push(friendlyError(error), 'error'); return; }
-    push('Access granted', 'success');
-    void load();
+    setBusyId(req.id);
+    try {
+      const { error } = await supabase.rpc('approve_access_request', {
+        p_request_id: req.id, p_roles: d.roles, p_division: d.division || null,
+      });
+      if (error) { push(friendlyError(error), 'error'); return; }
+      push('Access granted', 'success');
+      void load();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const reject = async (req: AccessRequest) => {
-    if (!supabase) return;
-    const note = window.prompt('Reason for rejection (optional):') ?? '';
-    const { error } = await supabase.rpc('reject_access_request', { p_request_id: req.id, p_note: note });
-    if (error) { push(friendlyError(error), 'error'); return; }
-    push('Request rejected', 'info');
-    void load();
+    if (!supabase || busyId) return;
+    const note = window.prompt('Reason for rejection (optional):');
+    if (note === null) return;
+    setBusyId(req.id);
+    try {
+      const { error } = await supabase.rpc('reject_access_request', { p_request_id: req.id, p_note: note });
+      if (error) { push(friendlyError(error), 'error'); return; }
+      push('Request rejected', 'info');
+      void load();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -97,6 +112,8 @@ export default function AccessRequests() {
         <ManageUsersTab />
       ) : loading ? (
         <p className="text-sm text-text-muted">Loading…</p>
+      ) : loadError ? (
+        <Card className="p-4 text-sm text-badge-danger-fg bg-badge-danger-bg">{loadError}</Card>
       ) : requests.length === 0 ? (
         <Card><EmptyState icon={UserCheck} title="No pending requests" description="New access requests will appear here." /></Card>
       ) : (
@@ -148,12 +165,12 @@ export default function AccessRequests() {
                     <option value="">No division</option>
                     {divisions.map((dv) => <option key={dv.divCode} value={dv.divCode}>{dv.divCode} - {dv.divName}</option>)}
                   </select>
-                  <button onClick={() => approve(req)}
-                    className="px-4 py-2 bg-terracotta text-ivory rounded-lg text-sm font-medium hover:bg-terracotta-hover transition-colors">
+                  <button onClick={() => approve(req)} disabled={busyId === req.id}
+                    className="px-4 py-2 bg-terracotta text-ivory rounded-lg text-sm font-medium hover:bg-terracotta-hover transition-colors disabled:opacity-50">
                     Approve &amp; grant
                   </button>
-                  <button onClick={() => reject(req)}
-                    className="px-4 py-2 bg-surface border border-border text-text rounded-lg text-sm font-medium hover:bg-surface-hover transition-colors">
+                  <button onClick={() => reject(req)} disabled={busyId === req.id}
+                    className="px-4 py-2 bg-surface border border-border text-text rounded-lg text-sm font-medium hover:bg-surface-hover transition-colors disabled:opacity-50">
                     Reject
                   </button>
                 </div>

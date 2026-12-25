@@ -15,9 +15,9 @@ const input = 'rounded-lg border border-border bg-surface px-3 py-2 text-sm text
 const EVIDENCE_LABEL: Record<string, string> = { project: 'Project', scientific_output: 'Paper', ip: 'IP', note: 'Note' };
 
 export default function Expertise() {
-  const { roles } = useAuth();
+  const { hasPermission } = useAuth();
   const { push } = useToast();
-  const curator = roles.includes('HRAdmin') || roles.includes('MasterAdmin');
+  const curator = hasPermission(['HRAdmin', 'MasterAdmin']);
   const [terms, setTerms] = useState<ExpertiseTerm[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [text, setText] = useState('');

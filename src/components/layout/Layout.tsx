@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Search, Menu, AlertCircle, ChevronRight, LayoutDashboard,
-  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2,
+  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2, CheckSquare, Shield,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
@@ -42,13 +42,14 @@ export function Layout() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const { role } = useAuth();
+  const { role, roles, divisionCode } = useAuth();
   const { pathname } = useLocation();
   const resolvedLeaf = useEntityBreadcrumb(pathname);
   const trail = pageTrail(pathname, resolvedLeaf);
   const currentTitle = trail[trail.length - 1]?.label;
   const recentRoutes = useRecentRoutes(pathname, currentTitle);
   const navBadges = useNavBadges();
+  const pendingCount = (navBadges['/work'] ?? 0) + (navBadges['/proposals'] ?? 0) + (navBadges['/pms'] ?? 0);
   const { focusMode, canOfferFocusButton, toggleFocusMode, exitFocusMode } = useFocusMode(pathname);
   const { isMobile, deviceType } = useUI();
   const { error } = useData();
@@ -102,6 +103,12 @@ export function Layout() {
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-terracotta focus:text-ivory focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       {!focusMode && (
         <Sidebar
           isMobile={isMobile}
@@ -169,6 +176,32 @@ export function Layout() {
             </div>
 
             <div className="flex items-center gap-2 md:gap-2.5 shrink-0">
+              {/* Persistent Pending Approvals pill */}
+              {pendingCount > 0 && canAccess('/work') && (
+                <Link
+                  to="/work"
+                  title="Open pending actions and approvals"
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-badge-warning-bg text-badge-warning-fg border border-border text-xs font-medium hover:opacity-90 transition-opacity"
+                >
+                  <CheckSquare size={13} className="shrink-0" aria-hidden="true" />
+                  <span>Approvals</span>
+                  <span className="font-mono tabular-nums font-semibold">({pendingCount > 99 ? '99+' : pendingCount})</span>
+                </Link>
+              )}
+
+              {/* Active-role clarity indicator for multi-role accounts */}
+              {role && roles.length > 1 && (
+                <span
+                  title={`Active role: ${ROLE_LABELS[role]}${divisionCode ? ` (${divisionCode})` : ''}`}
+                  className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover border border-border text-[11px] font-medium text-text-muted"
+                >
+                  <Shield size={12} className="text-terracotta shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[140px]">
+                    {ROLE_LABELS[role]}{divisionCode ? ` · ${divisionCode}` : ''}
+                  </span>
+                </span>
+              )}
+
               {/* Command Center Trigger */}
               <button
                 type="button"
@@ -235,7 +268,7 @@ export function Layout() {
         )}
 
         {/* Scrollable Content Viewport — instant non-blocking route enter (zero 400ms wait) */}
-        <main className={clsx('flex-1 overflow-auto p-4 md:p-8 bg-background relative', isMobile && !focusMode && 'pb-24')}>
+        <main id="main-content" tabIndex={-1} className={clsx('flex-1 overflow-auto p-4 md:p-8 bg-background relative outline-none', isMobile && !focusMode && 'pb-24')}>
           <div className={clsx('mx-auto w-full', focusMode ? 'max-w-5xl' : 'max-w-7xl')}>
             <motion.div
               key={pathname}

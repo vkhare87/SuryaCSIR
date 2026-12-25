@@ -142,8 +142,24 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const { proposals } = useProposals();
   const { reports: progressReports } = useProjectReports();
 
-  const todayIso = useMemo(() => localIsoDate(), []);
+  const [todayIso, setTodayIso] = useState(() => localIsoDate());
   const userId = user?.id ?? '';
+
+  useEffect(() => {
+    const syncDate = () => {
+      const next = localIsoDate();
+      setTodayIso((prev) => (prev === next ? prev : next));
+    };
+    const timer = window.setInterval(syncDate, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncDate();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   const [activated, setActivated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -345,6 +361,9 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         setCoPiProposalIds(new Set());
         setMilestonesByProject({});
       }
+    } catch (err) {
+      console.error('[home] refreshHome failed', err);
+      loadedForUserRef.current = null;
     } finally {
       setLoading(false);
     }

@@ -19,10 +19,10 @@ const STATE_BADGE: Record<PostState, 'success' | 'warning' | 'info' | 'neutral' 
 };
 
 export default function PostRegister() {
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const { staff, divisions } = useData();
   const { push } = useToast();
-  const canEdit = !!user && (user.roles.includes('HRAdmin') || user.roles.includes('MasterAdmin'));
+  const canEdit = hasPermission(['HRAdmin', 'MasterAdmin']);
   const [posts, setPosts] = useState<SanctionedPost[]>([]);
   const [strength, setStrength] = useState<DivisionStrength[]>([]);
   const [division, setDivision] = useState('');

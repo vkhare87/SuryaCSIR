@@ -78,8 +78,16 @@ export function getSupabaseAnonKey(): string | null {
 }
 
 export function provisionDatabase(url: string, key: string): void {
-  localStorage.setItem('surya_supabase_url', url);
-  localStorage.setItem('surya_supabase_anon_key', key);
+  if (import.meta.env.PROD) {
+    throw new Error('Runtime database provisioning is disabled in production builds.');
+  }
+  const parsed = new URL(url.trim());
+  const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    throw new Error('Supabase URL must use https:// (or http://localhost in development).');
+  }
+  localStorage.setItem('surya_supabase_url', parsed.origin);
+  localStorage.setItem('surya_supabase_anon_key', key.trim());
   // Redirect to login so the post-reload route is not /setup
   window.location.hash = '#/login';
   window.location.reload();

@@ -27,9 +27,18 @@ export function useDraftAutosave(
   const pending = useRef<DraftPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
   const saveRef = useRef(save);
   const flushRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => { saveRef.current = save; }, [save]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(timer.current);
+    };
+  }, []);
 
   const flush = useCallback(async (): Promise<void> => {
     clearTimeout(timer.current);
@@ -39,18 +48,20 @@ export function useDraftAutosave(
     const patch = pending.current;
     if (Object.keys(patch).length === 0) return;
     pending.current = {};
-    setState({ kind: 'saving' });
+    if (mountedRef.current) setState({ kind: 'saving' });
     const run = saveRef.current(proposalId, patch).then(
       () => {
         writePending(proposalId, pending.current);
-        setState({ kind: 'saved', at: new Date() });
+        if (mountedRef.current) setState({ kind: 'saved', at: new Date() });
       },
       () => {
         // Keep what failed, under anything typed since.
         pending.current = { ...patch, ...pending.current };
         writePending(proposalId, pending.current);
-        setState({ kind: 'error' });
-        timer.current = setTimeout(() => { void flushRef.current(); }, RETRY_MS);
+        if (mountedRef.current) {
+          setState({ kind: 'error' });
+          timer.current = setTimeout(() => { void flushRef.current(); }, RETRY_MS);
+        }
       },
     );
     inFlight.current = run;
@@ -68,24 +79,31 @@ export function useDraftAutosave(
   }, [proposalId, flush]);
 
   // Edits left behind by an earlier session: hand them back and save them.
+  // Clear any in-memory edits from a previously viewed proposal first.
   useEffect(() => {
-    if (!proposalId) return;
+    clearTimeout(timer.current);
+    pending.current = {};
+    if (!proposalId) {
+      setRecovered(null);
+      return;
+    }
     const left = readPending(proposalId);
+    setRecovered(left ?? null);
     if (!left) return;
-    pending.current = { ...left, ...pending.current };
-    setRecovered(left);
+    pending.current = { ...left };
     void flush();
   }, [proposalId, flush]);
 
   // Leaving the page or hiding the tab: send now. The browser copy covers the
   // case where this request does not complete.
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') void flush(); };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onHide);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') void flush(); };
+    const onPageHide = () => { void flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
       void flush();
     };
   }, [flush]);

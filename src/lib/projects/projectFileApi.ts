@@ -46,6 +46,8 @@ export async function loadProjectFile(projectId: string): Promise<ProjectFile> {
     typeof c.rpc === 'function' ? c.rpc('project_caller_is_pi', { p_project_id: projectId }) : Promise.resolve({ data: null, error: null }),
     typeof c.rpc === 'function' ? c.rpc('project_caller_is_party', { p_project_id: projectId }) : Promise.resolve({ data: null, error: null }),
   ]);
+  const loadErr = b.error ?? r.error ?? e.error ?? m.error ?? d.error ?? ev.error ?? sl.error ?? cr.error ?? pc.error;
+  if (loadErr) throw loadErr;
   const report = (pc.data ?? [])[0] as any;
   const pcsRows = report
     ? ((report.project_completion_steps as any[] | undefined) ?? [])

@@ -64,6 +64,7 @@ export async function askSurya(question: string, history?: AskHistoryTurn[], ent
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: queryBody(question, history, entity),
+    signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`Ask SURYA failed (${res.status})`);
 
@@ -94,6 +95,7 @@ export async function askSuryaStream(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: queryBody(question, history, entity),
+    signal: AbortSignal.timeout(120_000),
   });
   if (res.status === 405) return askSurya(question, history, entity);
   if (res.status === 404 && !entity) return askSurya(question, history);
@@ -108,13 +110,18 @@ export async function askSuryaStream(
     const { value, done: eof } = await reader.read();
     if (eof) break;
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n\n');
+    const lines = buffer.split(/\r?\n\r?\n/);
     buffer = lines.pop() ?? '';
     for (const line of lines) {
       if (!line.startsWith('data:')) continue;
-      const event = JSON.parse(line.slice(5)) as {
-        token?: string; done?: QueryResponse; error?: string;
-      };
+      let event: { token?: string; done?: QueryResponse; error?: string };
+      try {
+        event = JSON.parse(line.slice(5)) as {
+          token?: string; done?: QueryResponse; error?: string;
+        };
+      } catch {
+        throw new Error('Received malformed event from Ask SURYA stream');
+      }
       if (event.token) onToken(event.token);
       if (event.done) done = event.done;
       if (event.error) throw new Error(event.error);
@@ -138,6 +145,7 @@ export async function findSimilar(text: string): Promise<AskCitation[]> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ text }),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`Similarity check failed (${res.status})`);
   const data = (await res.json()) as { matches: AskCitation[] };

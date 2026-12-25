@@ -29,6 +29,7 @@ async function ragCall<T>(path: string, method: string, body?: unknown): Promise
     method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await bearerToken()}` },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   if (res.status === 503) throw new Error('The server has no SURYA_SECRETS_KEY, so it cannot store keys yet');
   if (!res.ok) throw new Error(`Ask SURYA service refused the request (${res.status})`);
@@ -36,8 +37,8 @@ async function ragCall<T>(path: string, method: string, body?: unknown): Promise
 }
 
 export function PlatformAiSettings() {
-  const { roles } = useAuth();
-  const canEdit = roles.includes('MasterAdmin');
+  const { hasPermission } = useAuth();
+  const canEdit = hasPermission(['MasterAdmin']);
   const ragOn = Boolean(import.meta.env.VITE_RAG_URL);
 
   const [settings, setSettings] = useState<Record<string, LlmSetting | null>>({});
@@ -84,7 +85,8 @@ export function PlatformAiSettings() {
   });
 
   const resetSetting = (use: string) => run('Back to the model in the server env file.', async () => {
-    const { error: err } = await supabase!.from('platform_settings').delete().eq('key', `llm.${use}`);
+    if (!supabase) throw new Error('Supabase not provisioned');
+    const { error: err } = await supabase.from('platform_settings').delete().eq('key', `llm.${use}`);
     if (err) throw err;
   });
 
@@ -94,7 +96,8 @@ export function PlatformAiSettings() {
   });
 
   const removeKey = (provider: Provider) => run('Key removed.', async () => {
-    const { error: err } = await supabase!.rpc('platform_clear_secret', { p_name: `llm.${provider}` });
+    if (!supabase) throw new Error('Supabase not provisioned');
+    const { error: err } = await supabase.rpc('platform_clear_secret', { p_name: `llm.${provider}` });
     if (err) throw err;
   });
 

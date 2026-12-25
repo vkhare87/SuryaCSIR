@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { DataTable } from '../components/ui/DataTable';
 import { Card, Badge } from '../components/ui/Cards';
@@ -27,11 +28,34 @@ const FACET_LABEL: Record<Facet['dim'], string> = {
 
 export default function ProjectStaffRoster() {
   const { projectStaff, divisions, isLoading, error } = useData();
-  const { user } = useAuth();
-  const keeps = !!user && ['PME', 'HRAdmin', 'MasterAdmin'].some(r => user.roles.includes(r as never));
+  const { hasPermission } = useAuth();
+  const keeps = hasPermission(['PME', 'HRAdmin', 'MasterAdmin']);
   const [activeTab, setActiveTab] = useUrlTab(ROSTER_TABS);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
+  const selectedDivision = searchParams.get('division') || 'ALL';
+  const rawPreset = searchParams.get('preset');
+  const preset: 'all' | 'assigned' | 'missing_doj' =
+    rawPreset === 'assigned' || rawPreset === 'missing_doj' ? rawPreset : 'all';
+
+  const setSelectedDivision = useCallback((division: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!division || division === 'ALL') next.delete('division');
+      else next.set('division', division);
+      return next;
+    });
+  }, [setSearchParams]);
+
+  const setPreset = useCallback((nextPreset: 'all' | 'assigned' | 'missing_doj') => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextPreset === 'all') next.delete('preset');
+      else next.set('preset', nextPreset);
+      return next;
+    });
+  }, [setSearchParams]);
+
   const [facet, setFacet] = useState<Facet | null>(null);
 
   const filtered = useMemo(() => {
@@ -44,9 +68,13 @@ export default function ProjectStaffRoster() {
         (member.PIName?.toLowerCase() || '').includes(q);
       const matchesDivision = selectedDivision === 'ALL' || member.DivisionCode === selectedDivision;
       const matchesFacet = !facet || (member[FACET_FIELD[facet.dim]] || '') === facet.value;
-      return matchesSearch && matchesDivision && matchesFacet;
+      const matchesPreset =
+        preset === 'all' ||
+        (preset === 'assigned' && Boolean(member.ProjectNo && member.ProjectNo.trim())) ||
+        (preset === 'missing_doj' && (!member.DateOfJoining || !member.DateOfJoining.trim()));
+      return matchesSearch && matchesDivision && matchesFacet && matchesPreset;
     });
-  }, [projectStaff, searchTerm, selectedDivision, facet]);
+  }, [projectStaff, searchTerm, selectedDivision, facet, preset]);
 
   const columns = [
     {
@@ -179,6 +207,11 @@ export default function ProjectStaffRoster() {
                 columns={columns}
                 keyExtractor={(item) => item.id}
                 itemsPerPage={12}
+                filterPresets={[
+                  { id: 'all', label: 'All Staff', active: preset === 'all', onClick: () => setPreset('all') },
+                  { id: 'assigned', label: 'Active Project', active: preset === 'assigned', onClick: () => setPreset('assigned') },
+                  { id: 'missing_doj', label: 'Missing Joining Date', active: preset === 'missing_doj', onClick: () => setPreset('missing_doj') },
+                ]}
                 className="border-0 shadow-none bg-transparent"
               />
             )}

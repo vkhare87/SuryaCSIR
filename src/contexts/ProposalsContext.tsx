@@ -82,7 +82,8 @@ export function ProposalsProvider({ children }: { children: ReactNode }) {
       supabase.from('proposal_review_comments').select('*').eq('proposal_id', id)
         .order('created_at'),
     ]);
-    if (pRes.error) throw pRes.error;
+    const subErr = pRes.error ?? cRes.error ?? dRes.error ?? hRes.error ?? bRes.error ?? sRes.error ?? kRes.error;
+    if (subErr) throw subErr;
     const proposal = mapProposalRow(pRes.data);
     proposal.coPIs     = (cRes.data ?? []).map(mapCoPIRow);
     proposal.documents = (dRes.data ?? []).map(mapDocumentRow);

@@ -7,6 +7,7 @@ import { useHome } from '../../contexts/HomeContext';
 import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { LivingBriefHeader } from '../../components/dashboard/LivingBriefHeader';
+import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { Sparkline } from '../../components/viz/Sparkline';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
 import { DelegationDialCard } from '../../components/home/director/DelegationDialCard';
@@ -141,6 +142,9 @@ export function DirectorView() {
           },
         ]}
       />
+
+      {/* Live server-aggregated KPI strip (SWR cached) */}
+      <InstituteSummaryStrip />
 
       <form onSubmit={onSearchSubmit} className="relative">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />

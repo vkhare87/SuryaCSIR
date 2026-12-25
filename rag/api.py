@@ -6,6 +6,7 @@ doc-scoping gate. Structured questions run only whitelisted analytics functions.
 
 import dataclasses
 from typing import Literal
+import http.client
 import json
 import os
 import time
@@ -115,7 +116,9 @@ def query(body: QueryIn, authorization: str | None = Header(default=None)):
             answer = handle_query(question, client, _ASK.get(client), history=history, entity=entity)
         except LookupError:
             raise HTTPException(status_code=404, detail="record not found")
-        except (TimeoutError, urllib.error.URLError):
+        except urllib.error.HTTPError as e:
+            raise HTTPException(status_code=502, detail=f"upstream model error ({e.code})")
+        except (TimeoutError, urllib.error.URLError, http.client.IncompleteRead):
             raise HTTPException(status_code=504, detail="model timeout")
         latency_ms = int((time.perf_counter() - started) * 1000)
         payload = dataclasses.asdict(answer)
@@ -145,12 +148,18 @@ def query_stream(body: QueryIn, authorization: str | None = Header(default=None)
                     yield f"data: {json.dumps({'done': payload})}\n\n"
         except LookupError:
             yield f"data: {json.dumps({'error': 'record not found'})}\n\n"
-        except (TimeoutError, urllib.error.URLError):
+        except urllib.error.HTTPError as e:
+            yield f"data: {json.dumps({'error': f'upstream model error ({e.code})'})}\n\n"
+        except (TimeoutError, urllib.error.URLError, http.client.IncompleteRead):
             yield f"data: {json.dumps({'error': 'model timeout'})}\n\n"
         finally:
             close_scoped_client(client)
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
+    )
 
 
 class SimilarIn(BaseModel):

@@ -206,24 +206,29 @@ FUNC_START = re.compile(
 )
 
 
+DOLLAR_TAG = re.compile(r"\$[A-Za-z_]*\$")
+
+
 def iter_functions(sql: str):
     """Yield (position, name, header, body) for each function definition in `sql`.
 
-    Bodies here are always dollar-quoted with `$$`, so the body is the text
-    between the first and second `$$` after the declaration.
+    Supports both `$$` and named dollar-quoting (e.g. `$body$`).
     """
     for match in FUNC_START.finditer(sql):
         name = match.group(1)
         rest = sql[match.end():]
 
-        first = rest.find("$$")
-        if first == -1:
+        open_match = DOLLAR_TAG.search(rest)
+        if not open_match:
             continue
-        second = rest.find("$$", first + 2)
+        tag = open_match.group(0)
+        first = open_match.start()
+        body_start = open_match.end()
+        second = rest.find(tag, body_start)
         if second == -1:
             continue
 
-        yield match.start(), name, rest[:first], rest[first + 2:second]
+        yield match.start(), name, rest[:first], rest[body_start:second]
 
 
 ALTER_PIN = re.compile(

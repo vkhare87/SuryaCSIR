@@ -96,7 +96,8 @@ export function AWPProvider({ children }: { children: ReactNode }) {
         fetchAll(supabase.from('pms_awp_revisions').select('*').order('created_at', { ascending: false }).order('id')),
         supabase.rpc('caller_staff_id'),
       ]);
-      if (awpRes.error) throw awpRes.error;
+      const loadErr = awpRes.error ?? revRes.error ?? staffRes.error;
+      if (loadErr) throw loadErr;
       setAwps(awpRes.data ? awpRes.data.map(r => mapAWPRow(r as Record<string, unknown>)) : []);
       setRevisions(revRes.data ? revRes.data.map(r => mapAWPRevisionRow(r as Record<string, unknown>)) : []);
       setMyStaffId((staffRes.data as string | null) ?? null);

@@ -1,5 +1,6 @@
 import type { Project, StaffMember } from '../../types';
 import { parseCost } from '../../utils/parseCost';
+import { sanitizeCsvCell } from '../../utils/csvSanitize';
 
 export function isThreadIdle(lastContactOn: string, todayIso: string, thresholdDays = 21): boolean {
   const last = Date.parse(lastContactOn);
@@ -50,8 +51,8 @@ export function divisionExpertiseMatrix(staff: StaffMember[]): DivisionExpertise
 
 export function rowsToCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {
   const escape = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const s = sanitizeCsvCell(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
 }

@@ -10,6 +10,7 @@ schedule's own bookkeeping. Nothing here calls a state-changing RPC."""
 
 from datetime import datetime, timedelta, timezone
 
+from auth import close_scoped_client
 from llm import REFUSAL_TEXT
 from query_service import handle_query
 
@@ -51,8 +52,10 @@ def run_briefs(db, llm, client_for, answer=handle_query, now=None) -> int:
     for q in db.scheduled_queries():
         if not is_due(q["cadence"], q["last_run_at"], now):
             continue
+        client = None
         try:
-            ans = answer(q["question"], client_for(q["owner"]), llm)
+            client = client_for(q["owner"])
+            ans = answer(q["question"], client, llm)
             # A refusal every week is noise, not a brief.
             if ans.text.strip() != REFUSAL_TEXT:
                 db.post_notification(notification_for(q, ans, now))
@@ -61,5 +64,11 @@ def run_briefs(db, llm, client_for, answer=handle_query, now=None) -> int:
         except Exception as e:  # one owner's failure must not stop the others
             # Still stamps last_run_at: a broken question retries next cadence,
             # not every hourly pass.
-            db.mark_brief(q["id"], now, str(e)[:500])
+            try:
+                db.mark_brief(q["id"], now, str(e)[:500])
+            except Exception:
+                pass
+        finally:
+            if client is not None:
+                close_scoped_client(client)
     return posted
