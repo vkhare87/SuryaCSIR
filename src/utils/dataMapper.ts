@@ -92,6 +92,7 @@ export const mapProjectStaffRow = (row: any): ProjectStaff => ({
   DivisionCode: row.DivisionCode || row.division_code || '',
   projectId: row.project_id ?? null,
   staffId: row.staff_id ?? null,
+  personId: row.person_id ?? null,
 });
 
 export const mapPhDStudentRow = (row: any): PhDStudent => ({

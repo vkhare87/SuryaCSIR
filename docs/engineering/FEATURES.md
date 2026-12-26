@@ -221,7 +221,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Tracks contract tenure, project attachments, leave balances, and analytics.
   - **Engagements:** Before recording a project-staff engagement, validates CSIR §3.3 rules (age limit with category relaxation, 6-year maximum tenure minus PhD period, selection committee quorum, NCS posting, waitlist validity, direct engagement rules, and antecedents).
   - Automatically links historical project-staff rows where names are unique, routing ambiguous matches to PME.
-  - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back.
+  - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back. A person who came back on another project shows the earlier projects under the name on the current list.
 
 ### PhD Scholar Tracker
 - **What it does:** Tracks AcSIR/PhD scholars from registration through coursework, synopsis, and thesis defence with overdue milestone detection.

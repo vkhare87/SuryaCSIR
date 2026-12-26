@@ -81,6 +81,8 @@ export type ProjectStage =
 export type Project = ProjectInfo;
 
 export interface ProjectStaff {
+  /** project_staff_persons.id: the same person across projects. */
+  personId?: string | null;
   projectId?: string | null;
   staffId?: string | null;
   id: string; // Generated UUID
