@@ -3,6 +3,8 @@
 > **Lab pilot?** Use [`deploy/pilot/`](pilot/README.md) instead: one script installs the
 > whole app (database included) on one server with Docker. This page is the larger
 > production layout with cloud Supabase and the Ask SURYA model host.
+>
+> **Testers on the office network, live data?** Use [`deploy/office/`](office/README.md).
 
 Everything runs on one Windows server: the SPA (static files behind nginx), the two RAG
 processes (worker + query API) as Windows services, and Ollama serving the LLM locally.

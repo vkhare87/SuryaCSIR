@@ -1,0 +1,29 @@
+# SURYA screens for the office network, on the live cloud database. One web container:
+# no database, no secrets. For testing only, see README.md. Run from the repo root:
+#   docker compose -f deploy/office/docker-compose.yml --env-file .env up -d --build
+name: surya-office
+
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/pilot/Dockerfile.web
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?missing in .env}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?missing in .env}
+        VITE_RAG_URL: ""
+    restart: unless-stopped
+    environment:
+      # Name on the self-signed certificate only; the site answers on any address of this PC.
+      SERVER_NAME: surya
+      SUPABASE_ORIGIN: ${VITE_SUPABASE_URL}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certs:/etc/nginx/certs
+      # nginx fills in ${SUPABASE_ORIGIN} at start and writes conf.d/default.conf.
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+
+volumes:
+  certs:
