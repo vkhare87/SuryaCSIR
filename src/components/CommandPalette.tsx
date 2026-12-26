@@ -363,7 +363,7 @@ export default function CommandPalette({
         icon: <Sparkles size={15} />,
         accent: true,
         primary: `Ask SURYA about “${query.trim()}”`,
-        secondary: 'Answers from indexed documents, with page citations',
+        secondary: 'Answers from portal records and indexed documents',
         run: () => {
           if (copilot) {
             const qText = query.trim();

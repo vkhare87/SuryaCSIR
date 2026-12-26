@@ -46,7 +46,7 @@ Every state transition that matters (PMS appraisal, AWP approval, proposal revie
 **(b) Grounded, on-premise document & metric intelligence.**
 Ask SURYA answers questions over institute documents using a hierarchical
 [PageIndex](https://github.com/VectifyAI/PageIndex)-style tree rather than vector embeddings,
-and queries structured numbers through 18 whitelisted Python analytics functions (including the unified `metrics` registry).
+and queries structured numbers through 33 whitelisted Python analytics functions (including the unified `metrics` registry).
 The model runs locally (Ollama) — institute text never leaves the network. The answer
 path holds a **refusal invariant**: an answer either cites the document nodes it was built
 from, or it is the literal string _"Not found in institute documents."_ There is no
@@ -92,7 +92,7 @@ Forty-eight access-controlled feature paths in `ACCESS_MAP` ([src/constants/acce
 | **Research Operations (PL0–PL7)** | PME desk (`/pme`), private proposal workspace (autosave, notes, versions, readiness, duplication check, comparable projects), track-specific review chains (`ULIP`, `HQ`, `EFP`, `OLP`), sanction-to-project creation, modular Project File (Overview, Monitoring + stage gates + ad-hoc review calls, Funds + browser OCR release-order reader + multi-lab tracking + HQ paper packs + legacy balances, Milestones, rule-enforced Changes, Closure + Lessons + archive), Portfolio health view, Lessons Learned archive, progress reports, publication files & consents, facilities + major-equipment usage logbook, partnerships (MoUs, tech transfers), R&D monitor |
 | **Appraisal (PMS & AWP)** | Appraisal cycles + Nov 30 lock, 2026 Annexure-A proforma ("Fill from my records", Part I prefill/verification, Questionnaire A & Pay Level 13+ Questionnaire B, Appendix-A I–V), Annexure-I & Annexure-II senior/Director tracks, Evaluation Committee single panel score + quorum + 15-item pen picture, Empowered Committee concurrence, 15-day representation / grievance committee / deemed acceptance, Annexure-B timeline & DG delay PDF, standalone Part V AWP (`/pms/awp`, RO → RvO → Director inbox, offline browser PDF/Tesseract OCR import, register) |
 | **Institutional Governance** | Committees + meetings + agendas + rule-lockable minutes + action-item Kanban + COI Format 1/2 declarations & Annexure 3 PDF, helpdesk tickets with category routing, calendar + holidays, merged HR + PMS audit log |
-| **Intelligence & Ask SURYA** | Ask SURYA streaming Q&A (`/ask`) with 18 whitelisted analytics functions + PageIndex document citations + entity-scoped `context_entity` ("Ask about this") + scheduled briefs, Research Intelligence (commercialization, patent funnel, emerging themes, collaboration), 2D Explore Graph, unified 12-metric registry, connected chart-to-list analytics |
+| **Intelligence & Ask SURYA** | Ask SURYA streaming Q&A (`/ask`) with 33 whitelisted analytics functions + PageIndex document citations + entity-scoped `context_entity` ("Ask about this") + scheduled briefs, Research Intelligence (commercialization, patent funnel, emerging themes, collaboration), 2D Explore Graph, unified 12-metric registry, connected chart-to-list analytics |
 | **Data Operations & Capture** | Excel/CSV import with AI-assisted `/map-columns` + cleaning UI, People/Identity Links resolution (`/data/links`), Data Freshness Ledger + stewards, harvested-import review queue, unified `documents` registry (7 storage buckets, 4 access tiers), RAG ingestion monitor, IRINS/Vidwan profile sync, watched-folder & mail-in capture workers (`ingest/`) |
 
 ## 6. Key user flows
@@ -111,7 +111,7 @@ Sequence-level detail lives in [system_design.md](system_design.md). This is the
 
 ### 6.3 Ask a question about the institute (or a specific record)
 User types a question at `/ask` — or clicks **"Ask about this"** from a project, staff, division, or instrument page (passing `context_entity`) → the query service classifies the intent (`structured` / `document` / `hybrid`):
-- `structured` executes one of **18 whitelisted Python analytics functions** against RLS-scoped tables (including `metric` from the 12-metric registry).
+- `structured` executes one of **33 whitelisted Python analytics functions** against RLS-scoped tables (including `metric` from the 12-metric registry).
 - `document` traverses `collection_indexes` → `doc_indexes` → `doc_pages` and synthesizes strictly from retrieved text.
 The answer streams back over SSE (`/query/stream`) with clickable page-level citations opening signed Storage URLs. Users can rate answers (👍/👎), label routes (admins), or save recurring **Scheduled Briefs** (`scheduled_queries`) delivered by `worker.py --briefs` to the Notification Bell.
 

@@ -139,7 +139,7 @@ def test_handle_query_hybrid_merges_numbers_and_citations():
 def test_handle_query_hybrid_document_refusal_keeps_structured_half():
     client = _FakeClient({"documents": [{"ingest_status": "indexed"}], "doc_indexes": []})
     ans = handle_query("HYBRID how are documents doing", client, FakeLLM())
-    assert ans.mode == "hybrid"
+    assert ans.mode == "structured"  # only portal records answered, so the screen must say so
     assert "indexed: 1" in ans.text
     assert REFUSAL_TEXT not in ans.text
     assert ans.citations == []

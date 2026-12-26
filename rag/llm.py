@@ -1,3 +1,4 @@
+from datetime import date
 import json
 import os
 import re
@@ -27,14 +28,20 @@ _ROUTE_SYSTEM = (
     'no prose: {"route": "structured" | "document" | "hybrid", "function": <name or null>, '
     '"params": {...}, "topic": <topic>, "subject": <subject>, "subject_division": <code or null>}. '
     "'structured' = answerable by one of the listed analytics functions (counts, sums, "
-    "aggregates over database tables). 'document' = answerable from report/document text. "
+    "names and lists from the portal's own records). 'document' = answerable only from "
+    "report/document text. "
     "'hybrid' = needs an analytics function AND supporting document context. "
+    "Prefer a function made for the question; else use portal_lookup when one of its tables "
+    "holds the subject. "
     "For 'structured' or 'hybrid', 'function' must be one of the listed names and 'params' "
-    "only its listed parameters. When unsure, use route 'document' with function null. "
+    "only its listed parameters. When unsure whether the portal records or the documents "
+    "hold the answer, use 'hybrid' with portal_lookup. When no table fits the subject, use "
+    "'document' with function null. "
     "Also label the question. 'topic' is one of: pms_scores, personal_details, proposals, "
     "projects, staff_directory, equipment, outputs_ip, documents, general. "
     "personal_details means a person's date of birth, contact, pay, category or service "
-    "history; a name, designation or division is staff_directory. "
+    "history; a name, designation or division, or a count or list of staff of any kind, is "
+    "staff_directory. "
     "'subject' is whose data the question is about: self (the asker), other_person "
     "(a named or implied other person), division (one division), lab (the whole institute). "
     "'subject_division' is the division code when the question names one, else null."
@@ -92,7 +99,7 @@ def _route_user_prompt(question: str, catalog: dict, examples=None) -> str:
         for e in (examples or [])
     )
     return (
-        f"Analytics functions:\n{listing}\n\n"
+        f"Today is {date.today().isoformat()}.\nAnalytics functions:\n{listing}\n\n"
         'Examples:\n'
         'Q: How many documents are indexed?\n'
         'A: {"route": "structured", "function": "count_documents_by_status", "params": {}, '
@@ -100,6 +107,10 @@ def _route_user_prompt(question: str, catalog: dict, examples=None) -> str:
         'Q: What did the 2025 annual report say about water research?\n'
         'A: {"route": "document", "function": null, "params": {}, '
         '"topic": "documents", "subject": "lab", "subject_division": null}\n'
+        'Q: List the outsourced staff in LWMD\n'
+        'A: {"route": "structured", "function": "portal_lookup", "params": {"table": "contract_staff", '
+        '"filters": {"Division": "LWMD", "service": "outsourced"}, "show": "list"}, '
+        '"topic": "staff_directory", "subject": "division", "subject_division": "LWMD"}\n'
         'Q: What PMS score did Dr. Mehta get last year?\n'
         'A: {"route": "document", "function": null, "params": {}, '
         '"topic": "pms_scores", "subject": "other_person", "subject_division": null}\n'
