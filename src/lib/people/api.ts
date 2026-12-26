@@ -81,15 +81,38 @@ export interface EarlierPerson extends ExitDetails {
 }
 const EXIT_KEY: Record<ExitTable, string> = { staff: 'ID', project_staff: 'id' };
 
+const mapEarlier = (table: ExitTable, r: Record<string, string | null>): EarlierPerson => ({
+  id: r[EXIT_KEY[table]] ?? '', name: r.Name ?? r.StaffName ?? '', designation: r.Designation ?? '',
+  division: r.Division ?? r.DivisionCode ?? '', project: r.ProjectNo ?? '', pi: r.PIName ?? '',
+  joined_on: r.doj_date ?? r.joined_on ?? null, ends_on: r.project_ends_on ?? null, archived_on: r.archived_on ?? '',
+  exit_reason: r.exit_reason as ExitReason | null, left_on: r.left_on, exit_note: r.exit_note,
+});
+
 export async function loadEarlier(table: ExitTable): Promise<EarlierPerson[]> {
   const res = await rows<Record<string, string | null>>(
     client().from(table).select('*').not('archived_on', 'is', null).order(EXIT_KEY[table]));
-  return res.map(r => ({
-    id: r[EXIT_KEY[table]] ?? '', name: r.Name ?? r.StaffName ?? '', designation: r.Designation ?? '',
-    division: r.Division ?? r.DivisionCode ?? '', project: r.ProjectNo ?? '', pi: r.PIName ?? '',
-    joined_on: r.doj_date ?? r.joined_on ?? null, ends_on: r.project_ends_on ?? null, archived_on: r.archived_on ?? '',
-    exit_reason: r.exit_reason as ExitReason | null, left_on: r.left_on, exit_note: r.exit_note,
-  }));
+  return res.map(r => mapEarlier(table, r));
+}
+
+/** Earlier project-staff entries of these people, oldest first, keyed by person id. */
+export async function loadProjectHistory(personIds: string[]): Promise<Map<string, EarlierPerson[]>> {
+  const out = new Map<string, EarlierPerson[]>();
+  if (personIds.length === 0) return out;
+  const res = await rows<Record<string, string | null>>(
+    client().from('project_staff').select('*').not('archived_on', 'is', null).in('person_id', personIds).order('joined_on').order('id'));
+  for (const r of res) {
+    const key = r.person_id ?? '';
+    out.set(key, [...(out.get(key) ?? []), mapEarlier('project_staff', r)]);
+  }
+  return out;
+}
+
+/** "GAP-120 · Project Associate-I · 2023-05-01 to 2026-05-26". The planned end is
+ *  left out when the person had already joined the next project by then. */
+export function historyLine(e: EarlierPerson, nextJoined: string): string {
+  const end = e.left_on ?? (e.ends_on && nextJoined && e.ends_on < nextJoined ? e.ends_on : null);
+  const dates = e.joined_on ? (end ? `${e.joined_on} to ${end}` : `from ${e.joined_on}`) : end ? `to ${end}` : '';
+  return [e.project, e.designation, dates].filter(Boolean).join(' · ');
 }
 
 /** Mark a person as left, or correct why and when. `null` puts the person back on the current list. */

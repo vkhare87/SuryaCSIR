@@ -11,6 +11,7 @@ import { ProjectStaffAnalytics, type Facet } from './ProjectStaffAnalytics';
 import { useUrlTab } from '../utils/useUrlTab';
 import { useAuth } from '../contexts/AuthContext';
 import { ProjectEngagementsPanel } from '../components/ProjectEngagementsPanel';
+import { historyLine, loadProjectHistory, type EarlierPerson } from '../lib/people/api';
 import { EarlierStaffPanel, ExitModal } from '../components/EarlierStaffPanel';
 import { supabase } from '../utils/supabaseClient';
 import { mapProjectStaffRow } from '../utils/dataMapper';
@@ -47,6 +48,7 @@ export default function ProjectStaffRoster() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [history, setHistory] = useState<Map<string, EarlierPerson[]>>(new Map());
   const [leaving, setLeaving] = useState<ProjectStaff | null>(null);
   const selectedDivision = searchParams.get('division') || 'ALL';
   const rawPreset = searchParams.get('preset');
@@ -127,6 +129,14 @@ export default function ProjectStaffRoster() {
 
   const filtered = useMemo(() => rows, [rows]);
 
+  // Earlier projects of the people on this page.
+  useEffect(() => {
+    let live = true;
+    loadProjectHistory(rows.flatMap((r) => (r.personId ? [r.personId] : [])))
+      .then((h) => { if (live) setHistory(h); }, (e) => { if (live) setLoadError(friendlyError(e)); });
+    return () => { live = false; };
+  }, [rows]);
+
   const columns = [
     {
       header: 'Name & Designation',
@@ -134,6 +144,9 @@ export default function ProjectStaffRoster() {
         <div>
           <div className="font-semibold text-text">{m.StaffName}</div>
           <div className="text-xs text-text-muted mt-0.5">{m.Designation || '—'}</div>
+          {history.get(m.personId ?? '')?.map((e) => (
+            <div key={e.id} className="text-xs text-text-muted mt-0.5">Earlier: {historyLine(e, m.DateOfJoining)}</div>
+          ))}
         </div>
       ),
     },
