@@ -33,6 +33,7 @@
 - **Turmeric (pending/warning):** `#D9A441` (light) / `#E0B65E` (dark) — pending/attention states, `UNDER_EVALUATION_COMMITTEE_REVIEW` seal.
 - **Iron-gall (links/data ink):** `#2B3A55` (light) / `#8FA3C4` (dark) — hyperlinks, data-emphasis text. New token; not yet used in code.
 - **Semantic:** success = archive green, warning = turmeric, error = terracotta-adjacent rose (existing `rose-*` dark-variant pairs from the 2026-07-18 design-review pass), info = iron-gall.
+- **Readable shades (2026-12-26, WCAG 1.4.3 / GIGW 3.0):** text needs 4.5:1 contrast, and the brand shades above do not reach it. `text-terracotta`, `text-coral`, `text-turmeric`, `text-danger`, `text-stone-gray`, `text-warm-silver`, `text-archive-green` and `text-brand-blue` therefore resolve to darker (light theme) or lighter (dark theme) shades, set by `--text-color-*` in `src/index.css`. Fills that carry ivory text (`bg-terracotta`, `bg-brand-blue`, the primary button) are darker too. Borders and tints keep the brand shade. Never fade text with `/50` or `opacity-*`; use `text-text-muted`. Checked by `src/index.css.test.ts`.
 - **Dark mode:** Warm charcoal, never slate. `#211E1A` ground / `#2A2622` card / `#EDE8DF` text / terracotta lifts to `#E07B57`. This is close to the existing `.dark` tokens in `src/index.css` (`#141413`/`#30302e`) — the new values are a slight warm-lift, not a rewrite; treat as a future refinement, not urgent.
 
 ## Spacing

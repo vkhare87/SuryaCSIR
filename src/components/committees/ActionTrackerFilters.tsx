@@ -70,7 +70,7 @@ export function ActionTrackerFilters({
           placeholder="Search assignee..."
           value={assigneeSearch}
           onChange={(e) => onAssigneeSearchChange(e.target.value)}
-          className="pl-8 pr-3 py-1.5 text-xs border border-border rounded-lg bg-surface text-text placeholder:text-text-muted/60 focus:outline-none focus:ring-1 focus:ring-terracotta/30 w-48"
+          className="pl-8 pr-3 py-1.5 text-xs border border-border rounded-lg bg-surface text-text placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-terracotta/30 w-48"
         />
       </div>
     </div>

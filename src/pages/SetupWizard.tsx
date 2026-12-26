@@ -4,12 +4,14 @@ import { provisionDatabase, isProvisioned } from '../utils/supabaseClient';
 import { Card } from '../components/ui/Cards';
 import { Button } from '../components/ui/Button';
 import { SuryaMark } from '../components/ui/SuryaMark';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function SetupWizard() {
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  usePageTitle('Setup');
 
   if (isProvisioned()) {
     return <Navigate to="/login" replace />;
@@ -48,7 +50,7 @@ export default function SetupWizard() {
       <Card className="w-full max-w-lg p-8 z-10 mx-4 border-border-cream dark:border-dark-surface">
         <SuryaMark className="mx-auto mb-6 h-20 w-20 rounded-2xl p-1.5" />
         <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-border-cream text-terracotta rounded-lg">
+          <div className="p-3 bg-surface-hover text-terracotta rounded-lg">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
           </div>
           <div>
@@ -88,7 +90,7 @@ export default function SetupWizard() {
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="w-full px-4 py-2 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-focus-blue focus:border-focus-blue outline-none text-text text-sm"
+              className="w-full px-4 py-2 bg-background border border-border rounded-[12px] focus:ring-2 focus:ring-focus-blue focus:border-focus-blue outline-none text-text text-sm"
               placeholder="https://xyzcompany.supabase.co"
               required
             />
@@ -102,7 +104,7 @@ export default function SetupWizard() {
               type="password"
               value={key}
               onChange={(e) => setKey(e.target.value)}
-              className="w-full px-4 py-2 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-focus-blue focus:border-focus-blue outline-none text-text text-sm"
+              className="w-full px-4 py-2 bg-background border border-border rounded-[12px] focus:ring-2 focus:ring-focus-blue focus:border-focus-blue outline-none text-text text-sm"
               placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX..."
               required
             />

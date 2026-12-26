@@ -110,7 +110,7 @@ function StaffMappingPanel({ divisions, staff, projectStaff, phDStudents, contra
               subTab === key ? 'bg-terracotta text-ivory' : 'bg-surface-hover text-text-muted hover:text-text')}>
             {label}
             {count > 0 && <span className={clsx('w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center',
-              subTab === key ? 'bg-ivory/30 text-ivory' : 'bg-turmeric text-ivory')}>{count > 9 ? '9+' : count}</span>}
+              subTab === key ? 'bg-ivory text-terracotta' : 'bg-turmeric text-near-black')}>{count > 9 ? '9+' : count}</span>}
           </button>
         ))}
       </div>
@@ -265,7 +265,7 @@ export default function DataManagement() {
           <MapPin size={14} />
           Staff Mapping
           {totalUntagged > 0 && (
-            <span className="w-5 h-5 rounded-full bg-turmeric text-ivory text-[10px] font-bold flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-turmeric text-near-black text-[10px] font-bold flex items-center justify-center">
               {totalUntagged > 9 ? '9+' : totalUntagged}
             </span>
           )}

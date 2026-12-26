@@ -4,6 +4,8 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { UserAccount, Role } from '../types';
 import { supabase } from '../utils/supabaseClient';
 import { isDevLogin } from '../lib/auth/devLogin';
+import { IDLE_LIMIT_MS, idleMs, markActive } from '../lib/auth/idle';
+import { mfaState, verifyMfaCode } from '../lib/auth/mfa';
 import { primeDirectorThresholds } from '../hooks/useDirectorThresholds';
 
 interface AuthContextType {
@@ -16,6 +18,12 @@ interface AuthContextType {
   mustChangePassword: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string; otpSent?: boolean }>;
   logout: () => Promise<void>;
+  /** Password accepted, authenticator code still to come. `user` stays null until then. */
+  mfaPending: boolean;
+  verifyMfa: (code: string) => Promise<{ error?: string }>;
+  /** Ends the session on this device after too long without activity. */
+  expireSession: () => Promise<void>;
+  idleSignedOut: boolean;
   clearMustChangePassword: () => Promise<{ error?: string }>;
   setActiveRole: (role: Role) => Promise<void>;
   isLoading: boolean;
@@ -31,13 +39,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [user, setUser] = useState<UserAccount | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [mfaPending, setMfaPending] = useState(false);
+  const [idleSignedOut, setIdleSignedOut] = useState(false);
   const activeUserIdRef = useRef<string | null>(null);
   useEffect(() => {
     activeUserIdRef.current = user?.id ?? null;
   }, [user]);
 
+  const expireSession = useCallback(async () => {
+    setUser(null);
+    setMfaPending(false);
+    setIdleSignedOut(true);
+    // Local: an idle office PC must not sign the same person out on other devices.
+    await supabase?.auth.signOut({ scope: 'local' });
+  }, []);
+
   const resolveUserRoles = useCallback(async (authUser: SupabaseUser): Promise<boolean> => {
     if (!supabase) return false;
+
+    // Every way into the app passes here, so both sign-in rules are checked here:
+    // a session left idle is over, and an enrolled account must enter its code.
+    if (idleMs(authUser.last_sign_in_at) >= IDLE_LIMIT_MS) {
+      await expireSession();
+      return false;
+    }
+    if ((await mfaState()).codeNeeded) {
+      setUser(null);
+      setMfaPending(true);
+      return true;
+    }
 
     // Fetch roles and per-user profile concurrently. ORDER BY is load-bearing:
     // roles[0] is the fallback active role.
@@ -108,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             mustChangePassword,
           }
     ));
+    setMfaPending(false);
 
     // Debounce & fire-and-forget last_seen_at so login/refresh doesn't block on a write RTT
     const lastSeenMs = profile?.last_seen_at ? Date.parse(profile.last_seen_at) : 0;
@@ -126,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     return true;
-  }, []);
+  }, [expireSession]);
 
   useEffect(() => {
     if (!supabase) {
@@ -146,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (event, session) => {
         if (event === 'SIGNED_OUT' || !session) {
           setUser(null);
+          setMfaPending(false);
           return;
         }
         // INITIAL_SESSION is already handled by getSession() above.
@@ -156,16 +188,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // the form. Skip it; TOKEN_REFRESHED is likewise a no-op for roles.
         if (event === 'INITIAL_SESSION' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') return;
         // Re-authentication of the already-active user (e.g. ChangePassword
-        // verifying the current password via signInWithPassword) emits SIGNED_IN.
+        // verifying the current password via signInWithPassword) emits SIGNED_IN,
+        // and MFA_CHALLENGE_VERIFIED when the account also needs its code.
         // Re-resolving roles here races clearMustChangePassword() and can bounce
         // the user back into /change-password.
-        if (event === 'SIGNED_IN' && session.user && activeUserIdRef.current === session.user.id) return;
+        if ((event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') && session.user && activeUserIdRef.current === session.user.id) return;
         // Deferred: gotrue holds its internal auth lock while it awaits this
         // callback, and resolveUserRoles' queries need that lock for the
         // access token — awaiting them here froze reloads on the loading screen.
         if (session.user) {
           const authUser = session.user;
-          setTimeout(() => { void resolveUserRoles(authUser); }, 0);
+          setTimeout(() => {
+            resolveUserRoles(authUser).catch(err => console.error('[auth] role resolution failed', err));
+          }, 0);
         }
       }
     );
@@ -174,6 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string; otpSent?: boolean }> => {
+    setIdleSignedOut(false);
     if (isDevLogin(email, password)) {
       setUser({
         id: 'dev-admin',
@@ -209,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : 'Sign-in failed. Please try again or contact your administrator.',
       };
     }
+    markActive();
     if (data.user) {
       const resolved = await resolveUserRoles(data.user);
       if (!resolved) {
@@ -218,13 +255,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { success: true };
   }, [resolveUserRoles]);
 
+  const verifyMfa = useCallback(async (code: string): Promise<{ error?: string }> => {
+    const codeError = await verifyMfaCode(code);
+    if (codeError) return { error: codeError };
+    const session = (await supabase?.auth.getSession())?.data.session;
+    if (!session || !(await resolveUserRoles(session.user))) {
+      return { error: 'Your sign-in has ended. Go back and sign in again.' };
+    }
+    return {};
+  }, [resolveUserRoles]);
+
   const logout = useCallback(async () => {
     if (supabase) {
-      await supabase.auth.signOut();
+      // Leaving the code step has only a password behind it: end that session
+      // alone, not the person's sessions on other devices.
+      await supabase.auth.signOut({ scope: mfaPending ? 'local' : 'global' });
     }
     localStorage.removeItem('surya_session');
     setUser(null);
-  }, []);
+    setMfaPending(false);
+  }, [mfaPending]);
 
   // must_change_password is no longer in the caller's column grant on
   // user_profiles (20260725000001) — clearing it goes through the RPC, and
@@ -289,11 +339,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mustChangePassword: user?.mustChangePassword ?? false,
     login,
     logout,
+    mfaPending,
+    verifyMfa,
+    expireSession,
+    idleSignedOut,
     clearMustChangePassword,
     setActiveRole,
     isLoading,
     hasPermission,
-  }), [user, isLoading, login, logout, clearMustChangePassword, setActiveRole, hasPermission]);
+  }), [user, isLoading, mfaPending, idleSignedOut, login, logout, verifyMfa, expireSession, clearMustChangePassword, setActiveRole, hasPermission]);
 
   return (
     <AuthContext.Provider value={value}>

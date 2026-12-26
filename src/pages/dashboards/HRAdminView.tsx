@@ -66,7 +66,7 @@ export function HRAdminView() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-[500] text-near-black uppercase tracking-tight font-serif">
+          <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">
             HR Administration
           </h1>
           <p className="text-stone-gray mt-1 text-sm font-medium">
@@ -137,7 +137,7 @@ export function HRAdminView() {
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream flex items-center gap-2">
           <CalendarClock size={16} className="text-terracotta" />
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">
             Contract Renewals — next {RENEWAL_HORIZON_DAYS} days
           </h2>
         </div>
@@ -147,7 +147,7 @@ export function HRAdminView() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-parchment">
+                <tr className="bg-surface-hover">
                   <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Name</th>
                   <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Designation</th>
                   <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Division</th>
@@ -157,8 +157,8 @@ export function HRAdminView() {
               </thead>
               <tbody className="divide-y divide-border-cream">
                 {renewalQueue.map(c => (
-                  <tr key={c.id} className="hover:bg-parchment transition-colors">
-                    <td className="px-6 py-3 text-charcoal-warm font-medium">{c.Name}</td>
+                  <tr key={c.id} className="hover:bg-surface-hover transition-colors">
+                    <td className="px-6 py-3 text-text font-medium">{c.Name}</td>
                     <td className="px-6 py-3 text-stone-gray">{c.Designation}</td>
                     <td className="px-6 py-3 text-stone-gray font-mono text-xs">{c.Division}</td>
                     <td className="px-6 py-3 text-right text-stone-gray text-xs">{c.ContractEndDate}</td>
@@ -180,12 +180,12 @@ export function HRAdminView() {
       {/* Staff Table */}
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream">
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">All Staff</h2>
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">All Staff</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-parchment">
+              <tr className="bg-surface-hover">
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Name</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Designation</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Division</th>
@@ -196,8 +196,8 @@ export function HRAdminView() {
             </thead>
             <tbody className="divide-y divide-border-cream">
               {staff.map(s => (
-                <tr key={s.ID} className="hover:bg-parchment transition-colors">
-                  <td className="px-6 py-3 text-charcoal-warm font-medium">{s.Name}</td>
+                <tr key={s.ID} className="hover:bg-surface-hover transition-colors">
+                  <td className="px-6 py-3 text-text font-medium">{s.Name}</td>
                   <td className="px-6 py-3 text-stone-gray">{s.Designation}</td>
                   <td className="px-6 py-3 text-stone-gray font-mono text-xs">{s.Division}</td>
                   <td className="px-6 py-3 text-stone-gray">{s.Group}</td>

@@ -299,7 +299,7 @@ export default function Divisions() {
                 </div>
                 <h4 className={clsx(
                   'text-[11px] font-medium leading-relaxed tracking-wide transition-colors',
-                  isSelected ? 'text-terracotta/80' : 'text-text-muted group-hover:text-text'
+                  isSelected ? 'text-terracotta' : 'text-text-muted group-hover:text-text'
                 )}>
                   {div.divName}
                 </h4>
@@ -508,7 +508,7 @@ export default function Divisions() {
           {/* Research Framework */}
           <Card className="p-8 border-none ring-1 ring-border bg-surface relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-32 h-32 -mr-16 -mt-16 bg-terracotta/5 rounded-full blur-3xl group-hover:bg-terracotta/10 transition-all" />
-            <div className="flex items-center gap-2 mb-8 uppercase text-[10px] font-semibold text-olive-gray tracking-[0.2em]">
+            <div className="flex items-center gap-2 mb-8 uppercase text-[10px] font-semibold text-text-muted tracking-[0.2em]">
               <Target size={18} />
               <span>Research Framework</span>
             </div>
@@ -699,7 +699,7 @@ export default function Divisions() {
         {divIP.length > 0 && (
           <div className="space-y-4">
             <div className="flex items-center gap-3 pb-4 border-b border-border">
-              <div className="w-10 h-10 rounded-xl bg-turmeric text-ivory flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-turmeric text-near-black flex items-center justify-center">
                 <Lightbulb size={20} />
               </div>
               <div>

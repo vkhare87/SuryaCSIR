@@ -2,6 +2,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, HashRouter, Navigate, Outlet } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { IdleLogout } from './components/auth/IdleLogout';
 import Dashboard from './pages/Dashboard';
 import { useAuth } from './contexts/AuthContext';
 import { useFeatureControls } from './contexts/FeatureControlContext';
@@ -40,6 +41,8 @@ const Partnerships      = lazy(() => import('./pages/Partnerships'));
 const RnDMonitor        = lazy(() => import('./pages/RnDMonitor'));
 const Portfolio         = lazy(() => import('./pages/Portfolio'));
 const Lessons           = lazy(() => import('./pages/Lessons'));
+const Features          = lazy(() => import('./pages/Features'));
+const RoleGuide         = lazy(() => import('./pages/RoleGuide'));
 const Facilities        = lazy(() => import('./pages/Facilities'));
 const InstrumentDetail  = lazy(() => import('./pages/InstrumentDetail'));
 const CommitteeList     = lazy(() => import('./pages/committees/CommitteeList'));
@@ -174,6 +177,7 @@ function App() {
     <HashRouter>
       <Routes>
         <Route path="/login" element={<Suspense fallback={<RouteFallback />}><Login /></Suspense>} />
+        <Route path="/guide" element={<Suspense fallback={<RouteFallback />}><RoleGuide /></Suspense>} />
         <Route path="/setup" element={<Suspense fallback={<RouteFallback />}><SetupWizard /></Suspense>} />
         
         {/* Protected Application Routes */}
@@ -242,6 +246,7 @@ function App() {
             <Route path="/helpdesk" element={<ProtectedRoute accessPath="/helpdesk"><TicketList /></ProtectedRoute>} />
             <Route path="/recruitment" element={<ProtectedRoute accessPath="/recruitment"><Recruitment /></ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute accessPath="/calendar"><Calendar /></ProtectedRoute>} />
+            <Route path="/features" element={<ProtectedRoute accessPath="/features"><Features /></ProtectedRoute>} />
             <Route path="/work" element={<ProtectedRoute accessPath="/work"><MyWork /></ProtectedRoute>} />
             <Route path="/me" element={<ProtectedRoute accessPath="/me"><MyProfile /></ProtectedRoute>} />
             <Route path="/ask" element={<ProtectedRoute accessPath="/ask"><AskSurya /></ProtectedRoute>} />
@@ -292,6 +297,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <IdleLogout />
     </HashRouter>
   );
 }

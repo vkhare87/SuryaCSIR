@@ -1,16 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SuryaMark } from '../components/ui/SuryaMark';
 import { supabase } from '../utils/supabaseClient';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { ROLE_ROUTES } from '../constants/roleRoutes';
 import { validatePassword, MIN_PASSWORD_LENGTH } from '../lib/auth/passwordPolicy';
+import { mfaState, verifyMfaCode } from '../lib/auth/mfa';
 import { friendlyError } from '../lib/errors';
 
 export default function ChangePassword() {
   const { user, clearMustChangePassword, role } = useAuth();
   const navigate = useNavigate();
+  usePageTitle('Change password');
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -19,6 +22,12 @@ export default function ChangePassword() {
   const [showNew, setShowNew] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [hasMfa, setHasMfa] = useState(false);
+  const [code, setCode] = useState('');
+
+  useEffect(() => {
+    mfaState().then(s => setHasMfa(s.enrolled), err => console.error('[auth] code check failed', err));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +65,16 @@ export default function ChangePassword() {
       if (signInError) {
         setError('Current password is incorrect.');
         return;
+      }
+
+      // The password sign-in above starts a password-only session, and GoTrue
+      // refuses a password change on it when the account has an authenticator app.
+      if (hasMfa) {
+        const codeError = await verifyMfaCode(code);
+        if (codeError) {
+          setError(codeError);
+          return;
+        }
       }
 
       // Step 2: update to the new password.
@@ -213,6 +232,26 @@ export default function ChangePassword() {
                 />
               </div>
             </div>
+
+            {hasMfa && (
+              <div className="space-y-2">
+                <label htmlFor="change-password-code" className="text-[10px] font-semibold text-stone-gray uppercase tracking-widest ml-1">
+                  6-digit code from your authenticator app
+                </label>
+                <input
+                  id="change-password-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  title="6 digits"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full px-4 py-4 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-focus-blue focus:border-focus-blue outline-none text-near-black font-mono tabular-nums"
+                  required
+                />
+              </div>
+            )}
 
             {error && (
               <div role="alert" className="text-xs text-error-crimson font-bold bg-badge-danger-bg p-4 rounded-xl border border-danger/30">

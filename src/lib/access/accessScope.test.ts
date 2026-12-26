@@ -23,20 +23,20 @@ describe('least-privilege role scope', () => {
   it('SystemAdmin is platform-only', () => {
     expect(paths('SystemAdmin').sort()).toEqual([
       '/', '/admin/access-requests', '/admin/holidays', '/admin/platform', '/admin/rag', '/admin/setup', '/ask', '/calendar',
-      '/committees', '/data', '/data/links', '/desk', '/helpdesk', '/irins-sync',
+      '/committees', '/data', '/data/links', '/desk', '/features', '/helpdesk', '/irins-sync',
       '/me', '/meetings', '/verify', '/work',
     ]);
   });
 
   it('Student and ProjectStaff get only the basics', () => {
     for (const r of ['Student', 'ProjectStaff'] as Role[]) {
-      expect(paths(r).sort()).toEqual(['/', '/ask', '/calendar', '/desk', '/helpdesk', '/meetings', '/verify', '/work']);
+      expect(paths(r).sort()).toEqual(['/', '/ask', '/calendar', '/desk', '/features', '/helpdesk', '/meetings', '/verify', '/work']);
     }
   });
 
-  it('pending identities see only their dashboard and helpdesk', () => {
+  it('pending identities see only their dashboard, helpdesk and the feature list', () => {
     for (const r of ['Guest', 'DefaultUser'] as Role[]) {
-      expect(paths(r).sort()).toEqual(['/', '/helpdesk']);
+      expect(paths(r).sort()).toEqual(['/', '/features', '/helpdesk']);
     }
   });
 

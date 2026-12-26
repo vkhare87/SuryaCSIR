@@ -155,7 +155,7 @@ export default function Facilities() {
           <div className="font-semibold text-text group-hover:text-terracotta transition-colors">{e.Name}</div>
           <div className="text-xs text-text-muted mt-0.5 font-mono">
             {e.instrument_code ?? e.UInsID}
-            {e.manufacturer && <span className="ml-1.5 text-text-muted/70">· {e.manufacturer}</span>}
+            {e.manufacturer && <span className="ml-1.5 text-text-muted">· {e.manufacturer}</span>}
           </div>
         </button>
       ),

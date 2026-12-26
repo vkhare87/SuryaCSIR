@@ -15,7 +15,7 @@ import {
 } from '../lib/desk/generalMeetingsApi';
 
 const ORGANISERS = new Set(['Director', 'MasterAdmin', 'SystemAdmin', 'HOD', 'DivisionHead']);
-const input = 'px-2.5 py-1.5 rounded border border-border bg-background text-xs text-text';
+const input = 'min-w-0 px-2.5 py-1.5 rounded border border-border bg-background text-xs text-text';
 
 export default function GeneralMeetings() {
   const { user, activeRole } = useAuth();

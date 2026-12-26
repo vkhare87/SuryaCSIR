@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { MfaCodeForm } from '../components/auth/MfaCodeForm';
+import { usePageTitle } from '../hooks/usePageTitle';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Lock, ArrowRight, Mail, ExternalLink, Newspaper,
   Eye, Scale, Users, Clock, Map, Compass, BookOpen,
@@ -110,12 +112,13 @@ export default function Login() {
   const [paused, setPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-  const { login, isAuthenticated, role } = useAuth();
+  const { login, isAuthenticated, role, mfaPending, idleSignedOut } = useAuth();
+  usePageTitle('Sign in');
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (paused || userPaused || reducedMotion) return;
     let fade: ReturnType<typeof setTimeout> | undefined;
     const interval = setInterval(() => {
       setTickerVisible(false);
@@ -124,8 +127,8 @@ export default function Login() {
         setTickerVisible(true);
       }, 400);
     }, 4000);
-    return () => { clearInterval(interval); clearTimeout(fade); };
-  }, [reducedMotion]);
+    return () => { clearInterval(interval); clearTimeout(fade); setTickerVisible(true); };
+  }, [paused, userPaused, reducedMotion]);
 
   // Auto-advance slides; including `slide` in deps resets the timer after a manual jump
   useEffect(() => {
@@ -166,11 +169,11 @@ export default function Login() {
   const slideContent = [
     /* ---- Slide 1: SURYA hero ---- */
     <div key="hero" className="relative min-h-full flex flex-col justify-center">
-      <NetworkCanvas className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />
+      <NetworkCanvas paused={userPaused} className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />
       <div className="relative z-10 flex flex-col gap-6">
         <div className="relative flex items-center gap-3 lg:gap-6">
           <div
-            className="absolute -left-16 top-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full pointer-events-none animate-amber-glow"
+            className={`absolute -left-16 top-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full pointer-events-none ${userPaused ? '' : 'animate-amber-glow'}`}
             style={{ background: 'radial-gradient(circle, rgba(201,100,66,0.45) 0%, rgba(201,100,66,0.12) 35%, transparent 70%)' }}
           />
           <SuryaMark alt="" className="relative h-16 w-16 rounded-xl p-1 lg:h-24 lg:w-24 lg:rounded-2xl lg:p-2" />
@@ -192,7 +195,7 @@ export default function Login() {
               </div>
               <div>
                 <div className="text-[11px] font-semibold text-ivory uppercase tracking-wider">{item.title}</div>
-                <div className="text-[10px] text-warm-silver leading-relaxed mt-0.5 opacity-70 group-hover:opacity-100 transition-opacity">{item.body}</div>
+                <div className="text-[10px] text-warm-silver leading-relaxed mt-0.5 opacity-80 group-hover:opacity-100 transition-opacity">{item.body}</div>
               </div>
             </div>
           ))}
@@ -422,10 +425,9 @@ export default function Login() {
             {!reducedMotion && (
               <button
                 type="button"
-                aria-label={userPaused ? 'Play slides' : 'Pause slides'}
-                aria-pressed={userPaused}
+                aria-label={userPaused ? 'Play moving content' : 'Pause moving content'}
                 onClick={() => setUserPaused(p => !p)}
-                className="p-1 rounded-full text-ivory/60 hover:text-ivory"
+                className="p-2 -m-1 rounded-full text-ivory/80 hover:text-ivory"
               >
                 {userPaused ? <Play size={14} /> : <Pause size={14} />}
               </button>
@@ -468,7 +470,15 @@ export default function Login() {
             </div>
           </div>
 
-          {magicLinkSent ? (
+          {idleSignedOut && !mfaPending && !magicLinkSent && (
+            <div role="status" className="text-xs text-near-black bg-parchment p-4 rounded-xl border border-border-cream leading-relaxed">
+              You were signed out because SURYA was not used for 15 minutes. Please sign in again.
+            </div>
+          )}
+
+          {mfaPending ? (
+            <MfaCodeForm />
+          ) : magicLinkSent ? (
             <div className="space-y-6">
               <div className="flex flex-col items-center gap-4 py-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-archive-green/10 border border-archive-green/30 flex items-center justify-center text-archive-green">
@@ -556,6 +566,9 @@ export default function Login() {
 
           {/* Footer Branding */}
           <div className="pt-6 flex flex-col items-center">
+            <Link to="/guide" className="mb-6 p-2 -m-2 text-sm font-semibold text-terracotta underline underline-offset-4">
+              What can I do in SURYA?
+            </Link>
             <div className="text-[10px] font-semibold text-stone-gray tracking-[0.25em] uppercase mb-4">Institutional Reflective Service</div>
             <p className="text-[10px] text-stone-gray leading-relaxed text-center font-medium px-4">
               Access to this system is restricted to verified CSIR-AMPRI officials.

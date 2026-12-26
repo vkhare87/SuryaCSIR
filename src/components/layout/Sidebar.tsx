@@ -145,7 +145,7 @@ function CollapsedDomainFlyout({
             className="absolute left-full top-0 pl-2 z-50"
           >
             <div className="w-56 rounded-xl bg-near-black border border-warm-silver/20 p-2 shadow-[var(--shadow-e4)] space-y-1">
-              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/65">
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/80">
                 {section.label}
               </div>
               {section.items.map(item => (
@@ -203,7 +203,7 @@ function SidebarBody({
           <div className="flex items-center gap-2 min-w-0">
             <SuryaMark alt="" className="h-9 w-9 rounded-lg p-0.5" />
             <span className="font-bold text-lg tracking-wider text-ivory font-serif">SURYA</span>
-            <span className="text-[10px] font-mono text-warm-silver/60">AMPRI</span>
+            <span className="text-[10px] font-mono text-warm-silver/80">AMPRI</span>
           </div>
         )}
         {!isMobileView && (
@@ -234,7 +234,7 @@ function SidebarBody({
         {/* Tier 1: Role-tailored pinned items */}
         <div className="space-y-0.5">
           {expanded && (
-            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/55">
+            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/80">
               For you
             </div>
           )}
@@ -254,7 +254,7 @@ function SidebarBody({
         {domainSections.length > 0 && (
           <div className="mt-5 pt-4 border-t border-dark-surface/80 space-y-1">
             {expanded && (
-              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/55">
+              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm-silver/80">
                 Explore
               </div>
             )}
@@ -293,7 +293,7 @@ function SidebarBody({
                   >
                     <section.icon
                       size={17}
-                      className={clsx('shrink-0', hasActiveChild ? 'text-terracotta' : 'text-warm-silver/75')}
+                      className={clsx('shrink-0', hasActiveChild ? 'text-terracotta' : 'text-warm-silver/80')}
                     />
                     <span className="flex-1 text-left truncate">{section.label}</span>
                     {sectionBadge > 0 && !isOpen && (
@@ -306,7 +306,7 @@ function SidebarBody({
                     )}
                     <ChevronDown
                       size={14}
-                      className={clsx('shrink-0 text-warm-silver/60 transition-transform duration-150', isOpen && 'rotate-180')}
+                      className={clsx('shrink-0 text-warm-silver/80 transition-transform duration-150', isOpen && 'rotate-180')}
                     />
                   </button>
 

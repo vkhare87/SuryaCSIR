@@ -199,7 +199,7 @@ export default function ProjectStaffRoster() {
           <h1 className="text-2xl font-[500] text-text font-serif">Project Staff</h1>
           <p className="text-text-muted mt-1">Project-funded personnel, separate from permanent staff</p>
         </div>
-        <div className="flex gap-1 bg-surface border border-border rounded-lg p-1">
+        <div className="flex flex-wrap gap-1 bg-surface border border-border rounded-lg p-1">
           {tabBtn('list', 'List')}
           {tabBtn('analytics', 'Analytics')}
           {keeps && tabBtn('engagements', 'Engagements')}

@@ -89,6 +89,15 @@ When you ship a new feature or modify an existing one, copy this block into the 
     2. Grant an individual user extra access to specific pages (`feature_grants`) without changing their role (data reads still follow RLS).
     3. Manage user accounts and role assignments.
 
+### Role Guide & Features Page
+- **What it does:** Explains in plain words what each role can do, and what every feature is for.
+- **Who uses it:** Role Guide: anyone, without signing in. Features page: every signed-in user.
+- **Where to find it:** `/guide` (link on the sign-in page), `/features` (sidebar → Overview)
+- **How it works:**
+  - The texts live in `src/constants/guide.ts`. Access is never written there: both pages read `ACCESS_MAP`, and the `Record` types fail the build when a new page or role has no text.
+  - The Role Guide is public, so HR, Finance, System and Master Admin show a one-line summary only, and pages of the Admin menu are never listed.
+  - The Features page shows **Open** for what the user can open (role, personal grant, switches), and otherwise who can. People still waiting for a role do not see the Admin section.
+
 ### Navigation, Command Palette, Theme & Accessibility
 - **What it does:** Keeps daily navigation fast across desktop and mobile while enforcing institute accessibility and layout standards.
 - **Who uses it:** All authenticated users.

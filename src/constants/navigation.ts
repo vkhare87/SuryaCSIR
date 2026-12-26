@@ -4,7 +4,7 @@ import {
   ClipboardCheck, Ticket as TicketIcon, CalendarDays, UserCog, UserCheck,
   ScanText, Sparkles, Share2, Microscope, SlidersHorizontal, Inbox, Gauge,
   Lightbulb, Link2, Scale, ClipboardList, TrendingUp, GraduationCap, Compass,
-  ShieldCheck, Wrench, DoorOpen, FileCheck2, Stamp, ServerCog, Settings2,
+  ShieldCheck, Wrench, DoorOpen, FileCheck2, LayoutGrid, Stamp, ServerCog, Settings2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -38,6 +38,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/explore',           label: 'Explore Graph',     icon: Share2,          keywords: ['network', 'relations', 'connections'] },
       { path: '/calendar',          label: 'Calendar',          icon: CalendarIcon,    keywords: ['events', 'schedule', 'holidays'] },
       { path: '/meetings',          label: 'Meetings',          icon: CalendarDays,    keywords: ['general meeting', 'town hall', 'rsvp', 'invite'] },
+      { path: '/features',          label: 'Features',          icon: LayoutGrid,      keywords: ['help', 'guide', 'what can surya do'] },
     ],
   },
   {

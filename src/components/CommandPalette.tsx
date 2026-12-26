@@ -463,7 +463,7 @@ export default function CommandPalette({
             placeholder="Search pages, staff, projects, documents, or actions…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent border-none outline-none text-text text-base placeholder:text-text-muted/60"
+            className="flex-1 bg-transparent border-none outline-none text-text text-base placeholder:text-text-muted"
           />
           {query && (
             <button
@@ -568,7 +568,7 @@ export default function CommandPalette({
           ) : (
             <div className="p-10 text-center">
               <p className="text-sm text-text-muted italic">No matches found for &ldquo;{query}&rdquo;</p>
-              <p className="text-xs text-text-muted/70 mt-1">
+              <p className="text-xs text-text-muted mt-1">
                 Try a staff name, project code, page title, or command like &ldquo;dark&rdquo;
               </p>
             </div>

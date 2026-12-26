@@ -52,7 +52,7 @@ export default function ExploreGraph() {
                 style={{
                   borderColor: on ? ENTITY_META[k].color : 'var(--color-border)',
                   background: on ? `${ENTITY_META[k].color}1a` : 'transparent',
-                  color: on ? ENTITY_META[k].color : 'var(--color-text-muted)',
+                  color: on ? 'var(--color-text)' : 'var(--color-text-muted)',
                 }}>
                 <span className="w-2 h-2 rounded-full" style={{ background: ENTITY_META[k].color, opacity: on ? 1 : 0.35 }} />
                 {KIND_LABEL[k]}

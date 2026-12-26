@@ -115,5 +115,10 @@ secure_password_change = true
 double_confirm_changes = true
 enable_confirmations = true
 
+# Login asks enrolled accounts for a TOTP code: turning this off locks them out.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [analytics]
 enabled = false
