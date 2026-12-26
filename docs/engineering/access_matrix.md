@@ -22,8 +22,8 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 6. **Detail & role-home routes:** Detail pages (`/staff/:id`, `/projects/:id`,
    `/facilities/:uInsID`) require a verified role (not Guest / DefaultUser); RLS scopes
    the row. Role dashboard aliases (such as `/pme` via `ROLE_ROUTES.PME` for `PME`)
-   render the home dashboard covered by `/` in `ACCESS_MAP`. Login, setup and
-   change-password are the only unguarded routes — `src/constants/access.test.ts` fails
+   render the home dashboard covered by `/` in `ACCESS_MAP`. Login, setup,
+   change-password and the public Role Guide (`/guide`) are the only unguarded routes — `src/constants/access.test.ts` fails
    if another appears.
 
 ## Role profiles
@@ -41,7 +41,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | Student / ProjectStaff | Scholar / project hire | Own dashboard, Ask SURYA, My Work, calendar, helpdesk |
 | EmpoweredCommittee | PMS final scoring | PMS + committee queue, My Work, My Profile |
 | PME | Project monitoring office | Dashboard (`/pme`), Projects, Proposals, Progress Reports, Project Staff, Expertise Finder, Partnerships, R&D Monitor, Project Portfolio, Lessons Learned, Committees. Not an admin: no HR, appraisal or account pages |
-| Guest / DefaultUser | Not yet approved | Dashboard (pending view) and helpdesk only |
+| Guest / DefaultUser | Not yet approved | Dashboard (pending view), helpdesk and the feature list only |
 
 ## Matrix
 
@@ -56,6 +56,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | My Work | `/work` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
 | My Profile | `/me` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● |
 | Calendar | `/calendar` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
+| Features | `/features` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | Intelligence | `/intelligence` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · |
 | Explore Graph | `/explore` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · |
 | Human Capital | `/staff` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |

@@ -136,6 +136,13 @@ Privileged roles covered: **`Director`**, **`MasterAdmin`**, **`SystemAdmin`**, 
 
 ### Production Cutover Steps
 1. Have every user holding any of the 5 privileged roles open `/me` (or `/admin/platform` for admins) and enroll a TOTP authenticator app.
-2. Confirm every privileged user signs in with a verified `AAL2` session.
+2. Confirm every privileged user signs in with a verified `AAL2` session. The login page asks every enrolled account for its code, whether or not enforcement is on.
 3. In `/admin/platform` → **Settings** → **Two-Factor Authentication (TOTP)** (or via `SELECT public.platform_set_mfa_enforcement(true);` as `MasterAdmin`), enable **Enforced (AAL2 required)**.
 4. Every toggle is recorded in `public.platform_audit_log` with before/after values and actor attribution.
+
+### Lost Phone
+An enrolled user without the authenticator app cannot sign in. Check who is asking first, in person or by a known phone number. Then remove the factor as the database owner, and the user can sign in with the password and enroll again:
+```sql
+DELETE FROM auth.mfa_factors
+WHERE user_id = (SELECT id FROM auth.users WHERE email = '<user email>');
+```

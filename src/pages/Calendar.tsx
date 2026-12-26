@@ -315,7 +315,7 @@ export default function Calendar() {
               onClick={() => toggleKindFilter(k)}
               className={clsx(
                 'px-3 py-1 rounded-full border transition-colors flex items-center gap-1.5',
-                off ? 'border-border text-text-muted/50 line-through' : 'border-border text-text hover:bg-surface-hover'
+                off ? 'border-border text-text-muted line-through' : 'border-border text-text hover:bg-surface-hover'
               )}
             >
               <span className={clsx('w-2 h-2 rounded-full', EVENT_COLOR[k])} />
@@ -355,7 +355,7 @@ export default function Calendar() {
 
             <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
               {DAY_NAMES.map((d, i) => (
-                <div key={i} className="text-[10px] font-bold text-text-muted/60 py-1">{d}</div>
+                <div key={i} className="text-[10px] font-bold text-text-muted py-1">{d}</div>
               ))}
             </div>
 
@@ -513,11 +513,11 @@ export default function Calendar() {
                           <button
                             key={e.id}
                             onClick={() => setDetailEvent(e)}
-                            className={clsx('w-full text-left rounded-md p-1.5 text-ivory text-[10px] font-bold shadow-sm', EVENT_COLOR[e.kind])}
+                            className={clsx('w-full text-left rounded-md p-1.5 bg-surface-hover text-text text-[10px] font-bold shadow-sm border-l-4', EVENT_BORDER[e.kind])}
                             title={e.title}
                           >
                             <div className="truncate">{e.title}</div>
-                            <div className="opacity-80 font-normal">{EVENT_LABEL[e.kind]}</div>
+                            <div className="font-normal">{EVENT_LABEL[e.kind]}</div>
                           </button>
                         ))}
                       </div>

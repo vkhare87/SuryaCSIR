@@ -22,7 +22,7 @@ export function Button({
   const variants = {
     primary: "text-ivory shadow-[var(--shadow-e1)] hover:shadow-[var(--shadow-e2)] [background:var(--gradient-brand)] hover:brightness-105",
     secondary: "bg-warm-sand text-charcoal-warm hover:bg-warm-sand-hover shadow-[0px_0px_0px_1px_var(--color-ring-warm)]",
-    ghost: "text-olive-gray hover:text-text hover:bg-surface-hover",
+    ghost: "text-text-muted hover:text-text hover:bg-surface-hover",
     danger: "bg-danger text-ivory hover:brightness-95 shadow-[0px_0px_0px_1px_var(--color-danger)]",
   };
 

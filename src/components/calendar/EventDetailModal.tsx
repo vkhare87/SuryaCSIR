@@ -114,7 +114,7 @@ export function EventDetailModal({
             </div>
             <div className="text-xs uppercase font-bold text-text-muted">
               {EVENT_LABEL[event.kind]}
-              {sourceLabel && <span className="ml-2 text-text-muted/70 normal-case font-normal">({sourceLabel})</span>}
+              {sourceLabel && <span className="ml-2 text-text-muted normal-case font-normal">({sourceLabel})</span>}
             </div>
 
             {teamsUrl && (
@@ -215,7 +215,7 @@ export function EventDetailModal({
             )}
 
             {isDerived && (
-              <div className="text-xs text-text-muted/60 pt-3 border-t border-border">
+              <div className="text-xs text-text-muted pt-3 border-t border-border">
                 This event is derived from master data. Edit the source record (Staff / Project) to change it.
               </div>
             )}

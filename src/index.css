@@ -43,6 +43,22 @@
   --color-text: var(--color-text);
   --color-text-muted: var(--color-text-muted);
 
+  /* Readable shades (WCAG 1.4.3, 4.5:1). text-* takes these, set per theme
+     below; borders, tints and icons-as-decoration keep the brand shade above. */
+  --text-color-terracotta: var(--text-color-terracotta);
+  --text-color-coral: var(--text-color-coral);
+  --text-color-danger: var(--text-color-danger);
+  --text-color-error-crimson: var(--text-color-error-crimson);
+  --text-color-stone-gray: var(--text-color-stone-gray);
+  --text-color-warm-silver: var(--text-color-warm-silver);
+  --text-color-turmeric: var(--text-color-turmeric);
+  --text-color-archive-green: var(--text-color-archive-green);
+  --text-color-brand-blue: var(--text-color-brand-blue);
+  /* Fills that carry ivory text. */
+  --background-color-terracotta: #ad5234;
+  --background-color-terracotta-hover: #984529;
+  --background-color-brand-blue: #1d68ad;
+
   /* Fonts */
   --font-sans: 'Inter', system-ui, sans-serif;
   /* DESIGN.md: IBM Plex Mono with tabular-nums for IDs, dates and scores —
@@ -104,7 +120,7 @@
   --color-surface-raised: #ffffff;
   --shadow-dark-highlight: 0 0 0 0 transparent;
   --gradient-hero: radial-gradient(1200px 600px at 20% -10%, #faf3ea 0%, transparent 60%), radial-gradient(900px 500px at 90% 0%, #f3ede2 0%, transparent 55%), #f5f4ed;
-  --gradient-brand: linear-gradient(135deg, #d97757 0%, #c96442 100%);
+  --gradient-brand: linear-gradient(135deg, #ad5234 0%, #9f492e 100%);
   --gradient-glow: radial-gradient(circle at 50% 0%, rgba(217, 119, 87, 0.18), transparent 70%);
 }
 
@@ -133,6 +149,36 @@
   --gradient-glow: radial-gradient(circle at 50% 0%, rgba(217, 119, 87, 0.28), transparent 70%);
 }
 
+/* Text shades. The sidebar and login panels keep one ground in both themes, so
+   the ground picks the shade, not only the theme. */
+:root,
+.bg-ivory,
+.bg-warm-sand,
+.bg-parchment {
+  --text-color-terracotta: #994529;
+  --text-color-coral: #994529;
+  --text-color-danger: #b53333;
+  --text-color-error-crimson: #b53333;
+  --text-color-stone-gray: #66655f;
+  --text-color-warm-silver: #66655f;
+  --text-color-turmeric: #80570f;
+  --text-color-archive-green: #3f5c46;
+  --text-color-brand-blue: #1d68ad;
+}
+
+.dark,
+.bg-near-black {
+  --text-color-terracotta: #eb9a7c;
+  --text-color-coral: #eb9a7c;
+  --text-color-danger: #e88a8a;
+  --text-color-error-crimson: #e88a8a;
+  --text-color-stone-gray: #b0aea5;
+  --text-color-warm-silver: #b0aea5;
+  --text-color-turmeric: #e0b65e;
+  --text-color-archive-green: #93b59b;
+  --text-color-brand-blue: #6cb4f5;
+}
+
 /* Density Variants */
 /* Set by ThemeContext on <html data-density>. */
 :root[data-density="compact"] {
@@ -158,6 +204,10 @@
     @apply antialiased min-h-screen text-text bg-background;
     line-height: 1.60;
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  ::placeholder {
+    color: var(--color-text-muted);
   }
 }
 

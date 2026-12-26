@@ -43,7 +43,7 @@ export function SectionComments({ section, comments, mode, currentUserId, onReso
                 aria-label={c.resolvedAt ? 'Mark not done' : 'Mark done'}
                 onClick={() => void onResolve(c, !c.resolvedAt)}
                 className={clsx('mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center',
-                  c.resolvedAt ? 'bg-archive-green border-archive-green text-ivory' : 'border-border bg-surface')}
+                  c.resolvedAt ? 'bg-archive-green border-archive-green text-ivory dark:text-near-black' : 'border-border bg-surface')}
               >
                 {c.resolvedAt && <Check size={11} />}
               </button>

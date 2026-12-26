@@ -42,6 +42,8 @@ export const ACCESS_MAP = {
   // Own research profile (staff_profile_facts); needs a linked staff row.
   '/me':                      STAFF,
   '/calendar':                VERIFIED,
+  // Help page. Holds no institute data, so people waiting for a role may read it too.
+  '/features':                ALL_ROLES,
   '/intelligence':            ['Director', ...DIV_MANAGERS, ...MASTER] as Role[],
   '/explore':                 ['Director', ...DIV_MANAGERS, ...MASTER] as Role[],
   '/staff':                   ['Director', ...DIV_MANAGERS, ...HR] as Role[],
@@ -114,6 +116,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/work':                    'My Work',
   '/me':                      'My Profile',
   '/calendar':                'Calendar',
+  '/features':                'Features',
   '/intelligence':            'Intelligence',
   '/explore':                 'Explore Graph',
   '/staff':                   'Human Capital',

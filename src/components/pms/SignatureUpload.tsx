@@ -69,7 +69,7 @@ export function SignatureUpload({ currentUrl, onUpload }: Props) {
         >
           <Upload size={20} className="mb-1" />
           <span className="text-xs">Click to upload signature</span>
-          <span className="text-xs opacity-60">JPEG / PNG · max 2 MB</span>
+          <span className="text-xs">JPEG / PNG · max 2 MB</span>
         </div>
       )}
       {uploading && <p className="text-xs text-text-muted">Uploading…</p>}

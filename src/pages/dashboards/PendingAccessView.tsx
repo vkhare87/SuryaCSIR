@@ -66,20 +66,20 @@ export function PendingAccessView() {
       <div className="max-w-lg w-full space-y-8">
         <div className="text-center space-y-3">
           <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-full bg-parchment border border-border-cream flex items-center justify-center text-terracotta">
+            <div className="w-20 h-20 rounded-full bg-surface-hover border border-border flex items-center justify-center text-terracotta">
               {pending ? <Clock size={36} /> : <Send size={32} />}
             </div>
           </div>
-          <h1 className="text-3xl font-[500] text-near-black uppercase tracking-tight font-serif">
+          <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">
             {pending ? 'Request Submitted' : 'Request Access'}
           </h1>
           <div className="h-1 w-16 bg-terracotta rounded-full mx-auto" />
         </div>
 
         {user?.email && (
-          <div className="bg-parchment border border-border-cream rounded-[12px] px-6 py-3 flex items-center gap-3">
+          <div className="bg-surface-hover border border-border rounded-[12px] px-6 py-3 flex items-center gap-3">
             <Mail size={16} className="text-stone-gray shrink-0" />
-            <span className="text-sm text-charcoal-warm font-medium">{user.email}</span>
+            <span className="text-sm text-text font-medium">{user.email}</span>
           </div>
         )}
 

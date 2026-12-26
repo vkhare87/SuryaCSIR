@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { NotificationBell } from './NotificationBell';
+import { SkipLink } from './SkipLink';
 import { SavedViewsMenu } from './SavedViewsMenu';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUI } from '../../contexts/UIContext';
@@ -24,6 +25,7 @@ import { useEntityBreadcrumb } from '../../hooks/useEntityBreadcrumb';
 import { useNavBadges } from '../../hooks/useNavBadges';
 import { useRecentRoutes } from '../../hooks/useRecentRoutes';
 import { useFocusMode } from '../../hooks/useFocusMode';
+import { usePageTitle } from '../../hooks/usePageTitle';
 import { ErrorBoundary, PageErrorCard } from '../ErrorBoundary';
 import { SuryaMark } from '../ui/SuryaMark';
 import { OfflineServiceBanner } from '../ui/OfflineServiceBanner';
@@ -49,11 +51,12 @@ export function Layout() {
   const resolvedLeaf = useEntityBreadcrumb(pathname);
   const trail = pageTrail(pathname, resolvedLeaf);
   const currentTitle = trail[trail.length - 1]?.label;
+  usePageTitle(currentTitle ?? 'Dashboard');
   const recentRoutes = useRecentRoutes(pathname, currentTitle);
   const navBadges = useNavBadges();
   const pendingCount = (navBadges['/work'] ?? 0) + (navBadges['/proposals'] ?? 0) + (navBadges['/pms'] ?? 0);
   const { focusMode, canOfferFocusButton, toggleFocusMode, exitFocusMode } = useFocusMode(pathname);
-  const { isMobile, deviceType } = useUI();
+  const { isMobile, deviceType, slashShortcut } = useUI();
   const { error } = useData();
   const toast = useToast();
   const { canAccess, controlsDegraded } = useFeatureControls();
@@ -94,23 +97,18 @@ export function Layout() {
         else copilot.openCopilot();
         return;
       }
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {
+      if (slashShortcut && e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {
         e.preventDefault();
         setCommandPaletteOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canAsk, copilot]);
+  }, [canAsk, copilot, slashShortcut]);
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden font-sans">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-terracotta focus:text-ivory focus:text-xs focus:font-semibold"
-      >
-        Skip to main content
-      </a>
+      <SkipLink />
       {!focusMode && (
         <Sidebar
           isMobile={isMobile}
@@ -238,7 +236,7 @@ export function Layout() {
                 >
                   <Sparkles size={14} className="shrink-0" />
                   <span className="hidden xl:inline">Ask</span>
-                  <kbd className="hidden xl:inline font-mono text-[10px] opacity-75">⌘J</kbd>
+                  <kbd className="hidden xl:inline font-mono text-[10px]">⌘J</kbd>
                 </button>
               )}
 

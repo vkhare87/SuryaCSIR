@@ -15,7 +15,7 @@ export function GuestView() {
   return (
     <div className="space-y-8 pb-12">
       <div>
-        <h1 className="text-3xl font-[500] text-near-black uppercase tracking-tight font-serif">
+        <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">
           CSIR-AMPRI Overview
         </h1>
         <p className="text-stone-gray mt-1 text-sm font-medium">
@@ -29,12 +29,12 @@ export function GuestView() {
 
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream">
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">Research Divisions</h2>
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">Research Divisions</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-parchment">
+              <tr className="bg-surface-hover">
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Division</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Research Areas</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Status</th>
@@ -42,15 +42,15 @@ export function GuestView() {
             </thead>
             <tbody className="divide-y divide-border-cream">
               {divisions.map(d => (
-                <tr key={d.divCode} className="hover:bg-parchment transition-colors">
+                <tr key={d.divCode} className="hover:bg-surface-hover transition-colors">
                   <td className="px-6 py-3">
-                    <div className="font-medium text-charcoal-warm">{d.divName}</div>
+                    <div className="font-medium text-text">{d.divName}</div>
                     <div className="text-[11px] text-warm-silver font-mono">{d.divCode}</div>
                   </td>
                   <td className="px-6 py-3 text-stone-gray text-xs max-w-[280px]">{d.divResearchAreas}</td>
                   <td className="px-6 py-3">
                     <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                      d.divStatus === 'Active' ? 'bg-archive-green/10 text-archive-green' : 'bg-parchment text-stone-gray'
+                      d.divStatus === 'Active' ? 'bg-archive-green/10 text-archive-green' : 'bg-surface-hover text-stone-gray'
                     }`}>
                       {d.divStatus}
                     </span>

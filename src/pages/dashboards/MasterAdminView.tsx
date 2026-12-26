@@ -45,14 +45,14 @@ const ROLE_COLORS: Record<string, string> = {
   DivisionHead: 'bg-iron-gall/10 text-iron-gall',
   HOD:          'bg-iron-gall/10 text-iron-gall',
   Scientist:    'bg-archive-green/10 text-archive-green',
-  Technician:   'bg-parchment text-charcoal-warm',
+  Technician:   'bg-surface-hover text-text',
   HRAdmin:      'bg-badge-warning-bg text-badge-warning-fg',
   FinanceAdmin: 'bg-badge-warning-bg text-badge-warning-fg',
   SystemAdmin:  'bg-iron-gall/10 text-iron-gall',
   MasterAdmin:  'bg-near-black text-ivory',
   Student:      'bg-archive-green/10 text-archive-green',
   ProjectStaff: 'bg-iron-gall/10 text-iron-gall',
-  Guest:        'bg-parchment text-stone-gray',
+  Guest:        'bg-surface-hover text-stone-gray',
   DefaultUser:  'bg-badge-danger-bg text-badge-danger-fg',
   EmpoweredCommittee: 'bg-iron-gall/10 text-iron-gall',
   PME:          'bg-surface-hover text-brand-blue',
@@ -314,8 +314,8 @@ export function MasterAdminView() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={pmsByStatus} margin={{ top: 10, right: 16, left: -20, bottom: 0 }}>
                   <CartesianGrid stroke="#e8e6dc" vertical={false} />
-                  <XAxis dataKey="label" stroke="#87867f" tickLine={false} axisLine={false} fontSize={11} />
-                  <YAxis stroke="#87867f" tickLine={false} axisLine={false} allowDecimals={false} />
+                  <XAxis dataKey="label" stroke="var(--color-text-muted)" tickLine={false} axisLine={false} fontSize={11} />
+                  <YAxis stroke="var(--color-text-muted)" tickLine={false} axisLine={false} allowDecimals={false} />
                   <Tooltip contentStyle={{ background: '#faf9f5', border: '1px solid #e8e6dc', borderRadius: 8 }} />
                   <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                     {pmsByStatus.map((entry) => (<Cell key={entry.status} fill={entry.color} />))}
@@ -353,7 +353,7 @@ export function MasterAdminView() {
 
       {/* ── Backend health ───────────────────────────────────────── */}
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">Backend Health</h2>
+        <h2 className="text-base font-semibold text-text uppercase tracking-wide">Backend Health</h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
           <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface-hover">
             <Database size={18} className={isBackendProvisioned ? 'text-archive-green' : 'text-text-muted'} />
@@ -392,7 +392,7 @@ export function MasterAdminView() {
       <Card className="p-0 overflow-hidden">
         <details className="group/users">
         <summary className="px-6 py-4 flex items-center justify-between gap-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden group-open/users:border-b group-open/users:border-border">
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">Users &amp; Roles</h2>
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">Users &amp; Roles</h2>
           <span className="flex items-center gap-2 text-xs text-text-muted">
             {users.length} accounts
             <ChevronDown size={16} className="transition-transform group-open/users:rotate-180" />
@@ -406,7 +406,7 @@ export function MasterAdminView() {
         ) : (
           <div className="divide-y divide-border-cream">
             {users.map(u => (
-              <div key={u.user_id} className="px-6 py-4 hover:bg-parchment/50 transition-colors">
+              <div key={u.user_id} className="px-6 py-4 hover:bg-surface-hover/50 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -423,7 +423,7 @@ export function MasterAdminView() {
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {u.roles.map(role => (
                         <div key={role} className="flex items-center gap-1">
-                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${ROLE_COLORS[role] ?? 'bg-parchment text-charcoal-warm'}`}>
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${ROLE_COLORS[role] ?? 'bg-surface-hover text-text'}`}>
                             {role}
                           </span>
                           <button
@@ -501,7 +501,7 @@ export function MasterAdminView() {
       <Card className="p-0 overflow-hidden">
         <details className="group/divs">
         <summary className="px-6 py-4 flex items-center justify-between gap-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden group-open/divs:border-b group-open/divs:border-border">
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">Division Strength</h2>
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">Division Strength</h2>
           <span className="flex items-center gap-2 text-xs text-text-muted">
             {divisions.length} divisions
             <ChevronDown size={16} className="transition-transform group-open/divs:rotate-180" />
@@ -510,7 +510,7 @@ export function MasterAdminView() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-parchment">
+              <tr className="bg-surface-hover">
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-text-muted">Code</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-text-muted">Name</th>
                 <th className="px-6 py-3 text-right text-[11px] font-semibold uppercase tracking-widest text-text-muted">Current</th>
@@ -525,7 +525,7 @@ export function MasterAdminView() {
                   ? Math.round((d.divCurrentStrength / d.divSanctionedstrength) * 100)
                   : 0;
                 return (
-                  <tr key={d.divCode} className="hover:bg-parchment transition-colors">
+                  <tr key={d.divCode} className="hover:bg-surface-hover transition-colors">
                     <td className="px-6 py-3 font-mono text-xs text-terracotta font-semibold">{d.divCode}</td>
                     <td className="px-6 py-3 text-text">{d.divName}</td>
                     <td className="px-6 py-3 text-right font-semibold text-text">{d.divCurrentStrength}</td>

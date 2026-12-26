@@ -143,7 +143,7 @@ export function EntityEditModal({ type, record, onClose, onSaved }: EntityEditMo
                 <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-1.5">
                   {f.label}
                   {f.required && <span className="text-danger ml-1">*</span>}
-                  {isPk && <span className="ml-1.5 text-[10px] font-normal text-text-muted/60 normal-case tracking-normal">(primary key)</span>}
+                  {isPk && <span className="ml-1.5 text-[10px] font-normal text-text-muted normal-case tracking-normal">(primary key)</span>}
                 </label>
                 <input
                   type="text"
@@ -152,7 +152,7 @@ export function EntityEditModal({ type, record, onClose, onSaved }: EntityEditMo
                   disabled={disabled}
                   placeholder={f.example}
                   className={clsx(
-                    'w-full px-3 py-2 rounded-lg border text-sm text-text bg-surface placeholder:text-text-muted/50',
+                    'w-full px-3 py-2 rounded-lg border text-sm text-text bg-surface placeholder:text-text-muted',
                     'focus:outline-none focus:ring-2 focus:ring-terracotta/30 focus:border-terracotta',
                     'transition-colors',
                     disabled

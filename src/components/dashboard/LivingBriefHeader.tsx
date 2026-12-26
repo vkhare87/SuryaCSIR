@@ -58,7 +58,7 @@ export function LivingBriefHeader({ kicker, sentence, pills, actions, className 
         <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-terracotta shrink-0" aria-hidden="true" />
           <span>{kicker}</span>
-          {dateStamp && <span className="hidden sm:inline opacity-60">· {dateStamp}</span>}
+          {dateStamp && <span className="hidden sm:inline">· {dateStamp}</span>}
         </div>
 
         <h1 className="font-serif text-2xl md:text-3xl font-normal text-text leading-snug tracking-tight">

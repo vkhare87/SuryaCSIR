@@ -6,13 +6,13 @@ import { useDialog } from '../utils/useDialog';
 export default function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const panelRef = useDialog<HTMLDivElement>(isOpen, onClose);
   const { theme, setTheme, density, setDensity } = useTheme();
-  const { viewMode, setViewMode } = useUI();
+  const { viewMode, setViewMode, slashShortcut, setSlashShortcut } = useUI();
 
   if (!isOpen) return null;
 
   return (
     <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Settings" tabIndex={-1} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300">
-      <div className="w-full max-w-lg bg-surface-raised border border-border rounded-2xl shadow-[var(--shadow-e4)] dark:shadow-[var(--shadow-e4),var(--shadow-dark-highlight)] overflow-hidden scale-in duration-300">
+      <div className="w-full max-w-lg bg-surface-raised border border-border rounded-2xl shadow-[var(--shadow-e4)] dark:shadow-[var(--shadow-e4),var(--shadow-dark-highlight)] max-h-full overflow-y-auto scale-in duration-300">
         <div className="flex items-center justify-between p-6 border-b border-border">
           <h2 className="text-xl font-serif font-medium text-text flex items-center gap-2">
             <Maximize className="text-terracotta" size={20} />
@@ -85,6 +85,23 @@ export default function SettingsModal({ isOpen, onClose }: { isOpen: boolean; on
                 </button>
               ))}
             </div>
+          </section>
+
+          {/* Keyboard Section */}
+          <section className="space-y-4">
+            <h3 className="text-xs font-bold text-text-muted uppercase tracking-widest">Keyboard</h3>
+            <label className="flex items-start gap-3 text-sm text-text cursor-pointer">
+              <input
+                type="checkbox"
+                checked={slashShortcut}
+                onChange={(e) => setSlashShortcut(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-terracotta"
+              />
+              <span>
+                Press <kbd className="font-mono">/</kbd> to open search
+                <span className="block text-xs text-text-muted">Turn this off if search opens by accident. Ctrl+K always works.</span>
+              </span>
+            </label>
           </section>
         </div>
 

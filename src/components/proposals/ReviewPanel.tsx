@@ -112,10 +112,10 @@ function StepRow({ step, isCurrent }: { step: ReviewStep; isCurrent: boolean }) 
     : step.status === 'REJECTED' ? <X size={14} className="text-danger" />
     : <CircleDashed size={14} className={isCurrent ? 'text-terracotta' : 'text-text-muted'} />;
   return (
-    <li className={clsx('flex items-start gap-2 text-sm', step.status === 'SKIPPED' && 'opacity-60')}>
+    <li className="flex items-start gap-2 text-sm">
       <span className="mt-0.5">{icon}</span>
       <span className="flex-1">
-        <span className={clsx(isCurrent ? 'font-medium text-text' : 'text-text')}>{info.label}</span>
+        <span className={clsx(isCurrent ? 'font-medium text-text' : step.status === 'SKIPPED' ? 'text-text-muted' : 'text-text')}>{info.label}</span>
         {step.status === 'SKIPPED' && <span className="text-text-muted"> — skipped</span>}
         {step.decidedAt && (
           <span className="block text-xs text-text-muted">

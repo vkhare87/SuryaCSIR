@@ -112,7 +112,7 @@ export function NotificationBell() {
                     <div className={!n.read ? '' : 'ml-4'}>
                       <p className="text-sm font-medium text-text">{n.title}</p>
                       <p className="text-xs text-text-muted mt-0.5">{n.body}</p>
-                      <p className="text-xs text-text-muted/60 mt-1">
+                      <p className="text-xs text-text-muted mt-1">
                         {new Date(n.createdAt).toLocaleDateString()}
                       </p>
                     </div>

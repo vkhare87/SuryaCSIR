@@ -4,12 +4,14 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { AuthProvider, useAuth } from './AuthContext';
 
 const { mockSupabase, state, fire, fromCalls } = vi.hoisted(() => {
-  const defaultSession = { user: { id: 'u1', email: 'dir@ampri.res.in' } } as unknown as Session;
+  const now = new Date().toISOString();
+  const defaultSession = { user: { id: 'u1', email: 'dir@ampri.res.in', last_sign_in_at: now } } as unknown as Session;
   const state = {
     currentSession: defaultSession as Session | null,
     authCallback: null as ((event: AuthChangeEvent, session: Session | null) => void) | null,
     calls: {} as Record<string, number>,
     mustChangePassword: false,
+    aal: { currentLevel: 'aal1', nextLevel: 'aal1' },
     rolesByUser: {
       u1: [
         { role: 'Director', division_code: null },
@@ -36,6 +38,19 @@ const { mockSupabase, state, fire, fromCalls } = vi.hoisted(() => {
       signOut: vi.fn(async () => {
         state.currentSession = null;
       }),
+      signInWithPassword: vi.fn(async () => {
+        state.currentSession = defaultSession;
+        return { data: { user: defaultSession.user }, error: null };
+      }),
+      mfa: {
+        getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: state.aal, error: null as Error | null })),
+        listFactors: vi.fn(async () => ({ data: { totp: [{ id: 'f1' }] }, error: null })),
+        challengeAndVerify: vi.fn(async ({ code }: { factorId: string; code: string }) => {
+          if (code !== '123456') return { error: new Error('Invalid TOTP code entered') };
+          state.aal = { currentLevel: 'aal2', nextLevel: 'aal2' };
+          return { error: null };
+        }),
+      },
       onAuthStateChange: vi.fn((cb: (event: AuthChangeEvent, session: Session | null) => void) => {
         state.authCallback = cb;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -88,8 +103,9 @@ const { mockSupabase, state, fire, fromCalls } = vi.hoisted(() => {
 vi.mock('../utils/supabaseClient', () => ({ supabase: mockSupabase }));
 vi.mock('../lib/auth/devLogin', () => ({ isDevLogin: () => false }));
 
-const session = { user: { id: 'u1', email: 'dir@ampri.res.in' } } as unknown as Session;
-const otherSession = { user: { id: 'u2', email: 'other@ampri.res.in' } } as unknown as Session;
+const last_sign_in_at = new Date().toISOString();
+const session = { user: { id: 'u1', email: 'dir@ampri.res.in', last_sign_in_at } } as unknown as Session;
+const otherSession = { user: { id: 'u2', email: 'other@ampri.res.in', last_sign_in_at } } as unknown as Session;
 
 describe('AuthContext', () => {
   beforeEach(() => {
@@ -98,6 +114,8 @@ describe('AuthContext', () => {
     state.authCallback = null;
     state.calls = {};
     state.mustChangePassword = false;
+    state.aal = { currentLevel: 'aal1', nextLevel: 'aal1' };
+    localStorage.clear();
   });
 
   it('reads roles once when getSession and INITIAL_SESSION both report the same session', async () => {
@@ -151,5 +169,87 @@ describe('AuthContext', () => {
     await act(() => result.current.clearMustChangePassword());
     expect(result.current.user).not.toBe(first);
     expect(result.current.user?.mustChangePassword).toBe(false);
+  });
+
+  describe('authenticator code', () => {
+    const settled = async () => {
+      const hook = renderHook(() => useAuth(), { wrapper: AuthProvider });
+      await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+      return hook.result;
+    };
+
+    it('a password alone does not sign in an enrolled account, and the right code does', async () => {
+      state.currentSession = null;
+      state.aal = { currentLevel: 'aal1', nextLevel: 'aal2' };
+      const result = await settled();
+      await act(async () => { await result.current.login('dir@ampri.res.in', 'pw'); });
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(result.current.mfaPending).toBe(true);
+      expect(fromCalls('user_roles')).toBe(0);
+
+      let answer: { error?: string } = {};
+      await act(async () => { answer = await result.current.verifyMfa('000000'); });
+      expect(answer.error).toMatch(/did not work/);
+      expect(result.current.isAuthenticated).toBe(false);
+
+      await act(async () => { answer = await result.current.verifyMfa('123456'); });
+      expect(answer.error).toBeUndefined();
+      expect(result.current.user?.activeRole).toBe('Director');
+      expect(result.current.mfaPending).toBe(false);
+    });
+
+    it('a page reload does not skip the code', async () => {
+      state.aal = { currentLevel: 'aal1', nextLevel: 'aal2' };
+      const result = await settled();
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(result.current.mfaPending).toBe(true);
+    });
+
+    it('stays signed out when the level cannot be read', async () => {
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockSupabase.auth.mfa.getAuthenticatorAssuranceLevel.mockResolvedValueOnce({ data: state.aal, error: new Error('x') });
+      const result = await settled();
+      expect(result.current.isAuthenticated).toBe(false);
+      quiet.mockRestore();
+    });
+
+    it('leaving the code step ends only this session', async () => {
+      state.aal = { currentLevel: 'aal1', nextLevel: 'aal2' };
+      const result = await settled();
+      await act(() => result.current.logout());
+      expect(mockSupabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+      expect(result.current.mfaPending).toBe(false);
+    });
+
+    it('does not re-read roles when a signed-in user confirms a code (password change)', async () => {
+      await settled();
+      await act(async () => {
+        fire('MFA_CHALLENGE_VERIFIED', session);
+        await new Promise(r => setTimeout(r, 10));
+      });
+      expect(fromCalls('user_roles')).toBe(1);
+    });
+  });
+
+  describe('a session left idle', () => {
+    const old = new Date(Date.now() - 16 * 60_000);
+    const oldSession = { user: { id: 'u1', email: 'dir@ampri.res.in', last_sign_in_at: old.toISOString() } } as unknown as Session;
+
+    it('is not restored after 15 minutes', async () => {
+      state.currentSession = oldSession;
+      localStorage.setItem('surya_last_activity', String(old.getTime()));
+      const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(result.current.idleSignedOut).toBe(true);
+      expect(mockSupabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('is restored when another tab was active', async () => {
+      state.currentSession = oldSession;
+      localStorage.setItem('surya_last_activity', String(Date.now() - 60_000));
+      const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+    });
   });
 });

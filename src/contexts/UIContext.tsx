@@ -10,6 +10,9 @@ interface UIContextType {
   isMobile: boolean;
   isTablet: boolean;
   isDesktop: boolean;
+  /** Whether "/" alone opens search. Can be off: speech input can press single keys by accident (WCAG 2.1.4). */
+  slashShortcut: boolean;
+  setSlashShortcut: (on: boolean) => void;
 }
 
 const UIContext = createContext<UIContextType | undefined>(undefined);
@@ -17,6 +20,11 @@ const UIContext = createContext<UIContextType | undefined>(undefined);
 export function UIProvider({ children }: { children: ReactNode }) {
   const [viewMode, setViewMode] = useState<ViewMode>('AUTO');
   const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
+  const [slashShortcut, setSlashShortcut] = useState(() => localStorage.getItem('surya_slash_shortcut') !== 'off');
+
+  useEffect(() => {
+    localStorage.setItem('surya_slash_shortcut', slashShortcut ? 'on' : 'off');
+  }, [slashShortcut]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -42,7 +50,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
     isMobile: deviceType === 'mobile',
     isTablet: deviceType === 'tablet',
     isDesktop: deviceType === 'desktop',
-  }), [viewMode, deviceType]);
+    slashShortcut,
+    setSlashShortcut,
+  }), [viewMode, deviceType, slashShortcut]);
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }

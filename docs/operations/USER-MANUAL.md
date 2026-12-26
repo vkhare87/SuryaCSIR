@@ -7,8 +7,12 @@ _Quick operational guide by role for CSIR-AMPRI staff, researchers, project pers
 ## 1. Signing In & Role Switching
 1. Open SURYA at your institute HTTPS URL and sign in with your official email and password.
 2. **First Login:** You will be redirected to **Set New Password** (`/change-password`). Enter your temporary password and choose a strong 12+ character password containing uppercase, lowercase, digits, and symbols.
-3. **Switching Roles:** If you hold multiple roles (for example, `Scientist` and `HOD`), click your profile/workspace menu in the top bar to switch your **Active Role**. Navigation, dashboards, and action buttons adapt immediately to the active role.
-4. **Fast Navigation:** Press `Ctrl+K` (or `/`) anywhere to open the Command Palette and jump to any page, project, staff record, or document. Press `Ctrl+J` to open the **Ask SURYA** assistant drawer.
+3. **Authenticator Code:** If you set up an authenticator app on **My Profile** (`/me`), SURYA asks for its 6-digit code after your password. If you lose your phone, ask your administrator to reset the code.
+4. **Automatic Sign-Out:** After 13 minutes without activity SURYA shows a warning. Choose **Stay signed in** to continue. After 15 minutes SURYA signs you out. Save your work before you leave your desk.
+5. **Switching Roles:** If you hold multiple roles (for example, `Scientist` and `HOD`), click your profile/workspace menu in the top bar to switch your **Active Role**. Navigation, dashboards, and action buttons adapt immediately to the active role.
+6. **Fast Navigation:** Press `Ctrl+K` (or `/`) anywhere to open the Command Palette and jump to any page, project, staff record, or document. Press `Ctrl+J` to open the **Ask SURYA** assistant drawer. To turn off the `/` key, open **Preferences** → **Keyboard**.
+7. **Keyboard Only:** Press `Tab` once on any page and choose **Skip to main content** to jump over the menu.
+8. **Learn What You Can Do:** On the sign-in page choose **What can I do in SURYA?** to read what each role can do (`/guide`, no sign-in needed). After you sign in, open **Overview** → **Features** (`/features`) to see every feature and open the ones your role has.
 
 ---
 

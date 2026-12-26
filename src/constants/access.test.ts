@@ -62,8 +62,8 @@ describe('ACCESS_MAP role scoping decisions', () => {
     expect(can('/ask', 'Scientist')).toBe(true);
   });
 
-  it('unverified users keep only their dashboard and helpdesk', () => {
-    for (const path of ['/', '/helpdesk'] as const) {
+  it('unverified users keep only their dashboard, helpdesk and the feature list', () => {
+    for (const path of ['/', '/helpdesk', '/features'] as const) {
       expect(can(path, 'DefaultUser')).toBe(true);
       expect(can(path, 'Guest')).toBe(true);
     }

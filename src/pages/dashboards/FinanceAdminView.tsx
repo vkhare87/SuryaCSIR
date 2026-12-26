@@ -39,7 +39,7 @@ export function FinanceAdminView() {
     <div className="space-y-8 pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-[500] text-near-black uppercase tracking-tight font-serif">
+        <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">
           Finance Administration
         </h1>
         <p className="text-stone-gray mt-1 text-sm font-medium">
@@ -75,7 +75,7 @@ export function FinanceAdminView() {
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream flex items-center gap-2">
           <AlertTriangle size={16} className="text-terracotta" />
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">
             Utilization Outliers — active projects
           </h2>
           <span className="text-[10px] text-stone-gray font-normal normal-case ml-1">
@@ -88,7 +88,7 @@ export function FinanceAdminView() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-parchment">
+                <tr className="bg-surface-hover">
                   <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Project</th>
                   <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Division</th>
                   <th className="px-6 py-3 text-right text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Sanctioned</th>
@@ -98,10 +98,10 @@ export function FinanceAdminView() {
               </thead>
               <tbody className="divide-y divide-border-cream">
                 {utilizationOutliers.map(({ project: p, pct }) => (
-                  <tr key={p.ProjectID} className="hover:bg-parchment transition-colors">
-                    <td className="px-6 py-3 text-charcoal-warm font-medium max-w-[220px] truncate">{p.ProjectName}</td>
+                  <tr key={p.ProjectID} className="hover:bg-surface-hover transition-colors">
+                    <td className="px-6 py-3 text-text font-medium max-w-[220px] truncate">{p.ProjectName}</td>
                     <td className="px-6 py-3 text-stone-gray font-mono text-xs">{p.DivisionCode}</td>
-                    <td className="px-6 py-3 text-right text-charcoal-warm font-mono text-xs">₹{parseCost(p.SanctionedCost).toLocaleString()}</td>
+                    <td className="px-6 py-3 text-right text-text font-mono text-xs">₹{parseCost(p.SanctionedCost).toLocaleString()}</td>
                     <td className="px-6 py-3 text-right text-stone-gray font-mono text-xs">₹{parseCost(p.UtilizedAmount).toLocaleString()}</td>
                     <td className="px-6 py-3 text-right">
                       <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
@@ -121,12 +121,12 @@ export function FinanceAdminView() {
       {/* Projects Table */}
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream">
-          <h2 className="text-base font-semibold text-charcoal-warm uppercase tracking-wide">All Projects</h2>
+          <h2 className="text-base font-semibold text-text uppercase tracking-wide">All Projects</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-parchment">
+              <tr className="bg-surface-hover">
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Project Name</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Fund Type</th>
                 <th className="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-stone-gray">Sponsorer</th>
@@ -139,20 +139,20 @@ export function FinanceAdminView() {
             </thead>
             <tbody className="divide-y divide-border-cream">
               {projects.map(p => (
-                <tr key={p.ProjectID} className="hover:bg-parchment transition-colors">
-                  <td className="px-6 py-3 text-charcoal-warm font-medium max-w-[200px] truncate">{p.ProjectName}</td>
+                <tr key={p.ProjectID} className="hover:bg-surface-hover transition-colors">
+                  <td className="px-6 py-3 text-text font-medium max-w-[200px] truncate">{p.ProjectName}</td>
                   <td className="px-6 py-3 text-stone-gray">{p.FundType}</td>
                   <td className="px-6 py-3 text-stone-gray">{p.SponsorerName}</td>
                   <td className="px-6 py-3">
                     <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                       isActiveProject(p)
                         ? 'bg-archive-green/10 text-archive-green'
-                        : 'bg-parchment text-stone-gray'
+                        : 'bg-surface-hover text-stone-gray'
                     }`}>
                       {projectStatusLabel(p)}
                     </span>
                   </td>
-                  <td className="px-6 py-3 text-right text-charcoal-warm font-mono text-xs">
+                  <td className="px-6 py-3 text-right text-text font-mono text-xs">
                     {p.SanctionedCost ? `₹${parseFloat(p.SanctionedCost).toLocaleString()}` : '—'}
                   </td>
                   <td className="px-6 py-3 text-right text-stone-gray font-mono text-xs">

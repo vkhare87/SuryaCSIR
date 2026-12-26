@@ -3,8 +3,10 @@ import { useEffect, useRef } from 'react';
 /** Signature motif: institute as a living graph. Slow-drifting nodes + proximity
  *  edges in terracotta/coral. Decorative only — sits behind hero content.
  *  Honors prefers-reduced-motion (static frame) and pauses on hidden tab. */
-export function NetworkCanvas({ className }: { className?: string }) {
+export function NetworkCanvas({ className, paused = false }: { className?: string; paused?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const pausedRef = useRef(paused);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -36,7 +38,7 @@ export function NetworkCanvas({ className }: { className?: string }) {
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
       for (const n of nodes) {
-        if (!reduce) { n.x += n.vx; n.y += n.vy; }
+        if (!reduce && !pausedRef.current) { n.x += n.vx; n.y += n.vy; }
         if (n.x < 0 || n.x > 1) n.vx *= -1;
         if (n.y < 0 || n.y > 1) n.vy *= -1;
       }
