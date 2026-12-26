@@ -15,6 +15,7 @@ import { usePMS } from '../../contexts/PMSContext';
 import { useFeatureControls } from '../../contexts/FeatureControlContext';
 import { Card } from '../../components/ui/Cards';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import type { ReportStatus } from '../../types/pms';
 import { isActiveProject } from '../../lib/projects/stage';
 
@@ -192,50 +193,50 @@ export function SystemAdminView() {
       {canAccess('/intelligence') && (
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">Research Output</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <InsightsStrip cols={4}>
           <KpiCard label="Active Projects"   value={activeProjects}             icon={<Briefcase size={18} />}  sublabel={`of ${projects.length} total`} />
           <KpiCard label="Publications"      value={scientificOutputs.length}   icon={<Microscope size={18} />} sublabel={`${totalCitations} citations`} />
           <KpiCard label="IP Portfolio"      value={ipIntelligence.length}      icon={<Lightbulb size={18} />}  sublabel={`${grantedIP} granted`} />
           <KpiCard label="Avg Impact Factor" value={avgImpactFactor.toFixed(2)} icon={<Microscope size={18} />} sublabel="Publications" />
-        </div>
+        </InsightsStrip>
       </section>
       )}
 
       {/* ── People ──────────────────────────────────────────────── */}
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">People</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <InsightsStrip cols={4}>
           {canAccess('/staff') && <KpiCard to="/staff" label="Total Staff"   value={staff.length}        icon={<Users size={18} />}         sublabel={`${contractStaff.length} contract`} />}
           {canAccess('/phd') && <KpiCard to="/phd" label="PhD Students"  value={phDStudents.length}  icon={<BookOpen size={18} />}      sublabel="Enrolled scholars" />}
           {canAccess('/recruitment') && <KpiCard to="/recruitment" label="Open Vacancies" value={openVacancies}      icon={<ClipboardList size={18} />} sublabel={`${vacancyApplications.length} applicants`} />}
           <KpiCard to="/admin/access-requests" label="Reg. Users"    value={userRoles.length}    icon={<Users size={18} />}         sublabel={`${pendingUsers} pending`} />
-        </div>
+        </InsightsStrip>
       </section>
 
       {/* ── Operations & Helpdesk ───────────────────────────────── */}
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">Operations &amp; Helpdesk</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <InsightsStrip cols={4}>
           {canAccess('/facilities') && <KpiCard to="/facilities" label="Equipment"       value={equipment.length}                                       icon={<Wrench size={18} />}        sublabel={`${equipmentDown} down`} />}
           <KpiCard to="/helpdesk" label="Open Tickets"    value={openTickets}                                            icon={<TicketIcon size={18} />}    sublabel={`${criticalTickets} critical`} />
           <KpiCard label="Overdue Actions" value={overdueActions}                                         icon={<AlertTriangle size={18} />} sublabel="Past deadline" />
           <KpiCard to="/committees" label="Committees"      value={committees.filter(c => c.status === 'Active').length}   icon={<Shield size={18} />}        sublabel={`${meetings.length} meetings`} />
-        </div>
+        </InsightsStrip>
       </section>
 
       {/* ── Performance Management ──────────────────────────────── */}
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">{seesPms ? 'Performance Management' : 'Accounts'}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <InsightsStrip cols={4}>
           {seesPms && <KpiCard label="PMS Cycles"  value={cycles.length}      icon={<FileText size={18} />} sublabel={openCycle ? `Open: ${openCycle.name}` : 'No open cycle'} />}
           {seesPms && <KpiCard to="/pms/reports" label="PMS Reports" value={reports.length}     icon={<FileText size={18} />} sublabel={`${reports.filter(r => r.status === 'FINALIZED').length} finalized`} />}
           {seesPms && <KpiCard label="Evaluations" value={evaluations.length} icon={<Activity size={18} />} sublabel={`${evaluations.filter(e => e.status === 'COMPLETED').length} completed`} />}
           <KpiCard label="Pwd Resets"  value={passwordResets}     icon={<Shield size={18} />}   sublabel="Forced on next login" />
-        </div>
+        </InsightsStrip>
       </section>
 
       {/* ── Charts row ───────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid cols-fit-80 gap-6">
         {seesPms && (
         <Card className="space-y-4">
           <div>
@@ -382,7 +383,7 @@ export function SystemAdminView() {
       {/* ── Backend health card ──────────────────────────────────── */}
       <Card className="space-y-3">
         <h2 className="text-base font-semibold text-text uppercase tracking-wide">Backend Health</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div className="grid cols-fit-44 gap-4 text-sm">
           <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface-hover">
             <Database size={18} className={isBackendProvisioned ? 'text-archive-green' : 'text-text-muted'} />
             <div>

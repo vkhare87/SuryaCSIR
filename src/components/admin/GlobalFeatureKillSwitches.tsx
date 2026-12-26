@@ -3,12 +3,14 @@ import { RotateCcw } from 'lucide-react';
 import { useFeatureControls } from '../../contexts/FeatureControlContext';
 import { useFeatureControlEditor } from '../../hooks/useFeatureControlEditor';
 import { Card, Badge } from '../ui/Cards';
+import { GroupChips } from '../ui/Pager';
 import { FEATURE_LABELS } from '../../constants/access';
 import { FEATURE_GROUPS, blankControl } from '../../lib/access/featureControls';
 
 export function GlobalFeatureKillSwitches() {
   const { controls } = useFeatureControls();
   const { saving, savedFlash, save } = useFeatureControlEditor();
+  const [area, setArea] = useState<string>(FEATURE_GROUPS[0].label);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const byKey = useMemo(() => new Map(controls.map((c) => [c.feature_key, c])), [controls]);
@@ -38,8 +40,10 @@ export function GlobalFeatureKillSwitches() {
         <h2 className="text-base font-semibold text-text-muted uppercase tracking-wide">Global Kill Switches</h2>
         <p className="text-xs text-text-muted mt-0.5">Off here means off for everyone, every role, institute-wide.</p>
       </div>
+      <GroupChips label="Area" className="px-6 py-2.5 border-b border-border" value={area} onChange={setArea}
+        chips={FEATURE_GROUPS.map((g) => ({ id: g.label, label: g.label, count: g.paths.length }))} />
       <div className="divide-y divide-border">
-        {FEATURE_GROUPS.flatMap((g) => g.paths).map((path) => {
+        {FEATURE_GROUPS.filter((g) => g.label === area).flatMap((g) => g.paths).map((path) => {
           const control = byKey.get(path) ?? blankControl(path);
           const modified = !control.enabled || Boolean(control.note);
           return (

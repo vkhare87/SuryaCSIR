@@ -6,6 +6,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useHome } from '../../../contexts/HomeContext';
 import { fetchBriefing, type BriefingRow } from '../../../lib/home/leadersApi';
 import { addDaysIso } from '../../../lib/home/roleHomesApi';
+import { Pager, usePager } from '../../ui/Pager';
 
 type Range = 'last' | '7' | '14';
 
@@ -29,6 +30,8 @@ export function BriefingBlock() {
     try { window.localStorage.setItem(key, todayIso); } catch { /* ignore */ }
   }, [key, todayIso]);
 
+  const { rows: page, pager } = usePager(rows, 6, range);
+
   return (
     <section aria-label="Briefing" className="rounded-xl border border-border bg-surface p-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -48,7 +51,7 @@ export function BriefingBlock() {
         <p className="text-xs text-text-muted">Nothing new since {since}.</p>
       ) : (
         <ul className="space-y-1.5 text-xs">
-          {rows.map((r, i) => (
+          {page.map((r, i) => (
             <li key={`${r.kind}-${i}`} className="flex items-baseline justify-between gap-2">
               <Link to={r.link} className="text-text hover:underline truncate">{r.title}</Link>
               <span className="font-mono text-[11px] text-text-muted shrink-0">{r.at.slice(0, 10)}</span>
@@ -56,6 +59,7 @@ export function BriefingBlock() {
           ))}
         </ul>
       )}
+      <Pager pager={pager} label="briefing" />
     </section>
   );
 }

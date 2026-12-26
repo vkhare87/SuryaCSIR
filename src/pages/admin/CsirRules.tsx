@@ -3,6 +3,7 @@ import { Scale } from 'lucide-react';
 import { useRules } from '../../contexts/RulesContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Card, Badge } from '../../components/ui/Cards';
+import { Pager, usePager } from '../../components/ui/Pager';
 import { Button } from '../../components/ui/Button';
 import { friendlyError } from '../../lib/errors';
 import type { CsirRule } from '../../types';
@@ -25,6 +26,8 @@ export default function CsirRules() {
       key, rows: [...rows].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)),
     }));
   }, [rules]);
+
+  const { rows: page, pager } = usePager(groups, 8);
 
   // --- 2. Add a dated value ---
   const submit = async (e: FormEvent) => {
@@ -87,7 +90,7 @@ export default function CsirRules() {
             <tr><th className="text-left px-6 py-3">Rule</th><th className="text-left px-3 py-3">Value</th><th className="text-left px-3 py-3">In force</th><th className="text-left px-3 py-3">Source</th><th className="px-6 py-3" /></tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {groups.flatMap(g => g.rows.map((r, i) => (
+            {page.flatMap(g => g.rows.map((r, i) => (
               <tr key={r.id} className={i > 0 ? 'text-text-muted' : 'text-text'}>
                 <td className="px-6 py-2 font-mono text-xs">{i === 0 ? r.ruleKey : ''}</td>
                 <td className="px-3 py-2 font-mono tabular-nums">{shown(r.value)}{r.unit ? ` ${r.unit}` : ''}</td>
@@ -99,6 +102,7 @@ export default function CsirRules() {
             {groups.length === 0 && <tr><td colSpan={5} className="px-6 py-6 text-center text-text-muted">No rules loaded.</td></tr>}
           </tbody>
         </table>
+        <Pager pager={pager} label="rules" className="px-6 py-2 border-t border-border" />
       </Card>
     </div>
   );

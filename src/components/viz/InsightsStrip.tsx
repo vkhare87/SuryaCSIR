@@ -1,25 +1,26 @@
 import type { ReactNode } from 'react';
-import clsx from 'clsx';
 
 interface InsightsStripProps {
-  className?: string;
+  /** Most tiles in one row. Fewer when the strip itself is narrow. */
+  cols?: 3 | 4 | 5 | 6;
   children: ReactNode;
 }
 
+const COLS = {
+  3: 'grid-cols-1 @lg:grid-cols-3',
+  4: 'grid-cols-2 @3xl:grid-cols-4',
+  5: 'grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5',
+  6: 'grid-cols-2 @lg:grid-cols-3 @5xl:grid-cols-6',
+};
+
 /**
- * Horizontal row of compact insight tiles above a list page.
- * Responsive: stacks on mobile, 2-up on small, 3-5 across on lg+.
+ * Row of number tiles. Columns follow the width of the strip, not of the
+ * screen, because side panels often leave it only part of the screen.
  */
-export function InsightsStrip({ className, children }: InsightsStripProps) {
+export function InsightsStrip({ cols = 5, children }: InsightsStripProps) {
   return (
-    <div
-      className={clsx(
-        'grid gap-3',
-        'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5',
-        className,
-      )}
-    >
-      {children}
+    <div className="@container">
+      <div className={`grid gap-3 ${COLS[cols]}`}>{children}</div>
     </div>
   );
 }

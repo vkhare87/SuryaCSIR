@@ -3,6 +3,7 @@ import { Link2, RefreshCw } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Card, Badge } from '../../components/ui/Cards';
+import { GroupChips, Pager, usePager } from '../../components/ui/Pager';
 import { Button } from '../../components/ui/Button';
 import { friendlyError } from '../../lib/errors';
 import { personNamesMatch } from '../../utils/analytics';
@@ -34,6 +35,7 @@ export default function IdentityLinks() {
   const [busy, setBusy] = useState('');
   // The full staff list goes only into the box in use: in every row it made about 790,000 characters of options.
   const [openKey, setOpenKey] = useState('');
+  const [kind, setKind] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +58,16 @@ export default function IdentityLinks() {
     gapKey(g),
     staff.filter(s => personNamesMatch(s.Name, g.name)),
   ])), [gaps, staff]);
+
+  // --- 3. One kind of name at a time ---
+  const kinds = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const g of gaps) m.set(g.kind, (m.get(g.kind) ?? 0) + 1);
+    return [...m.entries()].map(([id, count]) => ({ id, label: KIND_LABEL[id] ?? id, count }));
+  }, [gaps]);
+  // The last name of a kind may just have been linked.
+  const picked = kinds.some(k => k.id === kind) ? kind : '';
+  const { rows, pager } = usePager(useMemo(() => gaps.filter(g => !picked || g.kind === picked), [gaps, picked]), 12, picked);
 
   const link = async (g: IdentityLinkGap, staffId: string) => {
     const canLink = g.pos !== null || LINKABLE_TABLE_KINDS.has(g.kind);
@@ -95,13 +107,17 @@ export default function IdentityLinks() {
 
       {error && <p className="text-sm text-badge-danger-fg">{error}</p>}
 
+      {kinds.length > 1 && (
+        <GroupChips label="Where the name is" value={picked} onChange={setKind} chips={[{ id: '', label: 'All', count: gaps.length }, ...kinds]} />
+      )}
+
       <Card className="p-0 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="text-xs text-text-muted uppercase tracking-wide border-b border-border">
             <tr><th className="text-left px-6 py-3">Where</th><th className="text-left px-3 py-3">Name</th><th className="text-left px-3 py-3">Record</th><th className="text-left px-6 py-3">Who is it?</th></tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {gaps.map((g, i) => {
+            {rows.map((g, i) => {
               const key = gapKey(g);
               const matched = candidates.get(key) ?? [];
               const isTableLink = LINKABLE_TABLE_KINDS.has(g.kind);
@@ -141,6 +157,7 @@ export default function IdentityLinks() {
             )}
           </tbody>
         </table>
+        <Pager pager={pager} label="names" className="px-6 py-2 border-t border-border" />
       </Card>
     </div>
   );

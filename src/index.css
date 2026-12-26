@@ -378,6 +378,12 @@ table.ledger tbody tr:hover {
   }
 }
 
+/* Columns at least N spacing units wide, as many as fit: `grid cols-fit-80`.
+   For blocks beside a side panel, where screen breakpoints are wrong. */
+@utility cols-fit-* {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, --spacing(--value(integer))), 1fr));
+}
+
 /* Official CSIR office-order & dossier print formatting */
 @media print {
   aside,

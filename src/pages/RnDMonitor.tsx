@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import clsx from 'clsx';
 import { Activity } from 'lucide-react';
 import { Card, Badge } from '../components/ui/Cards';
+import { Pager, usePager } from '../components/ui/Pager';
 import { useData } from '../contexts/DataContext';
 import { useProposals } from '../contexts/ProposalsContext';
 import { useProjectReports } from '../contexts/ProjectReportsContext';
@@ -24,6 +26,7 @@ export default function RnDMonitor() {
   const { proposals } = useProposals();
   const { reports } = useProjectReports();
   const [division, setDivision] = useState('ALL');
+  const [picked, setPicked] = useState<LifecycleStage | null>(null);
 
   const threads = useMemo(
     () => lifecycleThreads(proposals, projects, reports),
@@ -47,6 +50,12 @@ export default function RnDMonitor() {
     return m;
   }, [filtered]);
 
+  // Opens on the stage with the most threads; an empty stage cannot be shown.
+  const stage = picked && byStage.get(picked)!.length > 0 ? picked
+    : STAGE_ORDER.reduce((a, b) => (byStage.get(b)!.length > byStage.get(a)!.length ? b : a));
+  const items = byStage.get(stage)!;
+  const { rows, pager } = usePager(items, 10, `${division}|${stage}`);
+
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -55,7 +64,7 @@ export default function RnDMonitor() {
             <Activity className="h-6 w-6 text-text-muted" /> R&amp;D Monitor
           </h1>
           <p className="text-sm text-text-muted">
-            Every R&amp;D thread from proposal conceptualisation through sanction, execution, and reporting.
+            Every R&amp;D thread from proposal conceptualisation through sanction, execution, and reporting. Pick a stage to see its threads.
           </p>
         </div>
         <select aria-label="Filter by division"
@@ -69,25 +78,24 @@ export default function RnDMonitor() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        {STAGE_ORDER.map(stage => (
-          <Card key={stage} className="p-4 text-center">
-            <div className="text-2xl font-semibold text-text">{byStage.get(stage)!.length}</div>
-            <div className="text-xs text-text-muted mt-1">{stage}</div>
-          </Card>
+        {STAGE_ORDER.map(s => (
+          <button key={s} type="button" aria-pressed={s === stage && items.length > 0} disabled={byStage.get(s)!.length === 0} onClick={() => setPicked(s)}
+            className={clsx('rounded-xl border bg-surface p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-blue',
+              s === stage && items.length > 0 ? 'border-terracotta' : 'border-border enabled:hover:bg-surface-hover disabled:opacity-60')}>
+            <span className="block text-2xl font-semibold text-text">{byStage.get(s)!.length}</span>
+            <span className="block text-xs text-text-muted mt-1">{s}</span>
+          </button>
         ))}
       </div>
 
-      {STAGE_ORDER.map(stage => {
-        const items = byStage.get(stage)!;
-        if (items.length === 0) return null;
-        return (
-          <Card key={stage} className="p-5 space-y-2">
+      {items.length > 0 && (
+          <Card className="p-5 space-y-2">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
               <Badge variant={STAGE_VARIANT[stage]}>{stage}</Badge>
               <span className="text-text-muted font-normal">{items.length} thread{items.length > 1 ? 's' : ''}</span>
             </h3>
             <ul className="divide-y divide-border">
-              {items.map(t => (
+              {rows.map(t => (
                 <li key={t.key} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                   <span className="flex-1 min-w-48 text-text">{t.title}</span>
                   {t.divisionCode && <Badge variant="neutral">{t.divisionCode}</Badge>}
@@ -101,9 +109,9 @@ export default function RnDMonitor() {
                 </li>
               ))}
             </ul>
+            <Pager pager={pager} label={`${stage} threads`} />
           </Card>
-        );
-      })}
+      )}
 
       {filtered.length === 0 && (
         <Card className="p-8 text-center text-sm text-text-muted">

@@ -56,7 +56,7 @@ export function HRAdminView() {
       ).length,
     [staff],
   );
-  // From the post register (20261113000001), not the divisions integers.
+  // From the Sanctioned Posts page, not the divisions integers.
   const { totals: strength } = useDivisionStrength();
   const totalSanctioned = strength.sanctioned;
   const fillPct = totalSanctioned > 0 ? Math.round((strength.filled / totalSanctioned) * 100) : 0;

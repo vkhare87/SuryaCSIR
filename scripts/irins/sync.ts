@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { JSDOM } from 'jsdom';
 import { fetchProfileHtml, fetchAllPublications, fetchCitationsJson } from './fetcher';
-import { assembleProfile } from './parser';
+import { assembleProfile } from '../../src/lib/irins/parser';
+
+// IRINS put a robot check in front of its site (seen 2026-12-26). This script works again only if
+// INFLIBNET lets the SURYA server in; until then use the saved-page way on /irins-sync.
+globalThis.DOMParser = new JSDOM().window.DOMParser;
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_KEY;
@@ -15,9 +20,7 @@ async function main() {
   const { data: staff, error } = await supabase
     .from('staff')
     .select('"ID","Name","VidwanID"')
-    .eq('Group', 'Scientific')
-    .neq('VidwanID', '')
-    .not('VidwanID', 'is', null)
+    .filter('VidwanID', 'match', '^[0-9]+$')
     .order('Name');
   if (error) { console.error('staff load failed:', error.message); process.exit(1); }
 

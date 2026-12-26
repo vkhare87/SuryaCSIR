@@ -29,6 +29,7 @@ export interface StaffMember {
   DOB: string;
   Cat: string;
   AppointmentType: string;
+  /** Level at entry, for writing only: reads give '' (20261226000008). See useEntryLevel and currentLevel. */
   Level: string;
   CoreArea: string;
   Expertise: string;
@@ -259,10 +260,14 @@ export interface ContractStaff {
   LabCode: string;
   DateOfBirth: string;
   AttachedToStaffID: string;
+  service: string;           // Security, Cleaning & Horticulture, …
+  contractor: string;
+  unit: string;              // the part of the division: Guest House, Canteen, …
 }
 
 export interface VacancyAdvertisement {
   id: string;
+  advtNo: string;            // the number people know it by; id is a uuid on live
   title: string;
   description: string;
   designation: string;       // from its vacancy_posts
@@ -272,8 +277,9 @@ export interface VacancyAdvertisement {
   createdAt: string;
   status: 'Draft' | 'Open' | 'Published' | 'Closed' | 'Cancelled';
   staffCategory: 'Permanent' | 'Project';
-  driveStage: 'Advertised' | 'Applications Closed' | 'Screening' | 'Interviews'
-            | 'Selection' | 'Offers Issued' | 'Joined' | 'Closed';
+  driveStage: 'Application' | 'Walk-in Interview'
+            | 'Application Started' | 'Application Closed' | 'Screening' | 'Trade Test Due' | 'Written Test Due'
+            | 'Document Verification Pending' | 'Offer Letter Issued' | 'Closed';
 }
 
 export interface VacancyApplication {

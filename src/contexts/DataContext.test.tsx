@@ -88,7 +88,7 @@ describe('DataProvider boot load and scoping (BUG-12)', () => {
       error: null,
     });
     tableRows.vacancy_advertisements = async () => ({
-      data: [{ id: 'VA-1', title: 'Scientist B', status: 'Open', drive_stage: 'Advertised' }],
+      data: [{ id: 'VA-1', title: 'Scientist B', status: 'Open', drive_stage: 'Application Started' }],
       error: null,
     });
 

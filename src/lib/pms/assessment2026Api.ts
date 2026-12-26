@@ -115,7 +115,7 @@ export async function delayReport(cycleId: string): Promise<DelayRow[]> {
 export async function scoreHistory(staffId: string): Promise<ScoreHistoryRow[]> {
   const rows = await rpc<any[]>('pms_score_history', { p_staff_id: staffId });
   return (rows ?? []).map(r => ({
-    cycleId: r.cycle_id, cycle: r.cycle, score: r.score, grade: r.grade,
+    cycle: r.cycle, score: r.score == null ? null : Number(r.score), grade: r.grade,
     labAverage: r.lab_average == null ? null : Number(r.lab_average), normalised: r.normalised == null ? null : Number(r.normalised),
     remarks: r.remarks,
   }));

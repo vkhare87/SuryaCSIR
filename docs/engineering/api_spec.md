@@ -247,7 +247,7 @@ const { error } = await supabase.rpc('admin_set_user_roles', {
 | `pms_report_item_add` | `p_report_id uuid, p_section text, p_text text` | `uuid` | Owner (`DRAFT`). Adds a manual `ADDED` line item |
 | `pms_record_panel_score` | `p_report_id uuid, p_score integer, p_reasons_outstanding text, p_reasons_below text, p_suggestions text, p_pen_picture jsonb, p_integrity text, p_adverse_remarks text, p_critical_assessment text, p_remarks text, p_quorum_present integer, p_signed_scan_path text = NULL` | `void` | Reporting Officer or PMS admin. Records 2026 panel score + all 15 `pms_pen_picture_items` ratings (quorum ≥ half panel) → `EMPOWERED_COMMITTEE_REVIEW`. The RO may upload the signed sheet to `annexures/<report_id>/panel_scan_*` first and pass its path |
 | `pms_finalize_report_2026` | `p_report_id uuid, p_action text, p_final_score integer, p_reasons text, p_suggestions text, p_general_comments text, p_critical_assessment text, p_quorum_present integer` | `void` | Empowered Committee member or PMS admin. `CONCUR \| UPGRADE \| DOWNGRADE` (quorum = chair + half ordinary members) → `FINALIZED` |
-| `pms_score_history` | `p_staff_id text` | `TABLE(cycle_id, cycle, score, grade, lab_average, normalised, remarks)` | Person, Director, open-cycle Empowered Committee, current RO/RvO |
+| `pms_score_history` | `p_staff_id text` | `TABLE(cycle_id, cycle, score, grade, lab_average, normalised, remarks)` | Person, Director, open-cycle Empowered Committee, current RO/RvO. Includes `pms_past_scores` (no `cycle_id`, no lab average; no score = not graded yet) |
 
 ### Annual Work Plan (`pms_awps` / `pms_awp_revisions`)
 
@@ -392,7 +392,7 @@ Client wrappers in `src/lib/people/api.ts` and `src/lib/recruitment/drives.ts`:
 | `project_staff_tenure_days` | `p_person_id uuid, p_on date, p_extra_from date = NULL, p_extra_to date = NULL` | `integer` | Counts deduplicated days excluding PhD research window |
 | `project_staff_leave_add` | `p_engagement_id uuid, p_kind text, p_from date, p_to date` | `uuid` | PME, HRAdmin, MasterAdmin |
 | `project_staff_backfill` / `_legacy_pending` / `_link_legacy` | `(none)` / `(p_legacy_ids text[], p_person_id uuid = NULL)` | `integer` / `TABLE(...)` / `uuid` | PME, HRAdmin, MasterAdmin. Links legacy `project_staff` rows cleanly into engagements |
-| `recruitment_advance` | `p_advt_id text, p_stage text, p_document_id uuid = NULL, p_note text = NULL` | `void` | HRAdmin, MasterAdmin. Advances `drive_stage` (one step or `Closed`) + appends `recruitment_events` |
+| `recruitment_advance` | `p_advt_id text, p_stage text, p_document_id uuid = NULL, p_note text = NULL` | `void` | HRAdmin, MasterAdmin. Moves `drive_stage` forward on the list of the drive's staff type (`recruitment_stages`; it may pass over a stage); `Closed` also closes the advertisement; + appends `recruitment_events` |
 | `staff_project_links` · `staff_research_summary` *(views)* | — | Project-role & summary counts | `security_invoker` views powering workload & profile screens |
 
 ## B.6 Research Profile, Publications, Identity Links & Expertise
@@ -447,6 +447,7 @@ Client-side validation (`missingTicketFields`) requires non-empty `category`, `s
 | Function | Parameters | Returns | Authorization + effect |
 |---|---|---|---|
 | `leavers` | `p_months integer = 12` | `(ref, staff_id, name, designation, division, leaving_on, reason, items, no_dues, desks_pending)` | Invoker, so RLS decides. Retirements, dated transfers, contract and engagement ends on one list. `items` is NULL when there is no staff record (`20261225000004`) |
+| `contract_staff_save` | `p_id text, p_person jsonb, p_private jsonb` | `text` | Invoker, so RLS decides (HRAdmin, SystemAdmin, MasterAdmin on the row; HRAdmin, MasterAdmin on the private half). `p_id` null adds a person (`20261226000007`) |
 | `contract_notice_sweep` | — | `integer` | Cron (`service_role`). Contract or engagement ends in 61–180 days, with matching open posts (`20261225000004`) |
 | `unlock_meeting_minutes` | `p_meeting_id uuid` | `void` | Chair/secretary/admin. Reopens finalized minutes for editing |
 | `coi_declare` | `p_meeting_id uuid, p_format text, p_note text` | `uuid` | Committee member, chair, or convener. Records `F1` or `F2` (note required on `F2`) until chair decides |

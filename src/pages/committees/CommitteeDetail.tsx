@@ -5,6 +5,7 @@ import { useCommitteePeople } from '../../hooks/useCommitteePeople';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { StatCard } from '../../components/ui/Cards';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { KanbanBoard } from '../../components/committees/KanbanBoard';
@@ -353,11 +354,11 @@ export default function CommitteeDetail() {
           </Card>
 
           {/* Action Item Counts */}
-          <div className="grid grid-cols-3 gap-4">
+          <InsightsStrip cols={3}>
             <StatCard title="Pending"     value={actionCounts.pending}     icon={<Clock size={16} />} />
             <StatCard title="In Progress" value={actionCounts.inProgress}  icon={<Pencil size={16} />} />
             <StatCard title="Completed"   value={actionCounts.completed}   icon={<CheckCircle2 size={16} />} />
-          </div>
+          </InsightsStrip>
         </div>
       </div>
     );

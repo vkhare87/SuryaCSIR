@@ -49,6 +49,8 @@ export const ACCESS_MAP = {
   '/staff':                   ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   '/staff/analytics':         ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   '/staff/project':           ['Director', ...DIV_MANAGERS, ...HR, ...PME] as Role[],
+  // People supplied by a contractor (20261226000007). Contact details are HR only.
+  '/staff/contract':          ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   // Outsourced staff and retired experts (20261206000005): HR records; managers and Finance read.
   '/staff/outside':           ['Director', ...DIV_MANAGERS, ...HR, 'FinanceAdmin'] as Role[],
   // Post register and planning (20261113000001–02): HR keeps; managers read their division.
@@ -122,6 +124,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/staff':                   'Human Capital',
   '/staff/analytics':         'Staff Analytics',
   '/staff/project':           'Project Staff',
+  '/staff/contract':          'Contract Staff',
   '/staff/outside':           'Outside Experts',
   '/staff/posts':             'Sanctioned Posts',
   '/staff/planning':          'Workforce Planning',

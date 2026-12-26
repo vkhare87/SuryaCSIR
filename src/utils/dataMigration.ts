@@ -203,6 +203,12 @@ export const SCHEMA_MAPS: Record<FileType, Record<string, string>> = {
     'Lab Code':             'LabCode',
     'Date of Birth':        'DateOfBirth',
     'Attached To':          'AttachedToStaffID',
+    'Service':              'service',
+    'Contractor':           'contractor',
+    'Unit':                 'unit',
+    'service':              'service',
+    'contractor':           'contractor',
+    'unit':                 'unit',
     'DateOfJoining':        'DateOfJoining',
     'ContractEndDate':      'ContractEndDate',
     'LabCode':              'LabCode',
@@ -249,6 +255,7 @@ export const ALLOWED_COLUMNS: Record<FileType, string[]> = {
   contractStaff: [
     'id', 'Name', 'Designation', 'Division', 'DateOfJoining',
     'ContractEndDate', 'LabCode', 'DateOfBirth', 'AttachedToStaffID',
+    'service', 'contractor', 'unit',
   ],
 };
 
@@ -484,7 +491,7 @@ function blanksToNull(row: Record<string, any>): Record<string, any> {
 /** Tables whose text `id` has no database default and is never in the source file. */
 const ID_MATCH_COLUMNS: Record<string, string[]> = {
   project_staff: ['StaffName', 'ProjectNo', 'DateOfJoining'],
-  contract_staff: ['Name', 'DateOfBirth', 'DateOfJoining'],
+  contract_staff: ['Name', 'DateOfBirth', 'DateOfJoining', 'service'],
 };
 
 function matchKey(row: Record<string, any>, columns: string[]): string {
@@ -637,7 +644,6 @@ export const VALIDATION_SCHEMAS: Record<FileType, z.ZodObject<any>> = {
   }).passthrough(),
   contractStaff: z.object({
     Name: z.string().min(1, 'Name is required'),
-    Designation: z.string().min(1, 'Designation is required'),
   }).passthrough(),
 };
 

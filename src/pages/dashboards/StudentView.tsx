@@ -143,7 +143,7 @@ export function StudentView() {
       </Card>
 
       {/* Work record & Need something */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">My work record</h2>
           <p className="text-lg font-mono tabular-nums text-text">

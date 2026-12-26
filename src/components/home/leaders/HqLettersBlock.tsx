@@ -6,6 +6,7 @@ import { useHome } from '../../../contexts/HomeContext';
 import { fetchHqLetters, type HqLetter } from '../../../lib/home/leadersApi';
 import { addDaysIso, daysBetween } from '../../../lib/home/roleHomesApi';
 import { priorityPin } from '../../../lib/home/stage3Api';
+import { Pager, usePager } from '../../ui/Pager';
 
 /** Open letters from CSIR HQ with days left; the Director passes one to a division head as a priority. */
 export function HqLettersBlock() {
@@ -33,6 +34,8 @@ export function HqLettersBlock() {
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not assign'); }
   };
 
+  const { rows: page, pager } = usePager(rows, 5);
+
   return (
     <section aria-label="From CSIR HQ" className="rounded-xl border border-border bg-surface p-4 space-y-2.5">
       <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
@@ -43,7 +46,7 @@ export function HqLettersBlock() {
         <p className="text-xs text-text-muted">No open letters from CSIR HQ.</p>
       ) : (
         <ul className="divide-y divide-border">
-          {rows.map((l) => {
+          {page.map((l) => {
             const left = l.due_on ? daysBetween(todayIso, l.due_on) : null;
             return (
               <li key={l.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -67,6 +70,7 @@ export function HqLettersBlock() {
           })}
         </ul>
       )}
+      <Pager pager={pager} label="letters from CSIR HQ" />
     </section>
   );
 }

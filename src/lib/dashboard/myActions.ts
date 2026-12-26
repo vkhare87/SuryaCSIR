@@ -236,7 +236,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         label: 'Superannuation approaching',
         detail: `${s.Name}${s.Designation ? ` · ${s.Designation}` : ''}`,
         due: on ? isoDate(on) : null,
-        link: '/staff/analytics',
+        link: '/staff/analytics?view=service',
       });
     }
   }
@@ -256,7 +256,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
       label: isSelf ? 'Your engagement ends soon' : 'Contract ending soon',
       detail: `${c.Name}${c.Designation ? ` · ${c.Designation}` : ''}`,
       due: isoDate(new Date(t)),
-      link: '/staff/project',
+      link: isSelf ? '/staff/project' : '/staff/contract',
     });
   }
 

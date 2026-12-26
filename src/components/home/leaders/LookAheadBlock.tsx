@@ -7,8 +7,10 @@ import {
   fetchActiveWatch, fetchHqLetters, fetchLookAhead, setSuccessor, type LookAheadRow,
 } from '../../../lib/home/leadersApi';
 import { downloadLetter } from '../../../lib/pdf/downloadLetter';
+import { GroupChips, Pager, usePager } from '../../ui/Pager';
 
 const KIND_LABEL: Record<LookAheadRow['kind'], string> = { PROJECT_CLOSE: 'Project', MEETING: 'Meeting', RETIREMENT: 'Retirement' };
+const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const FLAG_LABEL: Record<string, string> = { SOLE_EXPERT: 'sole expert', NO_SUCCESSOR: 'no successor' };
 
 /** Next 12 months (DH9) and the hand-over pack built from it (DH8). */
@@ -18,6 +20,7 @@ export function LookAheadBlock() {
   const [rows, setRows] = useState<LookAheadRow[]>([]);
   const [pick, setPick] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
+  const [month, setMonth] = useState('');
 
   const load = () => fetchLookAhead(12).then(setRows, () => setRows([]));
   useEffect(() => { void load(); }, []);
@@ -27,6 +30,8 @@ export function LookAheadBlock() {
     for (const r of rows) m.set(r.on_date.slice(0, 7), [...(m.get(r.on_date.slice(0, 7)) ?? []), r]);
     return [...m.entries()];
   }, [rows]);
+  const [shownMonth, monthRows] = byMonth.find(([m]) => m === month) ?? byMonth[0] ?? ['', []];
+  const { rows: items, pager } = usePager(monthRows, 6, shownMonth);
 
   const saveSuccessor = async (r: LookAheadRow) => {
     setMsg('');
@@ -65,10 +70,10 @@ export function LookAheadBlock() {
         <p className="text-xs text-text-muted">No closures, meetings or retirements in the next 12 months.</p>
       ) : (
         <div className="space-y-2">
-          {byMonth.map(([month, items]) => (
-            <div key={month}>
-              <p className="text-[11px] font-mono text-text-muted">{month}</p>
-              <ul className="space-y-1 text-xs">
+          <GroupChips label="Month" value={shownMonth} onChange={setMonth}
+            chips={byMonth.map(([m, list]) => ({ id: m, label: monthName(m), count: list.length }))} />
+          {byMonth.length === 1 && <p className="text-[11px] font-mono text-text-muted">{monthName(shownMonth)}</p>}
+          <ul className="space-y-1.5 text-xs">
                 {items.map((r) => (
                   <li key={`${r.kind}-${r.ref}`} className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 truncate">
@@ -89,9 +94,8 @@ export function LookAheadBlock() {
                     )}
                   </li>
                 ))}
-              </ul>
-            </div>
-          ))}
+          </ul>
+          <Pager pager={pager} label="next 12 months" />
         </div>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
+import { GroupChips, Pager, usePager } from '../components/ui/Pager';
 import { ChartCard } from '../components/viz/ChartCard';
 import { CategoryDonut } from '../components/viz/CategoryDonut';
 import { CategoryBar } from '../components/viz/CategoryBar';
@@ -7,6 +8,7 @@ import { Treemap } from '../components/viz/Treemap';
 import { Heatmap } from '../components/viz/Heatmap';
 import { Histogram } from '../components/viz/Histogram';
 import { HeatmapCalendar } from '../components/viz/HeatmapCalendar';
+import { useUrlTab } from '../utils/useUrlTab';
 import { useChartFilter } from '../utils/useChartFilter';
 import { parseCost } from '../utils/parseCost';
 import { budgetWatch, type BudgetFlag } from '../lib/projects/budgetWatch';
@@ -24,7 +26,10 @@ const FLAG_VARIANT: Record<BudgetFlag, 'danger' | 'warning' | 'info'> = {
   overrun: 'danger', exhaustion: 'danger', ahead: 'warning', behind: 'info',
 };
 
+const VIEW_IDS = ['mix', 'budget', 'theme'] as const;
+
 export default function ProjectsAnalytics() {
+  const [view, setView] = useUrlTab(VIEW_IDS, 'view');
   const { projects } = useData();
   const { filter, toggleFilter } = useChartFilter();
 
@@ -139,10 +144,17 @@ export default function ProjectsAnalytics() {
   }, [calendarData]);
 
   const watch = useMemo(() => budgetWatch(filteredProjects), [filteredProjects]);
+  const { rows: watchRows, pager } = usePager(watch, 8, JSON.stringify(filter));
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      {watch.length > 0 && (
+      <GroupChips label="View" className="lg:col-span-2" value={view} onChange={setView} chips={[
+        { id: 'mix', label: 'Overview' },
+        { id: 'budget', label: 'Budget', count: watch.length },
+        { id: 'theme', label: 'Themes and divisions' },
+      ]} />
+
+      {view === 'budget' && watch.length > 0 && (
         <ChartCard
           title="Budget watch"
           subtitle="review triggers — spend vs linear burn; R&D spend is stepwise, verify before acting"
@@ -161,7 +173,7 @@ export default function ProjectsAnalytics() {
                 </tr>
               </thead>
               <tbody>
-                {watch.slice(0, 15).map((w) => (
+                {watchRows.map((w) => (
                   <tr key={w.project.ProjectID} className="border-t border-border">
                     <td className="p-2 text-text">{w.project.ProjectNo || w.project.ProjectName}</td>
                     <td className="p-2 text-text-muted">{w.project.PrincipalInvestigator || '—'}</td>
@@ -175,13 +187,12 @@ export default function ProjectsAnalytics() {
                 ))}
               </tbody>
             </table>
-            {watch.length > 15 && (
-              <div className="p-2 text-xs text-text-muted">…and {watch.length - 15} more</div>
-            )}
           </div>
+          <Pager pager={pager} label="budget watch" className="pt-2" />
         </ChartCard>
       )}
 
+      {view === 'mix' && (<>
       <ChartCard title="Fund type">
         <CategoryDonut
           data={fundMix}
@@ -198,13 +209,6 @@ export default function ProjectsAnalytics() {
         />
       </ChartCard>
 
-      <ChartCard title="Top sponsorers" subtitle="treemap sized by sanctioned cost (₹L)" className="lg:col-span-2">
-        <Treemap
-          data={sponsorerTreemap}
-          onClick={(d) => toggleFilter({ dim: 'sponsorer', value: d.name })}
-        />
-      </ChartCard>
-
       <ChartCard title="PI workload" subtitle="top 10 by project count">
         <CategoryBar
           data={piWorkload}
@@ -217,7 +221,18 @@ export default function ProjectsAnalytics() {
       <ChartCard title="Sanctioned cost distribution">
         <Histogram values={costs} xLabel="₹L" yLabel="projects" />
       </ChartCard>
+      </>)}
 
+      {view === 'budget' && (
+      <ChartCard title="Top sponsorers" subtitle="treemap sized by sanctioned cost (₹L)" className="lg:col-span-2">
+        <Treemap
+          data={sponsorerTreemap}
+          onClick={(d) => toggleFilter({ dim: 'sponsorer', value: d.name })}
+        />
+      </ChartCard>
+      )}
+
+      {view === 'theme' && (<>
       <ChartCard title="Theme × TRL reached" subtitle="active projects; set on each project by PME or the PI" className="lg:col-span-2" bodyClassName="min-h-0">
         {themeTrl.cells.length
           ? <Heatmap data={themeTrl.cells} rows={themeTrl.themes} cols={themeTrl.trls} />
@@ -236,6 +251,7 @@ export default function ProjectsAnalytics() {
       <ChartCard title="Project starts" subtitle="calendar heatmap of StartDate" className="lg:col-span-2">
         <HeatmapCalendar data={calendarData} from={calendarRange.from} to={calendarRange.to} height={220} />
       </ChartCard>
+      </>)}
     </div>
   );
 }

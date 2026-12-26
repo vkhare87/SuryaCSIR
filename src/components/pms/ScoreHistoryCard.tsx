@@ -31,10 +31,10 @@ export function ScoreHistoryCard({ staffId }: { staffId: string }) {
         </tr></thead>
         <tbody className="divide-y divide-border">
           {rows.map(r => (
-            <tr key={r.cycleId} title={r.remarks}>
+            <tr key={r.cycle} title={r.remarks ?? undefined}>
               <td className="px-5 py-2 text-text">{r.cycle}</td>
-              <td className="text-right font-mono tabular-nums">{r.score}</td>
-              <td className="px-3 text-text">{r.grade}</td>
+              <td className="text-right font-mono tabular-nums">{r.score ?? '—'}</td>
+              <td className="px-3 text-text">{r.grade ?? '—'}</td>
               <td className="text-right font-mono tabular-nums text-text-muted">{r.labAverage ?? '—'}</td>
               <td className="text-right px-5 font-mono tabular-nums">{r.normalised ?? '—'}</td>
             </tr>

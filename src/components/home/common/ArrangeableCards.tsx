@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import clsx from 'clsx';
 import { ArrowDown, ArrowUp, EyeOff, LayoutList } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
+import { Tabs, TabsList, TabsTrigger } from '../../ui/Tabs';
 import { applyLayout, loadLayoutPrefs, moveCard, saveLayoutPref, type HomeLayout, type HomeLayouts } from '../../../lib/home/layoutPrefs';
 
-export interface HomeCard { id: string; label: string; node: ReactNode }
+/** `tab` puts the card on a named tab; cards without one always show. */
+export interface HomeCard { id: string; label: string; node: ReactNode; tab?: string }
 
-/** 7.3 F7: home cards in the user's own order, with hide / show. Saved to their profile. */
+/** 7.3 F7: home cards in the user's own order, with hide / show. Saved to their profile. Arranging shows every tab at once. */
 export function ArrangeableCards({ page, cards }: { page: string; cards: HomeCard[] }) {
   const { user } = useAuth();
   const [layouts, setLayouts] = useState<HomeLayouts>({});
   const [arranging, setArranging] = useState(false);
+  const [picked, setPicked] = useState('');
 
   useEffect(() => {
     if (!user?.id) return;
@@ -21,6 +25,11 @@ export function ArrangeableCards({ page, cards }: { page: string; cards: HomeCar
   const layout = layouts[page];
   const { visible, hidden } = useMemo(() => applyLayout(cards, layout), [cards, layout]);
 
+  // Tab names keep the order of `cards`, whatever order the user gave the cards.
+  const tabs = [...new Set(cards.filter((c) => c.tab && visible.includes(c)).map((c) => c.tab!))];
+  const tab = tabs.includes(picked) ? picked : tabs[0];
+  const shown = arranging ? visible : visible.filter((c) => !c.tab || c.tab === tab);
+
   const save = (next: HomeLayout) => {
     const all = { ...layouts, [page]: next };
     setLayouts(all);
@@ -31,13 +40,18 @@ export function ArrangeableCards({ page, cards }: { page: string; cards: HomeCar
 
   return (
     <>
-      <div className="flex justify-end -mb-3">
+      <div className={clsx('flex flex-wrap items-center justify-between gap-2', (arranging || tabs.length < 2) && '-mb-3')}>
+        {!arranging && tabs.length > 1 && (
+          <Tabs value={tab} onValueChange={setPicked}>
+            <TabsList>{tabs.map((t) => <TabsTrigger key={t} value={t}>{t}</TabsTrigger>)}</TabsList>
+          </Tabs>
+        )}
         <button type="button" onClick={() => setArranging((v) => !v)}
-          className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-text">
+          className="ml-auto inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-text">
           <LayoutList size={12} /> {arranging ? 'Done arranging' : 'Arrange cards'}
         </button>
       </div>
-      {visible.map((c, i) => (
+      {shown.map((c, i) => (
         <section key={c.id} aria-label={arranging ? c.label : undefined}>
           {arranging && (
             <div className="flex items-center justify-between gap-2 mb-1 text-[11px] text-text-muted">

@@ -439,5 +439,5 @@ export interface TimelineStep { step: number; label: string; due: string | null;
 /** One late report (pms_delay_report). */
 export interface DelayRow { reportId: string; scientist: string; status: string; step: number; due: string; daysLate: number }
 
-/** One cycle of a scientist's PMS record (pms_score_history). */
-export interface ScoreHistoryRow { cycleId: string; cycle: string; score: number; grade: string; labAverage: number | null; normalised: number | null; remarks: string }
+/** One year of a scientist's PMS record (pms_score_history). No score = not graded yet. */
+export interface ScoreHistoryRow { cycle: string; score: number | null; grade: string | null; labAverage: number | null; normalised: number | null; remarks: string | null }

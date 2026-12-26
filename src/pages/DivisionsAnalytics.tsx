@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useData } from '../contexts/DataContext';
+import { splitAreas } from '../lib/divisions/areas';
 import { instituteFreshness, type Staleness } from '../lib/divisions/freshness';
+import { GroupChips } from '../components/ui/Pager';
 import { ChartCard } from '../components/viz/ChartCard';
 import { ChartDataTableToggle } from '../components/ui/ChartDataTableToggle';
 import { fetchDivisionMetricsSnapshot, type DivisionMetricsRow } from '../lib/analytics/snapshotsApi';
@@ -13,6 +15,7 @@ import { SEMANTIC } from '../components/viz/palette';
 import { isActiveProject } from '../lib/projects/stage';
 import { DivisionScorecard } from '../components/DivisionScorecard';
 import { ExpertiseHeatmap } from '../components/ExpertiseHeatmap';
+import { ManpowerTable } from '../components/ManpowerTable';
 
 const STALENESS_STYLE: Record<Staleness, string> = {
   fresh: 'bg-archive-green/10 text-archive-green dark:bg-archive-green/30',
@@ -21,7 +24,10 @@ const STALENESS_STYLE: Record<Staleness, string> = {
   empty: 'bg-surface-hover text-text-muted',
 };
 
+const VIEWS = [{ id: 'people', label: 'Manpower' }, { id: 'research', label: 'Research' }, { id: 'data', label: 'Scores and data' }];
+
 export default function DivisionsAnalytics() {
+  const [view, setView] = useState('people');
   const { divisions, staff, projects, scientificOutputs, ipIntelligence, mous, techTransfers, phDStudents } = useData();
   const [divisionMetrics, setDivisionMetrics] = useState<DivisionMetricsRow[]>([]);
 
@@ -90,22 +96,13 @@ export default function DivisionsAnalytics() {
   const researchAreaHeatmap = useMemo(() => {
     const areaSet = new Set<string>();
     for (const d of divisions) {
-      (d.divResearchAreas || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .forEach((a) => areaSet.add(a));
+      splitAreas(d.divResearchAreas).forEach((a) => areaSet.add(a));
     }
     const areas = Array.from(areaSet).sort().slice(0, 12);
     const divs = divisions.map((d) => d.divCode);
     const cells = [];
     for (const d of divisions) {
-      const myAreas = new Set(
-        (d.divResearchAreas || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      );
+      const myAreas = new Set(splitAreas(d.divResearchAreas));
       for (const a of areas) {
         cells.push({ row: d.divCode, col: a, value: myAreas.has(a) ? 1 : 0 });
       }
@@ -115,7 +112,10 @@ export default function DivisionsAnalytics() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="lg:col-span-2"><ExpertiseHeatmap /></div>
+      <GroupChips label="View" className="lg:col-span-2" chips={VIEWS} value={view} onChange={setView} />
+      {view === 'people' && <ManpowerTable />}
+      {view === 'research' && <div className="lg:col-span-2"><ExpertiseHeatmap /></div>}
+      {view === 'data' && (<>
       <DivisionScorecard />
       <ChartCard
         title="Data freshness"
@@ -182,6 +182,8 @@ export default function DivisionsAnalytics() {
         </div>
       </ChartCard>
 
+      </>)}
+      {view === 'people' && (<>
       <ChartCard title="Sanctioned vs Current" subtitle="strength per division" className="lg:col-span-2">
         <ChartDataTableToggle
           title="Division Strength Breakdown"
@@ -223,11 +225,13 @@ export default function DivisionsAnalytics() {
         </ChartDataTableToggle>
       </ChartCard>
 
-      <ChartCard title="Treemap" subtitle="sized by current strength">
+      <ChartCard title="Treemap" subtitle="sized by current strength" className="lg:col-span-2">
         <Treemap data={treemapData} />
       </ChartCard>
 
-      <ChartCard title="Active projects per division">
+      </>)}
+      {view === 'research' && (<>
+      <ChartCard title="Active projects per division" className="lg:col-span-2">
         <ChartDataTableToggle
           title="Active Projects Table"
           columns={[
@@ -252,6 +256,7 @@ export default function DivisionsAnalytics() {
           formatValue={(v) => (v > 0 ? '●' : '')}
         />
       </ChartCard>
+      </>)}
     </div>
   );
 }

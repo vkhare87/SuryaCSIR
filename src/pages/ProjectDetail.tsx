@@ -1,6 +1,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { Card, Badge, StatCard } from '../components/ui/Cards';
+import { InsightsStrip } from '../components/viz/InsightsStrip';
 import { Button } from '../components/ui/Button';
 import {
   Building2, Calendar, FileText, IndianRupee,
@@ -325,7 +326,7 @@ export default function ProjectDetail() {
           </Card>
 
           {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <InsightsStrip cols={3}>
             <StatCard title="Project Staff" value={teamStaff.length} className="bg-surface-hover border-transparent" />
             <StatCard title="PhD Scholars" value={scholars.length} className="bg-surface-hover border-transparent shadow-none" />
             {teureAlerts.length > 0 && (
@@ -336,7 +337,7 @@ export default function ProjectDetail() {
                 className="bg-badge-danger-bg border-danger/30 dark:bg-danger/10 shadow-none"
               />
             )}
-          </div>
+          </InsightsStrip>
 
           {/* Project Staff Roster */}
           <Card className="p-0 overflow-hidden">

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { featureAccessible } from '../../lib/access/featureControls';
@@ -19,21 +19,12 @@ vi.mock('../../contexts/FeatureControlContext', () => ({
   }),
 }));
 
-// Node's own (flag-gated) localStorage global shadows jsdom's here, so give
-// the test a plain in-memory one.
-const store = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => { store.set(key, value); },
-  removeItem: (key: string) => { store.delete(key); },
-});
-
-function renderSidebar(badges?: Record<string, number>) {
+function renderSidebar(badges?: Record<string, number>, at = '/scientist', deviceType = 'desktop') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <Sidebar
         isMobile={false}
-        deviceType="desktop"
+        deviceType={deviceType}
         mobileOpen={false}
         badges={badges}
         onCloseMobile={vi.fn()}
@@ -41,52 +32,71 @@ function renderSidebar(badges?: Record<string, number>) {
       />
     </MemoryRouter>,
   );
-  return within(screen.getByText('For you').parentElement as HTMLElement);
 }
+const area = (name: RegExp) => screen.getByRole('button', { name });
+const page = (name: string | RegExp) => screen.queryByRole('link', { name });
 
-describe('Sidebar 2-tier role-first nav', () => {
+describe('Sidebar: areas, then the pages of one area', () => {
   beforeEach(() => {
-    store.clear();
     feature.controls = [];
     feature.grants = new Set();
   });
 
-  it('puts a Scientist\'s own work under "For you" and groups remaining links by domain', () => {
-    const forYou = renderSidebar({ '/pms': 3 });
-
-    expect(forYou.getByRole('link', { name: /Performance Mgmt/i })).toBeInTheDocument();
-    expect(forYou.getByText('3')).toBeInTheDocument();
-    expect(forYou.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
-    expect(forYou.getByRole('link', { name: 'Progress Reports' })).toBeInTheDocument();
-    expect(forYou.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/scientist');
-
-    expect(forYou.queryByRole('link', { name: 'Intelligence' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'PhD Tracker' })).toBeNull();
-
-    // Expand the People & HR domain group to reveal PhD Tracker
-    fireEvent.click(screen.getByRole('button', { name: /People & HR/i }));
-
-    expect(screen.getByRole('link', { name: 'PhD Tracker' })).toBeInTheDocument();
-    expect(forYou.queryByRole('link', { name: 'PhD Tracker' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: 'Projects' })).toHaveLength(1);
-    expect(localStorage.getItem('surya_sidebar_open_domain')).toBe('hr');
+  it('starts at Home with the pages a Scientist uses most', () => {
+    renderSidebar({ '/pms': 3 });
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(page('Dashboard')).toHaveAttribute('href', '/scientist');
+    expect(page('Dashboard')).toHaveAttribute('aria-current', 'page');
+    const forYou = within(screen.getByRole('region', { name: 'For you' }));
+    expect(forYou.getAllByRole('link').map(a => a.textContent)).toEqual(['Performance Mgmt3', 'Projects', 'Progress Reports']);
+    expect(page('PhD Tracker')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull();
   });
 
-  it('hides a primary item that Feature Controls switched off', () => {
+  it('an area shows all of its pages, and the text of the page the user points at', () => {
+    renderSidebar();
+    fireEvent.click(area(/^People/));
+    expect(area(/^People/)).toHaveAttribute('aria-pressed', 'true');
+    expect(page('PhD Tracker')).toBeInTheDocument();
+    expect(page('Performance Mgmt')).toBeInTheDocument();
+    expect(page('Human Capital')).toBeNull();
+    fireEvent.mouseEnter(page('PhD Tracker')!);
+    expect(screen.getByText(/from registration to thesis/)).toBeInTheDocument();
+  });
+
+  it('follows the page: a link in Home stays in Home, another page opens its own area', () => {
+    renderSidebar();
+    fireEvent.click(page('Projects')!);
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(page('Projects')).toHaveAttribute('aria-current', 'page');
+    cleanup();
+    renderSidebar({}, '/projects/P1');
+    expect(screen.getByRole('heading', { name: 'Research' })).toBeInTheDocument();
+    expect(page('Projects')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks one page only when one path begins with another', () => {
+    feature.grants = new Set(['/staff', '/staff/project']);
+    renderSidebar({}, '/staff/project');
+    expect(screen.getAllByRole('link', { current: 'page' }).map(a => a.textContent)).toEqual(['Project Staff']);
+  });
+
+  it('on a tablet the pages open over the page and close after a choice', () => {
+    renderSidebar({}, '/scientist', 'tablet');
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(area(/^Research/));
+    fireEvent.click(page('Proposals')!);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('hides a page that Feature Controls switched off, and shows one granted to this user', () => {
     feature.controls = [{
       feature_key: '/pms', enabled: false, disabled_roles: [], note: null, updated_by: null, updated_at: '',
     }];
-    const forYou = renderSidebar();
-
-    expect(forYou.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Performance Mgmt' })).toBeNull();
-  });
-
-  it('shows a page MasterAdmin granted to this user under its domain group', () => {
     feature.grants = new Set(['/intelligence']);
     renderSidebar();
-    fireEvent.click(screen.getByRole('button', { name: /Overview/i }));
-
-    expect(screen.getByRole('link', { name: 'Intelligence' })).toBeInTheDocument();
+    expect(page('Performance Mgmt')).toBeNull();
+    fireEvent.click(area(/^Discover/));
+    expect(page('Intelligence')).toBeInTheDocument();
   });
 });

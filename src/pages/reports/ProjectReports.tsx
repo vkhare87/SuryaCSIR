@@ -4,6 +4,7 @@ import { ClipboardList, Plus, Search } from 'lucide-react';
 import { useProjectReports } from '../../contexts/ProjectReportsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, StatCard, Badge } from '../../components/ui/Cards';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { Button } from '../../components/ui/Button';
 import { DataTable } from '../../components/ui/DataTable';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -53,12 +54,12 @@ export default function ProjectReports() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <InsightsStrip cols={4}>
         <StatCard title="Mine"               value={counts.mine} />
         <StatCard title="Awaiting Review"    value={counts.submitted} />
         <StatCard title="Revision Requested" value={counts.revision} />
         <StatCard title="Reviewed"           value={counts.reviewed} />
-      </div>
+      </InsightsStrip>
 
       <Card className="p-4">
         <div className="flex flex-wrap gap-3 items-center">

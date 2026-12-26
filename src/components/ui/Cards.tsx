@@ -78,14 +78,14 @@ interface StatCardProps extends CardProps {
 
 export function StatCard({ title, value, subtitle, icon, trend, valueColor, className, ...props }: StatCardProps) {
   return (
-    <Card className={clsx("flex flex-col gap-2 relative overflow-hidden", className)} {...props}>
+    <Card className={clsx("@container p-4 flex flex-col gap-2 relative overflow-hidden", className)} {...props}>
       <div className="flex items-center justify-between text-text-muted">
         <span className="text-sm font-medium">{title}</span>
-        {icon && <div className="text-terracotta bg-surface-hover p-2 rounded-lg">{icon}</div>}
+        {icon && <div className="hidden @[10rem]:block shrink-0 text-terracotta bg-surface-hover p-2 rounded-lg">{icon}</div>}
       </div>
       
       <div className="flex flex-col gap-0.5 mt-2">
-        <span className={clsx("text-3xl font-bold font-mono tabular-nums tracking-tight", valueColor || "text-text")}>{value}</span>
+        <span className={clsx("text-xl @[11rem]:text-3xl font-bold font-mono tabular-nums tracking-tight", valueColor || "text-text")}>{value}</span>
         {subtitle && <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">{subtitle}</span>}
       </div>
 

@@ -184,14 +184,15 @@ describe('legacy project staff', () => {
 });
 
 describe('recruitment file', () => {
-  it('a drive cannot change stage from the browser; HR moves it one step at a time', async () => {
+  it('a drive cannot change stage from the browser; HR moves it forward only', async () => {
     await db.exec(`INSERT INTO vacancy_advertisements (id, title, staff_category) VALUES ('ADV-1', 'Scientists 2026', 'Permanent')`);
-    await expect(call(U.hr, `UPDATE vacancy_advertisements SET drive_stage = 'Joined' WHERE id = 'ADV-1'`)).rejects.toThrow(/recruitment_advance/);
-    await expect(call(U.hr, `SELECT recruitment_advance('ADV-1', 'Screening')`)).rejects.toThrow(/next stage is Applications Closed/);
-    await call(U.hr, `SELECT recruitment_advance('ADV-1', 'Applications Closed')`);
-    await expect(call(U.sci, `SELECT recruitment_advance('ADV-1', 'Screening')`)).rejects.toThrow(/Only HR/);
+    await expect(call(U.hr, `UPDATE vacancy_advertisements SET drive_stage = 'Screening' WHERE id = 'ADV-1'`)).rejects.toThrow(/recruitment_advance/);
+    await expect(call(U.hr, `SELECT recruitment_advance('ADV-1', 'Walk-in Interview')`)).rejects.toThrow(/Unknown stage for permanent staff/);
+    await call(U.hr, `SELECT recruitment_advance('ADV-1', 'Screening')`);
+    await expect(call(U.hr, `SELECT recruitment_advance('ADV-1', 'Application Closed')`)).rejects.toThrow(/only move forward/);
+    await expect(call(U.sci, `SELECT recruitment_advance('ADV-1', 'Trade Test Due')`)).rejects.toThrow(/Only HR/);
     const ev = await q<{ to_stage: string }>(db, `SELECT to_stage FROM recruitment_events WHERE advt_id = 'ADV-1'`);
-    expect(ev).toEqual([{ to_stage: 'Applications Closed' }]);
+    expect(ev).toEqual([{ to_stage: 'Screening' }]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { Card } from '../ui/Cards';
+import { InsightsStrip } from '../viz/InsightsStrip';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 
 /**
@@ -18,18 +19,20 @@ export function InstituteSummaryStrip() {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" aria-label="Live server summary">
+    <section aria-label="Live server summary">
+      <InsightsStrip>
       {items.map((item) => (
         <Card key={item.label} className="px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted truncate">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
             {item.label}
           </div>
-          <div className="mt-1 flex items-baseline gap-1.5">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
             <span className="text-xl font-semibold text-text font-mono tabular-nums">{item.value}</span>
-            <span className="text-[11px] text-text-muted truncate">{item.sub}</span>
+            <span className="text-[11px] text-text-muted">{item.sub}</span>
           </div>
         </Card>
       ))}
-    </div>
+      </InsightsStrip>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -6,6 +7,7 @@ import { ExitModal } from './EarlierStaffPanel';
 import { supabase } from '../utils/supabaseClient';
 import type { StaffMember } from '../types';
 import { friendlyError } from '../lib/errors';
+import { useEntryLevel } from '../lib/staff/entryLevel';
 
 interface Props {
   isOpen: boolean;
@@ -45,7 +47,10 @@ const EMPTY_STAFF: StaffMember = {
 
 export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
   const { divisions, staff, refreshSlice } = useData();
+  const isMaster = useAuth().hasPermission(['MasterAdmin']);
   const isEdit = !!staffMember;
+  const savedLevel = useEntryLevel(staffMember, isOpen && isMaster);
+  const [newLevel, setNewLevel] = useState<string | null>(null); // null = not touched
 
   const [form, setForm] = useState<StaffMember>(EMPTY_STAFF);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -57,6 +62,7 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
   useEffect(() => {
     if (!isOpen) return;
     setForm(staffMember ? { ...staffMember } : { ...EMPTY_STAFF });
+    setNewLevel(null);
     setErrors({});
     setSubmitError(null);
     setShowDeleteConfirm(false);
@@ -86,11 +92,15 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
     setSubmitting(true);
     setSubmitError(null);
 
-    const payload = { ...form };
+    const payload = { ...form, Level: newLevel ?? form.Level };
 
-    const { error } = isEdit
+    let { error } = isEdit
       ? await supabase.from('staff').update(payload).eq('ID', form.ID)
       : await supabase.from('staff').insert(payload);
+    // The staff table ignores an empty level, so an emptied box removes the value here.
+    if (!error && savedLevel && newLevel !== null && !newLevel.trim()) {
+      ({ error } = await supabase.from('staff_entry_level').delete().eq('staff_id', form.ID));
+    }
 
     setSubmitting(false);
 
@@ -164,16 +174,18 @@ export function StaffFormModal({ isOpen, onClose, staffMember }: Props) {
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className={isMaster ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
           <Field label="Division">
             <select value={form.Division} onChange={(e) => update('Division', e.target.value)} className={inputCls}>
               <option value="">— None —</option>
               {divisions.map((d) => <option key={d.divCode} value={d.divCode}>{d.divCode} — {d.divName}</option>)}
             </select>
           </Field>
-          <Field label="Level">
-            <input type="text" value={form.Level} onChange={(e) => update('Level', e.target.value)} placeholder="6" className={inputCls} />
-          </Field>
+          {isMaster && (
+            <Field label="Entry level">
+              <input type="text" value={newLevel ?? savedLevel} onChange={(e) => setNewLevel(e.target.value)} placeholder="6" className={inputCls} />
+            </Field>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

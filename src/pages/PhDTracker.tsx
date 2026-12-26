@@ -220,13 +220,13 @@ export default function PhDTracker() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-[500] text-text font-serif">PhD Progress Tracker</h1>
           <p className="text-text-muted mt-1">Monitoring research scholars and doctoral milestones</p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
           {canEdit && (
             <button
               onClick={() => setShowCreate(true)}
@@ -262,7 +262,7 @@ export default function PhDTracker() {
         </div>
       </div>
 
-      <InsightsStrip className="lg:grid-cols-4 xl:grid-cols-4">
+      <InsightsStrip cols={4}>
         <KpiTile
           label="Total Scholars"
           value={phDStudents.length}

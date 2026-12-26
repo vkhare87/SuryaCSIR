@@ -33,7 +33,7 @@ export function KpiCard({ label, value, icon, sublabel, delta, sparkline, classN
     <div
       aria-busy={isLoading || undefined}
       className={cn(
-        "group relative overflow-hidden bg-surface-raised border border-border rounded-xl p-6 flex flex-col gap-2",
+        "@container group relative h-full overflow-hidden bg-surface-raised border border-border rounded-xl p-4 flex flex-col gap-2",
         "shadow-[var(--shadow-e2)] hover:shadow-[var(--shadow-e3)] hover:-translate-y-0.5 transition-all",
         className
       )}
@@ -42,10 +42,10 @@ export function KpiCard({ label, value, icon, sublabel, delta, sparkline, classN
            style={{ background: 'var(--gradient-glow)' }} />
       <div className="relative flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-stone-gray">{label}</span>
-        {icon && <span className="text-terracotta">{icon}</span>}
+        {icon && <span className="hidden @[9rem]:block shrink-0 text-terracotta">{icon}</span>}
       </div>
       <div className="relative flex items-end justify-between gap-3">
-        <div className="text-3xl font-[500] text-text font-serif tabular-nums">{shown}</div>
+        <div className="text-2xl @[11rem]:text-3xl font-[500] text-text font-serif tabular-nums">{shown}</div>
         {sparkline && <div className="h-10 w-24 shrink-0">{sparkline}</div>}
       </div>
       <div className="relative flex items-center gap-2">

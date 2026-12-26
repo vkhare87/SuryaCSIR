@@ -58,11 +58,12 @@ export function featureAccessible(
 // Grouping used by the Feature Controls admin panels — mirrors the sidebar
 // sections, with workflow sub-paths listed under their parent area.
 export const FEATURE_GROUPS: { label: string; paths: AccessPath[] }[] = [
-  { label: 'Overview', paths: ['/ask', '/intelligence', '/explore', '/calendar'] },
-  { label: 'Unified Human Resource', paths: ['/staff', '/staff/analytics', '/staff/project', '/phd', '/divisions', '/recruitment'] },
-  { label: 'Research Ops', paths: ['/projects', '/proposals', '/reports', '/reports/new', '/facilities', '/partnerships', '/rnd-monitor'] },
-  { label: 'Governance', paths: ['/committees', '/helpdesk', '/pms', '/pms/cycles', '/pms/evaluation-committees', '/pms/reports/new', '/pms/assign', '/pms/committee', '/pms/audit'] },
-  { label: 'Data Ops', paths: ['/data', '/irins-sync'] },
+  { label: 'Home', paths: ['/calendar', '/ask'] },
+  { label: 'People', paths: ['/divisions', '/staff', '/staff/analytics', '/staff/project', '/phd', '/recruitment', '/pms', '/pms/cycles', '/pms/evaluation-committees', '/pms/reports/new', '/pms/assign', '/pms/committee', '/pms/audit'] },
+  { label: 'Research', paths: ['/proposals', '/projects', '/reports', '/reports/new', '/rnd-monitor', '/facilities', '/partnerships'] },
+  { label: 'Discover', paths: ['/intelligence', '/explore'] },
+  { label: 'Office', paths: ['/helpdesk', '/committees'] },
+  { label: 'Admin', paths: ['/data', '/irins-sync'] },
 ];
 
 export function blankControl(path: string): FeatureControl {

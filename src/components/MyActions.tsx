@@ -8,6 +8,7 @@ import { usePMS } from '../contexts/PMSContext';
 import { useProposals } from '../contexts/ProposalsContext';
 import { useProjectReports } from '../contexts/ProjectReportsContext';
 import { Card, Badge } from './ui/Cards';
+import { Pager, usePager } from './ui/Pager';
 import { deriveMyActions, dueUrgency, type DueUrgency } from '../lib/dashboard/myActions';
 import { useFeatureControls } from '../contexts/FeatureControlContext';
 import type { AccessPath } from '../constants/access';
@@ -99,6 +100,8 @@ export function MyActions() {
   }, [user, staffName, reports, evaluations, proposals, progressReports, actionItems, tickets, staff, contractStaff,
       contributionRequests, dataStewards, dueSlots, changeSteps, closureItems]);
 
+  const { rows, pager } = usePager(actions, 5);
+
   const overdueCount = useMemo(() => actions.filter(a => dueUrgency(a.due) === 'overdue').length, [actions]);
 
   const areas = useMemo(() => {
@@ -135,7 +138,7 @@ export function MyActions() {
         </div>
       ) : (
         <ul className="divide-y divide-border">
-          {actions.slice(0, 8).map(a => {
+          {rows.map(a => {
             const due = DUE_TEXT[dueUrgency(a.due)];
             const dueLabel = a.due && `${due.prefix} ${a.due}`;
             return (
@@ -157,7 +160,8 @@ export function MyActions() {
           })}
         </ul>
       )}
-      {actions.length > 8 && (
+      <Pager pager={pager} label="my actions" className="pt-2" />
+      {pager.pages > 1 && (
         <Link to="/work" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-brand-blue hover:underline">
           View all {actions.length} <ChevronRight size={12} />
         </Link>

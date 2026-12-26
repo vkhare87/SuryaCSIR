@@ -250,7 +250,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // switching activeRole in the header does not re-fetch 31 tables over the network.
   const loadRecruitment = canAccess('/recruitment') || (roles ?? []).some(r => ['Director', 'HRAdmin', 'SystemAdmin', 'MasterAdmin'].includes(r));
   const loadDataOps = canAccess('/data') || (roles ?? []).some(r => ['HRAdmin', 'SystemAdmin', 'MasterAdmin', 'PME'].includes(r));
-  const loadContracts = loadDataOps || role === 'ProjectStaff' || (roles ?? []).includes('ProjectStaff');
+  const loadContracts = loadDataOps || canAccess('/staff/contract') || role === 'ProjectStaff' || (roles ?? []).includes('ProjectStaff');
 
   const [divisions, setDivisions] = useState<DivisionInfo[]>([]);
   const [currentStaff, setCurrentStaff] = useState<StaffMember | null>(null);

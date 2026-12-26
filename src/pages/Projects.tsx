@@ -6,6 +6,7 @@ import { DataTable } from '../components/ui/DataTable';
 import { Card, Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
 import { InsightsStrip } from '../components/viz/InsightsStrip';
+import { formatMetric } from '../lib/metrics/api';
 import { KpiTile } from '../components/viz/KpiTile';
 import { MiniDonut } from '../components/viz/MiniDonut';
 import { FilterChip } from '../components/viz/FilterChip';
@@ -269,14 +270,14 @@ export default function Projects() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-[500] text-text font-serif">Project Intelligence</h1>
           <p className="text-text-muted mt-1">Research & Sponsored Projects Tracker</p>
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
           {canEdit && (
             <button
               onClick={() => setShowCreate(true)}
@@ -360,7 +361,7 @@ export default function Projects() {
         </Suspense>
       ) : activeTab === 'projects' ? (
         <>
-          <InsightsStrip className="lg:grid-cols-4 xl:grid-cols-4">
+          <InsightsStrip cols={4}>
             <KpiTile
               label="Total Projects"
               value={projects.length}
@@ -388,7 +389,7 @@ export default function Projects() {
             </KpiTile>
             <KpiTile
               label="Extramural Budget"
-              value={`₹${totalBudget.toLocaleString()}L+`}
+              value={formatMetric(totalBudget, 'inr')}
               sublabel="sanctioned (active)"
               icon={<IndianRupee size={16} />}
               accent="warning"
@@ -429,7 +430,7 @@ export default function Projects() {
         </>
       ) : (
         <>
-          <InsightsStrip className="lg:grid-cols-3 xl:grid-cols-3">
+          <InsightsStrip cols={3}>
             <KpiTile
               label="Total Project Staff"
               value={projectStaff.length}
