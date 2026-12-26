@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Card, Badge } from './ui/Cards';
+import { GroupChips, Pager, usePager } from './ui/Pager';
 import { loadHandover, loadLeavers, type HandoverItem, type HandoverKind, type LeaverRow } from '../lib/people/api';
 import { friendlyError } from '../lib/errors';
 
@@ -63,6 +64,7 @@ export function LeaverList() {
   const [rows, setRows] = useState<LeaverRow[] | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -70,6 +72,16 @@ export function LeaverList() {
     loadLeavers(months).then(r => { if (live) { setRows(r); setError(''); } }, e => { if (live) setError(friendlyError(e)); });
     return () => { live = false; };
   }, [months]);
+
+  const reasons = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows ?? []) m.set(r.reason, (m.get(r.reason) ?? 0) + 1);
+    return [...m.entries()].map(([id, count]) => ({ id, label: id, count }));
+  }, [rows]);
+  // A shorter window may not hold the chosen reason.
+  const picked = reasons.some(r => r.id === reason) ? reason : '';
+  const shown = useMemo(() => (rows ?? []).filter(r => !picked || r.reason === picked), [rows, picked]);
+  const { rows: page, pager } = usePager(shown, 10, `${months}|${picked}`);
 
   return (
     <Card className="p-0 overflow-hidden">
@@ -86,8 +98,12 @@ export function LeaverList() {
       {error && <p role="alert" className="px-5 py-3 text-sm text-danger">{error}</p>}
       {!error && !rows && <p className="px-5 py-3 text-sm text-text-muted">Loading…</p>}
       {rows?.length === 0 && <p className="px-5 py-3 text-sm text-text-muted">Nobody leaves in this window.</p>}
+      {reasons.length > 1 && (
+        <GroupChips label="Reason" className="px-5 py-2.5 border-b border-border" value={picked} onChange={setReason}
+          chips={[{ id: '', label: 'All', count: rows?.length }, ...reasons]} />
+      )}
       <ul className="divide-y divide-border">
-        {rows?.map(r => {
+        {page.map(r => {
           const isOpen = open === r.ref;
           return (
             <li key={r.ref}>
@@ -121,6 +137,7 @@ export function LeaverList() {
           );
         })}
       </ul>
+      <Pager pager={pager} label="leaving soon" className="px-5 py-2 border-t border-border" />
     </Card>
   );
 }

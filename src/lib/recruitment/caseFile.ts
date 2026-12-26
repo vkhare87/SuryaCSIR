@@ -7,8 +7,9 @@ import type { VacancyApplication } from '../../types';
 
 export interface CaseFile {
   advt: { id: string; title: string; advt_no: string | null; drive_stage: string; status: string; selection_meeting_id: string | null };
-  posts: { id: string; post_code: string | null; designation: string | null; no_of_positions: number | null; sanctioned_post_id: string | null }[];
+  posts: { id: string; post_code: string | null; designation: string | null; no_of_positions: number | null; sanctioned_post_id: string | null; cadre_sl_no: number | null; schedule: string | null }[];
   sanctioned: { id: string; post_code: string; state: string; sanction_ref: string | null }[];
+  cadre: { sl_no: number; post: string; sanctioned: number; filled: number; vacant: number; remarks: string | null }[];
   events: { at: string; from_stage: string | null; to_stage: string; document_id: string | null; note: string | null }[];
   applications: Record<string, number>;
   meeting: { id: string; title: string; meeting_date: string; committee_id: string } | null;
@@ -33,16 +34,19 @@ export async function fetchCaseFile(advtId: string): Promise<CaseFile> {
   if (!advt) throw new Error('Advertisement not found');
   const [posts, events, apps] = await Promise.all([
     rows<CaseFile['posts'][number]>(sb().from('vacancy_posts')
-      .select('id, post_code, designation, no_of_positions, sanctioned_post_id').eq('advertisement_id', advtId)),
+      .select('id, post_code, designation, no_of_positions, sanctioned_post_id, cadre_sl_no, schedule').eq('advertisement_id', advtId)),
     rows<CaseFile['events'][number]>(sb().from('recruitment_events')
       .select('at, from_stage, to_stage, document_id, note').eq('advt_id', advtId).order('at')),
     rows<{ status: string }>(sb().from('vacancy_applications').select('status').eq('advertisement_id', advtId)),
   ]);
   const spIds = posts.map((p) => p.sanctioned_post_id).filter((x): x is string => !!x);
+  const cadreIds = posts.map((p) => p.cadre_sl_no).filter((x): x is number => x !== null);
   const mid = advt.selection_meeting_id;
-  const [sanctioned, meetings, coi] = await Promise.all([
+  const [sanctioned, cadre, meetings, coi] = await Promise.all([
     spIds.length ? rows<CaseFile['sanctioned'][number]>(sb().from('sanctioned_posts')
       .select('id, post_code, state, sanction_ref').in('id', spIds)) : Promise.resolve([]),
+    cadreIds.length ? rows<CaseFile['cadre'][number]>(sb().from('cadre_strength')
+      .select('sl_no, post, sanctioned, filled, vacant, remarks').in('sl_no', cadreIds)) : Promise.resolve([]),
     mid ? rows<NonNullable<CaseFile['meeting']>>(sb().from('meetings')
       .select('id, title, meeting_date, committee_id').eq('id', mid)) : Promise.resolve([]),
     mid ? rows<CaseFile['coi'][number]>(sb().from('coi_declarations')
@@ -53,14 +57,14 @@ export async function fetchCaseFile(advtId: string): Promise<CaseFile> {
     .select('staff_id, role').eq('committee_id', meeting.committee_id)) : [];
   const applications: Record<string, number> = {};
   for (const a of apps) applications[a.status] = (applications[a.status] ?? 0) + 1;
-  return { advt, posts, sanctioned, events, applications, meeting, seats, coi };
+  return { advt, posts, sanctioned, cadre, events, applications, meeting, seats, coi };
 }
 
 /** What the dossier is still missing, in plain words. Empty = complete. */
 export function caseFileGaps(cf: CaseFile): string[] {
   const gaps: string[] = [];
   if (cf.posts.length === 0) gaps.push('No posts listed on this advertisement');
-  const unlinked = cf.posts.filter((p) => !p.sanctioned_post_id).length;
+  const unlinked = cf.posts.filter((p) => !p.sanctioned_post_id && !p.cadre_sl_no).length;
   if (unlinked > 0) gaps.push(`${unlinked} post(s) not linked to a sanctioned post`);
   if (!cf.events.some((e) => e.document_id)) gaps.push('No order attached to any stage');
   if (!cf.meeting) gaps.push('No selection committee meeting linked');
@@ -79,16 +83,17 @@ export interface NewVacancy {
   designation: string; positions: number; qualifications: string; closingDate: string; description: string;
 }
 
-/** Opens a drive: the advertisement and its first post. The advertisement number is the record's id, so it cannot repeat. */
+/** Opens a drive: the advertisement and its first post. The advertisement number is unique in the database. */
 export async function createVacancy(v: NewVacancy): Promise<string> {
-  const id = v.advtNo.trim();
+  const id = crypto.randomUUID();
+  const advtNo = v.advtNo.trim();
   const { error } = await sb().from('vacancy_advertisements').insert({
-    id, advt_no: id, title: v.title.trim(), staff_category: v.category, division_code: v.division || null,
+    id, advt_no: advtNo, title: v.title.trim(), staff_category: v.category, division_code: v.division || null,
     status: 'Open', closing_date: v.closingDate, description: v.description.trim(), issue_date: new Date().toLocaleDateString('en-CA'),
   });
   if (error) throw error;
   const { error: postError } = await sb().from('vacancy_posts').insert({
-    id: `${id}-1`, post_code: `${id}-1`, advertisement_id: id, designation: v.designation.trim(), no_of_positions: v.positions,
+    id: crypto.randomUUID(), post_code: `${advtNo}-1`, advertisement_id: id, designation: v.designation.trim(), no_of_positions: v.positions,
     qualifications: v.qualifications.trim(), status: 'Open',
   });
   if (postError) {

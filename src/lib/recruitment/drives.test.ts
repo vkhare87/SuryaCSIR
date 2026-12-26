@@ -1,39 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { drivesByStage, DRIVE_STAGES } from './drives';
+import { allowedStages, drivesByStage } from './drives';
 import type { VacancyAdvertisement } from '../../types';
 
 function ad(over: Partial<VacancyAdvertisement>): VacancyAdvertisement {
-  return { id: 'v', title: 'T', description: '', designation: '', division: '',
+  return { id: 'v', advtNo: 'V/1', title: 'T', description: '', designation: '', division: '',
            numberOfPositions: 1, qualifications: '', applicationDeadline: '',
            createdAt: '', status: 'Open', staffCategory: 'Permanent',
-           driveStage: 'Advertised', ...over };
+           driveStage: 'Application Started', ...over };
 }
 
 describe('drivesByStage', () => {
-  it('has 8 ordered stages', () => {
-    expect(DRIVE_STAGES[0]).toBe('Advertised');
-    expect(DRIVE_STAGES).toHaveLength(8);
-  });
-
-  it('splits counts by staff category per stage', () => {
-    const rows = drivesByStage([
-      ad({ driveStage: 'Interviews' }),
-      ad({ driveStage: 'Interviews', staffCategory: 'Project' }),
-      ad({ driveStage: 'Joined', staffCategory: 'Project' }),
-    ]);
-    const interviews = rows.find(r => r.stage === 'Interviews')!;
-    expect(interviews.permanent).toBe(1);
-    expect(interviews.project).toBe(1);
-    expect(rows.find(r => r.stage === 'Joined')!.project).toBe(1);
-    expect(rows.find(r => r.stage === 'Advertised')!.permanent).toBe(0);
+  it('counts each staff type on its own stages', () => {
+    const ads = [
+      ad({ driveStage: 'Written Test Due' }),
+      ad({ driveStage: 'Offer Letter Issued' }),
+      ad({ driveStage: 'Offer Letter Issued', staffCategory: 'Project' }),
+      ad({ driveStage: 'Walk-in Interview', staffCategory: 'Project' }),
+    ];
+    expect(drivesByStage(ads, 'Project').map(r => r.count)).toEqual([0, 1, 1, 0]);
+    expect(drivesByStage(ads, 'Permanent').map(r => r.count)).toEqual([0, 0, 0, 0, 1, 0, 1, 0]);
   });
 });
 
 describe('allowedStages', () => {
-  it('offers the current stage, the next one, and Closed', async () => {
-    const { allowedStages } = await import('./drives');
-    expect(allowedStages('Screening')).toEqual(['Screening', 'Interviews', 'Closed']);
-    expect(allowedStages('Joined')).toEqual(['Joined', 'Closed']);
-    expect(allowedStages('Closed')).toEqual(['Closed']);
+  it('offers the current stage and every later one, never an earlier one', () => {
+    expect(allowedStages(ad({ driveStage: 'Walk-in Interview', staffCategory: 'Project' })))
+      .toEqual(['Walk-in Interview', 'Offer Letter Issued', 'Closed']);
+    expect(allowedStages(ad({ driveStage: 'Written Test Due' })))
+      .toEqual(['Written Test Due', 'Document Verification Pending', 'Offer Letter Issued', 'Closed']);
+    expect(allowedStages(ad({ driveStage: 'Closed' }))).toEqual(['Closed']);
   });
 });

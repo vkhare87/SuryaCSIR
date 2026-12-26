@@ -4,6 +4,7 @@ import { Columns2, FileText, List, Plus, Search } from 'lucide-react';
 import { useProposals } from '../../contexts/ProposalsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, StatCard, Badge } from '../../components/ui/Cards';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { Button } from '../../components/ui/Button';
 import { DataTable } from '../../components/ui/DataTable';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -112,12 +113,12 @@ export default function Proposals() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <InsightsStrip cols={4}>
         <StatCard title="My Drafts"    value={counts.myDrafts} />
         <StatCard title="Under Review" value={counts.underReview} />
         <StatCard title="Approved"     value={counts.approved} />
         <StatCard title="OM Issued"    value={counts.omIssued} />
-      </div>
+      </InsightsStrip>
 
       <Card className="p-4">
         <div className="flex flex-wrap gap-3 items-center">

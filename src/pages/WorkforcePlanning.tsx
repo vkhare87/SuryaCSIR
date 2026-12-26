@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { Card, Badge } from '../components/ui/Cards';
+import { GroupChips, Pager, usePager } from '../components/ui/Pager';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs';
 import { LeaverList } from '../components/LeaverList';
 import { loadOutlook, loadWorkload, type OutlookRow, type WorkloadRow } from '../lib/people/api';
 import { friendlyError } from '../lib/errors';
@@ -14,6 +16,8 @@ export default function WorkforcePlanning() {
   const [workload, setWorkload] = useState<WorkloadRow[]>([]);
   const [outlook, setOutlook] = useState<OutlookRow[] | 'failed' | null>(null);
   const [years, setYears] = useState(5);
+  const [year, setYear] = useState('');
+  const [load, setLoad] = useState('');
 
   useEffect(() => { loadWorkload().then(setWorkload).catch(e => push(friendlyError(e), 'error')); }, [push]);
   useEffect(() => {
@@ -28,8 +32,11 @@ export default function WorkforcePlanning() {
     for (const r of Array.isArray(outlook) ? outlook : []) m.set(r.year, [...(m.get(r.year) ?? []), r]);
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
   }, [outlook]);
-  const overloaded = useMemo(() => workload.filter(w => w.overload).length, [workload]);
-  const idle = useMemo(() => workload.filter(w => w.active_projects === 0).length, [workload]);
+  const [shownYear, yearRows] = byYear.find(([y]) => String(y) === year) ?? byYear[0] ?? [0, []];
+  const outlookPage = usePager(yearRows, 10, `${years}|${shownYear}`);
+  const overloaded = useMemo(() => workload.filter(w => w.overload), [workload]);
+  const idle = useMemo(() => workload.filter(w => w.active_projects === 0), [workload]);
+  const people = usePager(load === 'over' ? overloaded : load === 'idle' ? idle : workload, 10, load);
 
   return (
     <div className="space-y-6 pb-12">
@@ -40,9 +47,16 @@ export default function WorkforcePlanning() {
         <p className="text-text-muted mt-1 text-sm">Who retires, which posts are empty, and who carries how much — from the records you may see.</p>
       </div>
 
-      <LeaverList />
+      <Tabs defaultValue="leaving" className="space-y-4">
+      <TabsList className="max-w-full overflow-x-auto">
+        <TabsTrigger value="leaving">Leaving soon</TabsTrigger>
+        <TabsTrigger value="outlook">Retirements and vacancies</TabsTrigger>
+        <TabsTrigger value="workload">Workload</TabsTrigger>
+      </TabsList>
 
-      <Card className="p-0 overflow-hidden">
+      <TabsContent value="leaving" keepMounted><LeaverList /></TabsContent>
+
+      <TabsContent value="outlook" keepMounted><Card className="p-0 overflow-hidden">
         <div className="px-5 py-3 border-b border-border flex items-center gap-3">
           <h2 className="text-base font-[500] text-text font-serif flex-1">Retirements and vacancies</h2>
           <select aria-label="Years ahead" value={years} onChange={e => setYears(Number(e.target.value))}
@@ -53,11 +67,13 @@ export default function WorkforcePlanning() {
         {byYear.length === 0 && <p className="px-5 py-4 text-sm text-text-muted">
           {outlook === null ? 'Loading…' : outlook === 'failed' ? 'This list did not load. Reload the page.' : 'Nothing in this window.'}
         </p>}
-        {byYear.map(([year, rs]) => (
-          <div key={year} className="px-5 py-3 border-b border-border last:border-0">
-            <p className="text-[10px] uppercase tracking-wider text-text-muted mb-1">{year}</p>
-            <ul className="space-y-1 text-sm">
-              {rs.map(r => (
+        <GroupChips label="Year" className="px-5 py-2.5 border-b border-border" value={String(shownYear)} onChange={setYear}
+          chips={byYear.map(([y, rs]) => ({ id: String(y), label: String(y), count: rs.length }))} />
+        {byYear.length > 0 && (
+          <div className="px-5 py-3">
+            {byYear.length === 1 && <p className="text-[10px] uppercase tracking-wider text-text-muted mb-1">{shownYear}</p>}
+            <ul className="space-y-2 text-sm">
+              {outlookPage.rows.map(r => (
                 <li key={r.kind + r.ref} className="flex items-center gap-2 flex-wrap">
                   <Badge variant={r.kind === 'VACANCY' ? 'info' : 'neutral'}>{r.kind === 'VACANCY' ? 'Vacant post' : 'Retires'}</Badge>
                   {r.kind === 'RETIREMENT' ? <Link to={`/staff/${encodeURIComponent(r.ref)}`} className="text-text hover:text-terracotta">{r.label}</Link>
@@ -68,21 +84,27 @@ export default function WorkforcePlanning() {
               ))}
             </ul>
           </div>
-        ))}
-      </Card>
+        )}
+        <Pager pager={outlookPage.pager} label="retirements and vacancies" className="px-5 py-2 border-t border-border" />
+      </Card></TabsContent>
 
-      <Card className="p-0 overflow-hidden">
+      <TabsContent value="workload" keepMounted><Card className="p-0 overflow-hidden">
         <div className="px-5 py-3 border-b border-border">
           <h2 className="text-base font-[500] text-text font-serif">Deployment and workload</h2>
-          <p className="text-xs text-text-muted">{overloaded} on more than four running projects · {idle} on none. Time split from the latest work plan.</p>
+          <p className="text-xs text-text-muted">Overload is more than four running projects. Time split from the latest work plan.</p>
         </div>
-        <table className="w-full text-sm">
+        <GroupChips label="Workload" className="px-5 py-2.5 border-b border-border" value={load} onChange={setLoad} chips={[
+          { id: '', label: 'Everyone', count: workload.length },
+          { id: 'over', label: 'Overload', count: overloaded.length },
+          { id: 'idle', label: 'No running project', count: idle.length },
+        ]} />
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-xs text-text-muted"><tr>
             <th className="text-left px-5 py-2">Person</th><th className="text-right">Running projects</th><th className="text-right">As PI</th>
             <th className="text-right">Value led</th><th className="text-left px-5">Work plan time split</th>
           </tr></thead>
           <tbody className="divide-y divide-border">
-            {workload.map(w => (
+            {people.rows.map(w => (
               <tr key={w.staff_id}>
                 <td className="px-5 py-2"><Link to={`/staff/${encodeURIComponent(w.staff_id)}`} className="text-text hover:text-terracotta">{w.name}</Link>
                   <span className="text-xs text-text-muted"> · {w.division ?? '—'}</span></td>
@@ -95,8 +117,10 @@ export default function WorkforcePlanning() {
               </tr>
             ))}
           </tbody>
-        </table>
-      </Card>
+        </table></div>
+        <Pager pager={people.pager} label="workload" className="px-5 py-2 border-t border-border" />
+      </Card></TabsContent>
+      </Tabs>
     </div>
   );
 }

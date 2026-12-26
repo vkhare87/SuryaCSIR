@@ -46,7 +46,7 @@ const staffMember = (over: Partial<StaffMember>): StaffMember => ({
 const contractStaff = (over: Partial<ContractStaff>): ContractStaff => ({
   id: 'cs1', Name: 'Mr B Temp', Designation: 'JRF', Division: 'D1',
   DateOfJoining: '', ContractEndDate: daysFromNow(30), LabCode: '',
-  DateOfBirth: '', AttachedToStaffID: '', ...over,
+  DateOfBirth: '', AttachedToStaffID: '', service: '', contractor: '', unit: '', ...over,
 });
 
 const progressReport = (over: Partial<ProjectReport>): ProjectReport => ({
@@ -205,6 +205,7 @@ describe('deriveMyActions', () => {
     ];
     const director = deriveMyActions({ ...base, role: 'Director', staff });
     expect(director.map(a => a.id)).toEqual(['retire-s1']);
+    expect(director[0].link).toBe('/staff/analytics?view=service');
 
     const scientist = deriveMyActions({ ...base, role: 'Scientist', staff });
     expect(scientist).toEqual([]); // Scientist is not a retirement watcher
@@ -216,7 +217,7 @@ describe('deriveMyActions', () => {
       contractStaff({ id: 'cs2', Name: 'Mr Late', ContractEndDate: daysFromNow(200) }), // far off
     ];
     const hr = deriveMyActions({ ...base, role: 'HRAdmin', contractStaff: cs });
-    expect(hr.map(a => a.id)).toEqual(['contract-cs1']);
+    expect(hr.map(a => [a.id, a.link])).toEqual([['contract-cs1', '/staff/contract']]);
 
     // The contract holder sees their own even without a watcher role.
     const self = deriveMyActions({ ...base, role: 'ProjectStaff', staffName: 'Mr B Temp', contractStaff: cs });

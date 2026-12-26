@@ -204,6 +204,7 @@ EXEMPT: dict[str, str] = {
     ),
     "pms_caller_report_seat": "caller-identity resolver: the caller's own seat (Evaluation Committee role or EMPOWERED) on one report's committees. Keyed on auth.uid(); answers only about the caller (20261203000003)",
     "project_staff_exit_sync": "trigger on project_staff: only a caller who may already update the row fires it; it sets the end date of that row's own engagement (20261225000300)",
+    "staff_keep_entry_level": "trigger on staff: only a caller who may already write the row fires it; it moves that row's entry level to staff_entry_level, which the caller cannot read (20261226000008)",
     "ticket_caller_is_subject": "caller-identity resolver: is the caller the person this confidential ticket is against. Keyed on auth.uid(); answers only about the caller; definer so it can see a ticket tickets_select hides from that caller (20261203000002)",
 }
 

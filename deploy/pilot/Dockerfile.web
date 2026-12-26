@@ -8,7 +8,9 @@ COPY . .
 ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_RAG_URL=
 # "/" = Supabase is on this same origin, so the build works under any server name.
-ENV VITE_SUPABASE_URL=/ \
+# deploy/office passes the cloud project address instead.
+ARG VITE_SUPABASE_URL=/
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
     VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
     VITE_RAG_URL=$VITE_RAG_URL
 RUN npm run build

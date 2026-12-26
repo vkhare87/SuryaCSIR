@@ -17,10 +17,10 @@ const milestone = (over: Partial<PhDMilestone>): PhDMilestone => ({
 });
 
 const vacancy = (over: Partial<VacancyAdvertisement>): VacancyAdvertisement => ({
-  id: 'v1', title: 'JRF Post', description: '', designation: 'JRF', division: 'CMD',
+  id: 'v1', advtNo: 'V/1', title: 'JRF Post', description: '', designation: 'JRF', division: 'CMD',
   numberOfPositions: 1, qualifications: '', applicationDeadline: '2026-07-20',
   createdAt: '2026-06-01', status: 'Open', staffCategory: 'Project',
-  driveStage: 'Advertised', ...over,
+  driveStage: 'Application', ...over,
 });
 
 const empty: ExecutiveDigestData = { projects: [], phdMilestones: [], vacancyAdvertisements: [] };

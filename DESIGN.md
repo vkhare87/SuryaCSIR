@@ -38,11 +38,12 @@
 
 ## Spacing
 - **Base unit:** 4px — unchanged.
+- **Long lists:** no list runs past about one screen. Group first by what the reader looks for (month, year, stage, kind) with `GroupChips`, then page with `usePager` + `Pager` (`src/components/ui/Pager.tsx`) or `DataTable`. Pages hold 5–6 rows on a home card, 8–12 on a full page. A list that almost fits stays whole. Unrelated blocks on one page go on `Tabs` (2026-12-26).
 - **Density:** existing `density-compact` / `density-medium` / `density-relaxed` modes — codified, no change.
 - **Scale:** unchanged Tailwind default scale.
 
 ## Layout
-- **Approach:** Grid-disciplined app UI — sidebar nav + `max-w-7xl` content column. Unchanged.
+- **Approach:** Grid-disciplined app UI — sidebar nav + `max-w-7xl` content column. The sidebar is a 68px strip of areas plus a 224px list of the pages in one area (2026-12-26); the list hides on demand and on tablets.
 - **Grid:** existing `sm`/`md`/`lg` breakpoints only (no `xl`/`2xl` sprawl) — this discipline is correct, keep it.
 - **Border radius:** existing hierarchical scale (`rounded-lg`/`rounded-xl`/`rounded-[12px]` etc.) — codify current usage, no new scale.
 
@@ -94,4 +95,5 @@ These are the deliberate departures from gov-software convention this session ap
 | 2026-07-18 | Initial DESIGN.md created via `/design-consultation` | Codify + evolve the existing ivory/terracotta identity rather than replace it — audit same day scored current system B+/A. Scope = "build upon the current codebase" per user request. |
 | 2026-07-18 | Memorable thing set: "An institute that remembers" | User-selected over "serious instrument" and "sun at the center" alternatives — matches existing serif+ivory+Devanagari cues already in the login page. |
 | 2026-07-18 | Adopted R1, R2, R3, R5, R6; deferred R4 | User selected via AskUserQuestion — full risk set except the Inter body-font swap, judged highest-churn-lowest-value. |
+| 2026-12-26 | Sidebar split in two: areas, then the pages of one area | User picked design A over one regrouped list: all areas stay in view, and nobody scrolls past open groups. |
 | 2026-07-18 | Terracotta scope narrowed to ceremonial/CTA use | Subagent design voice ("Ledger Illuminated") argued scarcity makes the accent meaningful; adopted as R2. |

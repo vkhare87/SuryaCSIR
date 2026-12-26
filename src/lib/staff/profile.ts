@@ -1,4 +1,5 @@
 import type { ProfileFact, ProfileIssue, ProfileSection, TimelineEntry } from '../../types';
+import { scientistGrade } from '../pms/permissions';
 
 /** Display order and headings of the profile sections. */
 export const PROFILE_SECTIONS: { key: ProfileSection; label: string }[] = [
@@ -63,4 +64,15 @@ export function factYears(f: ProfileFact): string {
   const b = f.dateTo?.slice(0, 4);
   if (a && b && a !== b) return `${a}–${b}`;
   return a ?? b ?? '';
+}
+
+const SCIENTIST_LEVEL: Record<string, string> = { B: '10', C: '11', D: '12', E: '13', F: '13A', G: '14' };
+
+/**
+ * Current pay level from the designation, or null when the designation does not fix it.
+ * StaffMember.Level is the level at entry, never the current one.
+ */
+export function currentLevel(designation: string): string | null {
+  if (/^director$/i.test(designation.trim())) return '15';
+  return SCIENTIST_LEVEL[scientistGrade(designation) ?? ''] ?? null;
 }

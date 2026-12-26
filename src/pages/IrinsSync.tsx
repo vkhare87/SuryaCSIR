@@ -1,355 +1,151 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, Badge } from '../components/ui/Cards';
-import { RefreshCw, Cloud, ExternalLink, ChevronDown, ChevronRight, Search } from 'lucide-react';
-import clsx from 'clsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Cloud, ExternalLink, RefreshCw, Upload, XCircle } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
-import { supabase } from '../utils/supabaseClient';
-import { fetchAll } from '../lib/data/fetchAll';
+import { Card, Badge } from '../components/ui/Cards';
+import { Button } from '../components/ui/Button';
+import { DataTable, type Column } from '../components/ui/DataTable';
+import { KpiTile } from '../components/viz/KpiTile';
+import { InsightsStrip } from '../components/viz/InsightsStrip';
+import { friendlyError } from '../lib/errors';
+import { hasVidwanId, importPages, irinsUrl, loadIrins, refreshPapers, type SyncLogEntry, type SyncResult } from '../lib/irins/api';
+import type { IrinsRow } from '../lib/irins/types';
+import { formatDate } from '../utils/dateUtils';
+import type { StaffMember } from '../types';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+const LOG_VARIANT = { success: 'success', running: 'info', partial: 'warning', failed: 'danger' } as const;
 
-interface IrinsProfile {
-  vidwan_id: string;
-  profile_data: Record<string, unknown>;
-  synced_at: string;
-}
-
-interface SyncLogEntry {
-  id: number;
-  triggered_by: 'cron' | 'manual';
-  started_at: string;
-  completed_at: string | null;
-  status: 'running' | 'success' | 'partial' | 'failed';
-  total_scientists: number;
-  succeeded: number;
-  failed: number;
-}
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+interface Row { member: StaffMember; row?: IrinsRow }
 
 export default function IrinsSync() {
-  const [profiles, setProfiles] = useState<IrinsProfile[]>([]);
-  const [syncLogs, setSyncLogs] = useState<SyncLogEntry[]>([]);
-  const { staff: allStaff } = useData();
-  const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [expandedScientist, setExpandedScientist] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const { staff } = useData();
+  const [rows, setRows] = useState<IrinsRow[]>([]);
+  const [logs, setLogs] = useState<SyncLogEntry[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [results, setResults] = useState<SyncResult[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
 
-  // --- Load data ---
-  const loadData = useCallback(async () => {
-    if (!supabase) { setLoading(false); return; }
-    setLoading(true);
-    try {
-      const [profilesRes, logsRes] = await Promise.all([
-        fetchAll(supabase.from('irins_profiles').select('*').order('synced_at', { ascending: false }).order('vidwan_id')),
-        supabase
-          .from('irins_sync_log')
-          .select('id, triggered_by, started_at, completed_at, status, total_scientists, succeeded, failed')
-          .order('started_at', { ascending: false })
-          .limit(20),
-      ]);
-      if (profilesRes.error) throw profilesRes.error;
-      if (logsRes.error) throw logsRes.error;
-      setProfiles(profilesRes.data as IrinsProfile[]);
-      setSyncLogs(logsRes.data ?? []);
-    } catch (e) {
-      console.error('[irins] load failed', e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(() => loadIrins()
+    .then(d => { setRows(d.rows); setLogs(d.logs); setError(''); })
+    .catch(e => setError(friendlyError(e))), []);
+  useEffect(() => { void load(); }, [load]);
 
-  const staff = useMemo(
-    () => allStaff
-      .filter(s => s.Group === 'Scientific' && s.VidwanID)
-      .sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '')),
-    [allStaff],
-  );
+  // People without a page first, then the oldest page: that is the order of work.
+  const people = useMemo<Row[]>(() => staff
+    .filter(s => s.Group === 'Group-IV' || s.Group === 'Scientific' || hasVidwanId(s))
+    .map(member => ({ member, row: rows.find(r => r.vidwan_id === member.VidwanID) }))
+    .sort((a, b) => (a.row?.synced_at ?? '').localeCompare(b.row?.synced_at ?? '') || a.member.Name.localeCompare(b.member.Name)),
+  [staff, rows]);
+  const saved = people.filter(p => p.row).length;
 
-  useEffect(() => { loadData(); }, [loadData]);
-
-  // --- Refresh ---
-  // Phase 1: sync runs server-side via `npm run sync:irins`.
-  // This button only refreshes the view. Phase 2 wires an Edge Function here.
-  const triggerSync = async () => {
-    setSyncing(true);
-    try {
-      await loadData();
-    } finally {
-      setSyncing(false);
-    }
+  const run = async (total: number, work: (onStep: (done: number) => void) => Promise<SyncResult[]>) => {
+    setResults([]);
+    setBusy({ done: 0, total });
+    try { setResults(await work(done => setBusy({ done, total }))); } catch (e) { setError(friendlyError(e)); }
+    setBusy(null);
+    await load();
   };
 
-  // --- Merge staff + profile data ---
-  const profileMap = new Map(profiles.map(p => [p.vidwan_id, p]));
-  const scientists = staff.map(s => ({
-    ...s,
-    profile: profileMap.get(s.VidwanID || ''),
-  }));
-
-  const filtered = scientists.filter(s =>
-    !search || s.Name?.toLowerCase().includes(search.toLowerCase())
-  );
-
-  // --- Stats ---
-  const lastSync = syncLogs[0];
-  const syncedCount = profiles.length;
-  const pendingCount = staff.length - syncedCount;
-
-  // --- Helpers ---
-  function profileDataCount(profile: IrinsProfile | undefined, key: string): number {
-    const data = profile?.profile_data as Record<string, unknown> | undefined;
-    return Array.isArray(data?.[key]) ? (data[key] as unknown[]).length : 0;
-  }
-
-  function timeAgo(t: string): string {
-    const sec = Math.floor((Date.now() - new Date(t).getTime()) / 1000);
-    if (sec < 60) return 'just now';
-    if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
-    if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
-    return `${Math.floor(sec / 86400)}d ago`;
-  }
-
-  const statusBadge = (status: string) => {
-    const variants: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
-      success: 'success', running: 'info', partial: 'warning', failed: 'danger',
-    };
-    return <Badge variant={variants[status] || 'neutral'}>{status}</Badge>;
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-6 max-w-6xl">
-        <h1 className="text-2xl font-[500] text-text font-serif flex items-center gap-3">
-          <Cloud size={24} className="text-terracotta" />
-          IRINS Data Sync
-        </h1>
-        <p className="text-text-muted">Loading...</p>
-      </div>
-    );
-  }
+  const columns: Column<Row>[] = [
+    {
+      header: 'Scientist', value: p => p.member.Name, className: 'whitespace-normal!',
+      cell: p => (
+        <div>
+          <Link to={`/staff/${p.member.ID}?tab=research`} className="font-medium text-text hover:text-terracotta hover:underline">{p.member.Name}</Link>
+          <div className="text-xs text-text-muted">{p.member.Designation} · {p.member.Division}</div>
+        </div>
+      ),
+    },
+    {
+      header: 'Page added', value: p => p.row?.synced_at ?? '',
+      cell: p => p.row ? <span className="font-mono text-sm">{formatDate(new Date(p.row.synced_at))}</span> : <Badge variant="warning">Not yet</Badge>,
+    },
+    { header: 'Papers', value: p => p.row?.profile_data.publications.length ?? 0, cell: p => <span className="font-mono">{p.row?.profile_data.publications.length ?? '—'}</span> },
+    { header: 'h-index', value: p => p.row?.profile_data.citations.h_index ?? 0, cell: p => <span className="font-mono">{p.row?.profile_data.citations.h_index ?? '—'}</span> },
+    {
+      header: 'IRINS page', sortable: false,
+      cell: p => hasVidwanId(p.member)
+        ? <a href={irinsUrl(p.member.VidwanID)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-terracotta hover:underline">Open <ExternalLink size={13} /></a>
+        : <span className="text-sm text-text-muted">No Vidwan number</span>,
+    },
+  ];
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Header */}
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-[500] text-text font-serif flex items-center gap-3">
-          <Cloud size={24} className="text-terracotta" />
-          IRINS Data Sync
-        </h1>
-        <p className="text-text-muted mt-1">
-          Scientist profiles mirrored from ampri.irins.org (publications, patents, awards, citations). Refresh runs server-side via the sync script.
-        </p>
+        <h1 className="text-2xl font-[500] text-text font-serif flex items-center gap-3"><Cloud size={24} className="text-terracotta" /> IRINS Sync</h1>
+        <p className="text-text-muted mt-1">Bring each scientist's IRINS profile into SURYA, and keep their papers up to date.</p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4">
-          <p className="text-xs text-text-muted font-medium uppercase tracking-wider">Scientific Staff</p>
-          <p className="text-2xl font-bold font-mono text-text mt-1">{staff.length}</p>
+      {error && <p role="alert" className="text-sm text-badge-danger-fg">{error}</p>}
+
+      <InsightsStrip cols={3}>
+        <KpiTile label="Scientists" value={people.length} />
+        <KpiTile label="IRINS page added" value={saved} />
+        <KpiTile label="Page not added yet" value={people.length - saved} />
+      </InsightsStrip>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="space-y-3">
+          <h2 className="text-lg font-[500] text-text font-serif">Add IRINS pages</h2>
+          <p className="text-sm text-text-muted">Brings posts, education, awards, projects, patents, theses and citations. IRINS lets only people in, not programs, so you save the page yourself.</p>
+          <ol className="list-decimal pl-5 text-sm text-text space-y-1">
+            <li>Click <strong>Open</strong> beside a scientist below.</li>
+            <li>On the IRINS page press <kbd className="font-mono">Ctrl</kbd>+<kbd className="font-mono">S</kbd> and choose <strong>Webpage, Complete</strong>.</li>
+            <li>Come back and choose the saved <span className="font-mono">.html</span> files. You can choose many at once. A page saved from the Vidwan site also works.</li>
+          </ol>
+          <input ref={picker} type="file" multiple accept=".html,.htm,.mhtml" className="hidden" aria-label="Saved IRINS pages"
+            onChange={e => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = '';
+              if (files.length) void run(files.length, step => importPages(files, staff, rows, step));
+            }} />
+          <Button disabled={!!busy} onClick={() => picker.current?.click()} className="gap-1.5"><Upload size={15} /> Choose saved pages</Button>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs text-text-muted font-medium uppercase tracking-wider">Synced</p>
-          <p className="text-2xl font-bold font-mono text-archive-green mt-1">{syncedCount}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-text-muted font-medium uppercase tracking-wider">Pending</p>
-          <p className="text-2xl font-bold font-mono text-turmeric mt-1">{pendingCount}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-text-muted font-medium uppercase tracking-wider">Last Sync</p>
-          <p className="text-sm font-medium text-text mt-1">
-            {lastSync
-              ? <span className="flex items-center gap-1.5">{statusBadge(lastSync.status)} {timeAgo(lastSync.started_at)}</span>
-              : 'Never'}
-          </p>
+
+        <Card className="space-y-3">
+          <h2 className="text-lg font-[500] text-text font-serif">Get new papers</h2>
+          <p className="text-sm text-text-muted">Asks OpenAlex, a free public list of research papers, for new papers and citations of everyone whose IRINS page is added. No saved page is needed. Do this once a month.</p>
+          <Button variant="secondary" disabled={!!busy || rows.length === 0} onClick={() => void run(rows.length, step => refreshPapers(staff, rows, step))} className="gap-1.5">
+            <RefreshCw size={15} /> Get new papers
+          </Button>
+          {rows.length === 0 && <p className="text-xs text-text-muted">Add at least one IRINS page first.</p>}
         </Card>
       </div>
 
-      {/* Sync Controls */}
-      <Card className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={triggerSync}
-            disabled={syncing}
-            className="flex items-center gap-2 px-5 py-2.5 bg-terracotta text-ivory rounded-lg text-sm font-semibold hover:bg-terracotta-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Refreshing...' : 'Refresh'}
-          </button>
-          <span className="text-xs text-text-muted">
-            Data is fetched server-side. Run <code className="font-mono">npm run sync:irins</code> to refresh profiles.
-          </span>
-        </div>
-      </Card>
+      <div aria-live="polite">
+        {busy && <p className="text-sm text-text">Working… <span className="font-mono">{busy.done}</span> of <span className="font-mono">{busy.total}</span> done. Keep this page open.</p>}
+        {results.length > 0 && (
+          <Card className="space-y-2">
+            <h2 className="text-base font-[500] text-text font-serif">{results.filter(r => r.ok).length} of {results.length} done</h2>
+            <ul className="divide-y divide-border max-h-72 overflow-y-auto">
+              {results.map((r, i) => (
+                <li key={i} className="py-2 flex items-start gap-2 text-sm">
+                  {r.ok ? <CheckCircle2 size={16} className="text-archive-green shrink-0 mt-0.5" /> : <XCircle size={16} className="text-danger shrink-0 mt-0.5" />}
+                  <span className="text-text min-w-0 break-words"><strong className="font-medium">{r.name}</strong>: {r.message}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
 
-      {/* Last Sync Detail */}
-      {lastSync && (
-        <Card className="p-4 space-y-2">
-          <p className="text-sm font-semibold text-text">Last Sync — {statusBadge(lastSync.status)}</p>
-          <div className="grid grid-cols-3 gap-4 text-xs">
-            <div><span className="text-text-muted">Started:</span> <span className="text-text">{new Date(lastSync.started_at).toLocaleString()}</span></div>
-            <div><span className="text-text-muted">Succeeded:</span> <span className="text-archive-green font-mono">{lastSync.succeeded}</span></div>
-            <div><span className="text-text-muted">Failed:</span> <span className="text-danger font-mono">{lastSync.failed}</span></div>
-          </div>
+      <DataTable data={people} columns={columns} keyExtractor={p => p.member.ID} searchable searchPlaceholder="Search scientists…" itemsPerPage={10} />
+
+      {logs.length > 0 && (
+        <Card className="space-y-2">
+          <h2 className="text-base font-[500] text-text font-serif">Last runs</h2>
+          <ul className="divide-y divide-border text-sm">
+            {logs.map(l => (
+              <li key={l.id} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-mono text-text">{new Date(l.started_at).toLocaleString('en-IN')}</span>
+                <Badge variant={LOG_VARIANT[l.status]}>{l.status}</Badge>
+                <span className="text-text-muted">{l.succeeded} of {l.total_scientists} done</span>
+              </li>
+            ))}
+          </ul>
         </Card>
-      )}
-
-      {/* Search + Scientist List */}
-      <div className="relative">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-        <input aria-label="Search scientists"
-          type="text"
-          placeholder="Search scientists..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 bg-surface border border-border rounded-lg text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-terracotta/30"
-        />
-      </div>
-
-      <div className="space-y-2">
-        {filtered.map(s => {
-          const profile = s.profile;
-          const expanded = expandedScientist === s.ID;
-          const data = profile?.profile_data as Record<string, unknown> | undefined;
-          const hasData = data && Object.keys(data).length > 2;
-
-          return (
-            <Card key={s.ID} className="p-0 overflow-hidden">
-              <div
-                className="flex items-center gap-4 p-4 cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => setExpandedScientist(expanded ? null : s.ID || null)}
-              >
-                <div className={clsx('w-2 h-2 rounded-full shrink-0', profile ? 'bg-archive-green' : 'bg-turmeric')} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-text truncate">
-                    {s.Name || 'Unknown'}
-                  </p>
-                  <p className="text-xs text-text-muted truncate">
-                    {s.Designation} · {s.Division}
-                  </p>
-                </div>
-                <a
-                  href={`https://ampri.irins.org/profile/${s.VidwanID}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-terracotta hover:underline text-xs flex items-center gap-1"
-                  onClick={e => e.stopPropagation()}
-                >
-                  VID-{s.VidwanID} <ExternalLink size={11} />
-                </a>
-                {profile && (
-                  <span className="text-[10px] text-text-muted whitespace-nowrap">
-                    {timeAgo(profile.synced_at)}
-                  </span>
-                )}
-                <span className="text-xs text-text-muted font-mono">
-                  {profileDataCount(profile, 'publications')}p · {profileDataCount(profile, 'patents')}t · {profileDataCount(profile, 'awards')}a
-                </span>
-                {expanded ? <ChevronDown size={15} className="text-text-muted" /> : <ChevronRight size={15} className="text-text-muted" />}
-              </div>
-
-              {expanded && (
-                <div className="border-t border-border p-4 space-y-3">
-                  {hasData ? (
-                    <>
-                      {/* Quick summary stats */}
-                      {data && (
-                        <div className="flex flex-wrap gap-3 text-xs">
-                          {['publications', 'patents', 'awards', 'projects', 'experience', 'qualifications'].map(key => {
-                            const count = Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0;
-                            return count > 0 ? (
-                              <span key={key} className="px-2.5 py-1 bg-surface-hover rounded-lg border border-border capitalize">
-                                {key}: <strong>{count}</strong>
-                              </span>
-                            ) : null;
-                          })}
-                          {data.citations != null && typeof data.citations === 'object' && (
-                            <span className="px-2.5 py-1 bg-surface-hover rounded-lg border border-border">
-                              h-index: <strong>{(data.citations as Record<string, number>).h_index || '-'}</strong>
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Publications list */}
-                      {data?.publications && Array.isArray(data.publications) && data.publications.length > 0 && (
-                        <div>
-                          <p className="text-xs font-semibold text-text mb-1.5">Recent Publications</p>
-                          <div className="space-y-1 max-h-48 overflow-y-auto">
-                            {(data.publications as Array<{ title: string; year?: string; journal?: string }>).slice(0, 10).map((pub, i) => (
-                              <p key={i} className="text-[11px] text-text-muted leading-relaxed">
-                                <span className="text-text">{pub.title?.substring(0, 100)}{pub.title?.length && pub.title.length > 100 ? '...' : ''}</span>
-                                {pub.year && <span className="text-terracotta ml-1">({pub.year})</span>}
-                              </p>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Patents list */}
-                      {data?.patents && Array.isArray(data.patents) && data.patents.length > 0 && (
-                        <div>
-                          <p className="text-xs font-semibold text-text mb-1.5">Patents ({data.patents.length})</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {(data.patents as Array<{ title: string; status?: string }>).slice(0, 5).map((p, i) => (
-                              <span key={i} className="text-[11px] px-2 py-0.5 bg-surface-hover rounded border border-border text-text-muted">
-                                {p.title?.substring(0, 60)}{p.title?.length && p.title.length > 60 ? '...' : ''}
-                                {p.status && <span className="text-terracotta ml-1">[{p.status}]</span>}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-xs text-text-muted italic">
-                      No sync data yet. Trigger sync or wait for nightly GitHub Action run.
-                    </p>
-                  )}
-                </div>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Sync History */}
-      {syncLogs.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-lg font-[500] text-text font-serif">Sync History</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border text-text-muted">
-                  <th className="text-left py-2 pr-4 font-medium">Time</th>
-                  <th className="text-left py-2 pr-4 font-medium">Trigger</th>
-                  <th className="text-left py-2 pr-4 font-medium">Status</th>
-                  <th className="text-right py-2 pr-4 font-medium">Total</th>
-                  <th className="text-right py-2 pr-4 font-medium">OK</th>
-                  <th className="text-right py-2 font-medium">Failed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {syncLogs.map(log => (
-                  <tr key={log.id} className="border-b border-border/50 text-text">
-                    <td className="py-2 pr-4 whitespace-nowrap">{new Date(log.started_at).toLocaleString()}</td>
-                    <td className="py-2 pr-4 capitalize">{log.triggered_by}</td>
-                    <td className="py-2 pr-4">{statusBadge(log.status)}</td>
-                    <td className="py-2 pr-4 text-right font-mono">{log.total_scientists}</td>
-                    <td className="py-2 pr-4 text-right font-mono text-archive-green">{log.succeeded}</td>
-                    <td className="py-2 text-right font-mono text-danger">{log.failed}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
       )}
     </div>
   );

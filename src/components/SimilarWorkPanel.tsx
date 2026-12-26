@@ -11,14 +11,11 @@ import type { AskCitation } from '../lib/ask/client';
 import type { ComparableRef } from '../lib/ask/comparables';
 import type { Project } from '../types';
 import { friendlyError } from '../lib/errors';
+import { formatMetric } from '../lib/metrics/api';
 
 interface SimilarWorkPanelProps {
   /** Topic to check — e.g. proposal title + abstract. */
   text: string;
-}
-
-function lakhs(value: number): string {
-  return `₹${value.toLocaleString('en-IN')}L`;
 }
 
 export function SimilarWorkPanel({ text }: SimilarWorkPanelProps) {
@@ -59,8 +56,8 @@ export function SimilarWorkPanel({ text }: SimilarWorkPanelProps) {
       const p = projectsByNo.get(ref.projectNo);
       if (!p) return null;
       const parts = [
-        `Sanctioned ${lakhs(parseCost(p.SanctionedCost))}`,
-        `utilized ${lakhs(parseCost(p.UtilizedAmount))}`,
+        `Sanctioned ${formatMetric(parseCost(p.SanctionedCost), 'inr')}`,
+        `utilized ${formatMetric(parseCost(p.UtilizedAmount), 'inr')}`,
       ];
       if (p.StartDate) parts.push(`${p.StartDate} → ${p.CompletioDate || 'ongoing'}`);
       if (p.ProjectStatus) parts.push(p.ProjectStatus);
@@ -68,7 +65,7 @@ export function SimilarWorkPanel({ text }: SimilarWorkPanelProps) {
     }
     if (ref.kind === 'proposal' && ref.proposal) {
       const pr = ref.proposal;
-      const parts = [`Requested ${lakhs(pr.requestedBudget)}`];
+      const parts = [`Requested ${formatMetric(pr.requestedBudget, 'inr')}`];
       if (pr.proposedStartDate) parts.push(`from ${pr.proposedStartDate}`);
       if (pr.proposedDurationMonths) parts.push(`${pr.proposedDurationMonths} months`);
       if (pr.status) parts.push(pr.status);

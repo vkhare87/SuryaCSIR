@@ -3,6 +3,8 @@ import { Briefcase, TrendingUp, IndianRupee, AlertTriangle } from 'lucide-react'
 import { useData } from '../../contexts/DataContext';
 import { Card } from '../../components/ui/Cards';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
+import { formatMetric } from '../../lib/metrics/api';
 import { parseCost } from '../../utils/parseCost';
 import { isActiveProject, projectStatusLabel } from '../../lib/projects/stage';
 
@@ -19,7 +21,7 @@ export function FinanceAdminView() {
   const totalSanctioned = projects.reduce((sum, p) => sum + (parseFloat(p.SanctionedCost) || 0), 0);
   const sanctionedDisplay = projects.some(p => isNaN(parseFloat(p.SanctionedCost)))
     ? 'N/A'
-    : `₹${totalSanctioned.toLocaleString()}`;
+    : formatMetric(totalSanctioned, 'inr');
 
   const utilizationOutliers = useMemo(() => {
     return projects
@@ -48,7 +50,7 @@ export function FinanceAdminView() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <InsightsStrip cols={3}>
         <KpiCard
           to="/projects"
           label="Total Projects"
@@ -69,7 +71,7 @@ export function FinanceAdminView() {
           icon={<IndianRupee size={18} />}
           sublabel="Sum across all projects"
         />
-      </div>
+      </InsightsStrip>
 
       {/* Utilization Outliers */}
       <Card className="p-0 overflow-hidden">

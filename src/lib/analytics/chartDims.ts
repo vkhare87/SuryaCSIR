@@ -22,5 +22,5 @@ export const EQUIPMENT_DIMS: Dims<Equipment> = {
 
 export const VACANCY_DIMS: Dims<VacancyAdvertisement> = {
   status:  (v) => v.status,
-  vacancy: (v) => v.id,
+  vacancy: (v) => v.advtNo,
 };

@@ -87,7 +87,7 @@ export function Dossier({ kicker, title, subtitle, onBack, actions, askAbout, nu
             <ArrowLeft size={20} />
           </button>
         )}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 basis-72 min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-terracotta">{kicker}</p>
           <h1 className="text-2xl font-[500] text-text font-serif truncate">{title}</h1>
           {subtitle && <div className="text-text-muted text-sm mt-0.5">{subtitle}</div>}

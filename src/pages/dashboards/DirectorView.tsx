@@ -6,6 +6,7 @@ import { useData } from '../../contexts/DataContext';
 import { useHome } from '../../contexts/HomeContext';
 import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
+import { Pager, usePager } from '../../components/ui/Pager';
 import { LivingBriefHeader } from '../../components/dashboard/LivingBriefHeader';
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { Sparkline } from '../../components/viz/Sparkline';
@@ -120,6 +121,8 @@ export function DirectorView() {
     [meetings, todayIso],
   );
 
+  const decisions = usePager(rankedActions, 5);
+
   const greeting = directorGreeting(
     ownStaff?.Name ?? user?.email,
     exceptionDivisions.length,
@@ -168,19 +171,19 @@ export function DirectorView() {
       <HqLettersBlock />
 
       <ArrangeableCards page="director" cards={[
-        { id: 'briefing', label: 'What changed', node: (<>
+        { id: 'briefing', label: 'What changed', tab: 'Today', node: (<>
       {/* DH13: what changed */}
       <BriefingBlock />
         </>) },
-        { id: 'delegation', label: 'Delegation dial', node: (<>
-      {/* DH2 / DH4: Delegation dial & Director flags */}
-      <DelegationDialCard />
-        </>) },
-        { id: 'watch', label: 'Watch list', node: (<>
+        { id: 'watch', label: 'Watch list', tab: 'Look ahead', node: (<>
       {/* DH13: Director critical briefing & watch list */}
       <DirectorWatchCard />
         </>) },
-        { id: 'decisions', label: 'Waiting on your decision', node: (<>
+        { id: 'delegation', label: 'Delegation dial', tab: 'Institute', node: (<>
+      {/* DH2 / DH4: Delegation dial & Director flags */}
+      <DelegationDialCard />
+        </>) },
+        { id: 'decisions', label: 'Waiting on your decision', tab: 'Today', node: (<>
       {/* Waiting on your decision */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -196,7 +199,7 @@ export function DirectorView() {
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {rankedActions.slice(0, 6).map((item, idx) => (
+            {decisions.rows.map((item, idx) => (
               <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-text truncate">{item.label}</p>
@@ -207,7 +210,7 @@ export function DirectorView() {
                 <Link
                   to={item.link}
                   className={
-                    idx === 0
+                    idx === 0 && decisions.pager.page === 1
                       ? 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-hover text-ivory text-xs font-semibold shrink-0'
                       : 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover shrink-0'
                   }
@@ -218,11 +221,12 @@ export function DirectorView() {
             ))}
           </ul>
         )}
+        <Pager pager={decisions.pager} label="waiting on your decision" />
       </Card>
         </>) },
-        { id: 'divisions', label: 'Divisions and my week', node: (<>
+        { id: 'divisions', label: 'Divisions and my week', tab: 'Today', node: (<>
       {/* Divisions by exception + My week */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -277,17 +281,17 @@ export function DirectorView() {
         </Card>
       </div>
         </>) },
-        { id: 'lookahead', label: 'Look ahead', node: (<>
+        { id: 'lookahead', label: 'Look ahead', tab: 'Look ahead', node: (<>
       {/* DH9 / DH8: next 12 months and the hand-over pack */}
       <LookAheadBlock />
         </>) },
-        { id: 'glance', label: 'Institute at a glance', node: (<>
+        { id: 'glance', label: 'Institute at a glance', tab: 'Institute', node: (<>
       {/* Institute at a glance — four drillable numbers last per DH1 */}
       <Card className="p-4 space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
           Institute at a glance
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid cols-fit-32 gap-3">
           <div className="relative">
             <Link to="/projects" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors flex items-end justify-between gap-2">
             <div>
@@ -303,7 +307,7 @@ export function DirectorView() {
             <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="active projects" currentValue={money.active ?? '—'} /></span>
           </div>
           <div className="relative">
-            <Link to="/portfolio" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <Link to="/portfolio" className="block rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Sanctioned outlay</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">
               {money.outlay === undefined ? '…' : money.outlay === null ? '—' : `₹${(money.outlay / 1e7).toFixed(2)} Cr`}
@@ -317,14 +321,14 @@ export function DirectorView() {
             <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="sanctioned outlay" currentValue={money.outlay == null ? '—' : `₹${(money.outlay / 1e7).toFixed(2)} Cr`} /></span>
           </div>
           <div className="relative">
-            <Link to="/staff" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <Link to="/staff" className="block rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Verified staff</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">{staff.length}</div>
           </Link>
             <span className="absolute top-1.5 right-1.5"><ExplainButton page="Director home" metric="verified staff" currentValue={staff.length} /></span>
           </div>
           <div className="relative">
-            <Link to="/facilities" className="rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
+            <Link to="/facilities" className="block rounded-lg border border-border p-3 hover:bg-surface-hover transition-colors">
             <div className="text-[11px] text-text-muted">Equipment operational</div>
             <div className="text-xl font-mono tabular-nums text-text mt-0.5">{operationalEquipment}/{equipment.length}</div>
           </Link>

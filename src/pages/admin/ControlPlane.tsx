@@ -12,7 +12,7 @@ import { PlatformAuditLog } from '../../components/admin/PlatformAuditLog';
 import { PlatformAiSettings } from '../../components/admin/PlatformAiSettings';
 import { PlatformIntegrations } from '../../components/admin/PlatformIntegrations';
 import { MfaEnrollmentCard } from '../../components/auth/MfaEnrollmentCard';
-import { NAV_SECTIONS } from '../../constants/navigation';
+import { ALL_NAV_ITEMS } from '../../constants/navigation';
 import { refreshAnalyticsViews } from '../../lib/analytics/snapshotsApi';
 import { friendlyError } from '../../lib/errors';
 
@@ -42,7 +42,7 @@ export default function ControlPlane() {
   };
 
   const links = useMemo(() => {
-    const byPath = new Map(NAV_SECTIONS.flatMap(s => s.items).map(i => [i.path, i]));
+    const byPath = new Map(ALL_NAV_ITEMS.map(i => [i.path, i]));
     return SETTINGS_PATHS.map(p => byPath.get(p)).filter(i => i !== undefined && canAccess(i.path));
   }, [canAccess]);
 

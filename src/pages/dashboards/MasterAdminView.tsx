@@ -15,7 +15,10 @@ import { useData } from '../../contexts/DataContext';
 import { usePMS } from '../../contexts/PMSContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Card } from '../../components/ui/Cards';
+import { Pager, usePager } from '../../components/ui/Pager';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { ChartDataTableToggle } from '../../components/ui/ChartDataTableToggle';
 import { averageImpactFactor } from '../../lib/intelligence/impact';
@@ -162,6 +165,8 @@ export function MasterAdminView() {
     return Object.entries(counts).map(([role, count]) => ({ role, count }));
   }, [users]);
 
+  const { rows: userRows, pager: userPager } = usePager(users, 8);
+
   // ── User mutation handlers ──
   // Both route through admin_set_user_roles (never raw user_roles writes):
   // it enforces the lockout guards — an admin can't strip their own last
@@ -271,35 +276,42 @@ export function MasterAdminView() {
       )}
 
       {/* ── Row 1: institutional KPIs ─────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <InsightsStrip cols={6}>
         <KpiCard to="/staff" label="Total Staff"      value={staff.length}             icon={<Users size={18} />}      sublabel={`${contractStaff.length} contract`} />
         <KpiCard to="/projects" label="Active Projects"  value={activeProjects}           icon={<Briefcase size={18} />}  sublabel={`of ${projects.length} total`} />
         <KpiCard to="/intelligence" label="Publications"     value={scientificOutputs.length} icon={<Microscope size={18} />} sublabel={`${totalCitations} citations`} />
         <KpiCard to="/intelligence" label="IP Portfolio"     value={ipIntelligence.length}    icon={<Lightbulb size={18} />}  sublabel={`${grantedIP} granted`} />
         <KpiCard to="/phd" label="PhD Students"     value={phDStudents.length}       icon={<BookOpen size={18} />}   sublabel="Enrolled scholars" />
         <KpiCard to="/facilities" label="Equipment"        value={equipment.length}         icon={<Wrench size={18} />}     sublabel={`${equipmentDown} down`} />
-      </div>
+      </InsightsStrip>
 
       {/* ── Row 2: operational health ─────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <InsightsStrip cols={6}>
         <KpiCard to="/helpdesk" label="Open Tickets"     value={openTickets}              icon={<TicketIcon size={18} />}    sublabel={`${criticalTickets} critical`} />
         <KpiCard to="/committees" label="Overdue Actions"  value={overdueActions}           icon={<AlertTriangle size={18} />} sublabel="Past deadline" />
         <KpiCard to="/recruitment" label="Open Vacancies"   value={openVacancies}            icon={<ClipboardList size={18} />} sublabel={`${vacancyApplications.length} applicants`} />
         <KpiCard to="/committees" label="Committees"       value={committees.filter(c => c.status === 'Active').length} icon={<Shield size={18} />} sublabel={`${meetings.length} meetings`} />
         <KpiCard label="Notifications"    value={unreadNotifications}      icon={<Bell size={18} />}       sublabel="Unread" />
         <KpiCard label="Avg IF"           value={avgImpactFactor.toFixed(2)} icon={<Microscope size={18} />} sublabel="Publications" />
-      </div>
+      </InsightsStrip>
 
       {/* ── Row 3: user lifecycle ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <InsightsStrip cols={4}>
         <KpiCard loading={loading} label="Total Users"      value={users.length}             icon={<Users size={18} />}      sublabel="Registered accounts" />
         <KpiCard to="/admin/access-requests" loading={loading} label="Pending Access"   value={pendingUsers}             icon={<Shield size={18} />}     sublabel="DefaultUser only" />
         <KpiCard loading={loading} label="Password Resets"  value={passwordPending}          icon={<KeyRound size={18} />}   sublabel="Forced on next login" />
         <KpiCard to="/pms/reports" label="PMS Reports"      value={reports.length}           icon={<FileText size={18} />}   sublabel={`${reports.filter(r => r.status === 'FINALIZED').length} finalized`} />
-      </div>
+      </InsightsStrip>
 
+      <Tabs defaultValue="system" className="space-y-6">
+      <TabsList>
+        <TabsTrigger value="system">Users and system</TabsTrigger>
+        <TabsTrigger value="charts">Charts</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="charts">
       {/* ── Charts ───────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid cols-fit-80 gap-6">
         <Card className="space-y-4">
           <ChartDataTableToggle
             title="PMS Reports by Status"
@@ -351,10 +363,13 @@ export function MasterAdminView() {
         </Card>
       </div>
 
+      </TabsContent>
+
+      <TabsContent value="system" keepMounted className="space-y-6">
       {/* ── Backend health ───────────────────────────────────────── */}
       <Card className="space-y-3">
         <h2 className="text-base font-semibold text-text uppercase tracking-wide">Backend Health</h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+        <div className="grid cols-fit-44 gap-4 text-sm">
           <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface-hover">
             <Database size={18} className={isBackendProvisioned ? 'text-archive-green' : 'text-text-muted'} />
             <div>
@@ -405,7 +420,7 @@ export function MasterAdminView() {
           <div className="px-6 py-8 text-center text-text-muted text-xs italic">No users found.</div>
         ) : (
           <div className="divide-y divide-border-cream">
-            {users.map(u => (
+            {userRows.map(u => (
               <div key={u.user_id} className="px-6 py-4 hover:bg-surface-hover/50 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="space-y-1">
@@ -492,6 +507,7 @@ export function MasterAdminView() {
                 )}
               </div>
             ))}
+            <Pager pager={userPager} label="users" className="px-6 py-2" />
           </div>
         )}
         </details>
@@ -544,6 +560,8 @@ export function MasterAdminView() {
         </div>
         </details>
       </Card>
+      </TabsContent>
+      </Tabs>
     </div>
   );
 }

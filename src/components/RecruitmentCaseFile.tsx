@@ -42,11 +42,15 @@ export function RecruitmentCaseFile({ advtId, onClose }: { advtId: string; onClo
             <p className="font-semibold text-text-muted uppercase tracking-wider">Posts</p>
             {cf.posts.length === 0 ? <p className="text-text-muted">None listed.</p> : cf.posts.map((p) => {
               const sp = cf.sanctioned.find((s) => s.id === p.sanctioned_post_id);
+              const cs = cf.cadre.find((c) => c.sl_no === p.cadre_sl_no);
               return (
-                <p key={p.id} className="text-text">
+                <div key={p.id} className="text-text">
                   <span className="font-mono">{p.post_code ?? p.id}</span> {p.designation} × {p.no_of_positions ?? 1}
-                  <span className="text-text-muted"> · {sp ? `sanctioned ${sp.post_code} (${sp.state}${sp.sanction_ref ? `, ${sp.sanction_ref}` : ''})` : 'no sanctioned post'}</span>
-                </p>
+                  <span className="text-text-muted"> · {sp ? `sanctioned ${sp.post_code} (${sp.state}${sp.sanction_ref ? `, ${sp.sanction_ref}` : ''})`
+                    : cs ? `${cs.post}: ${cs.sanctioned} sanctioned, ${cs.filled} filled, ${cs.vacant} vacant` : 'no sanctioned post'}</span>
+                  {p.schedule && <p className="text-text-muted pl-3">{p.schedule}</p>}
+                  {cs?.remarks && <p className="text-text-muted pl-3">{cs.remarks}</p>}
+                </div>
               );
             })}
             <p className="font-semibold text-text-muted uppercase tracking-wider pt-2">Applications</p>

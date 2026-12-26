@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, FileSpreadsheet, Send } from 'lucide-react';
 import { Card } from '../../ui/Cards';
+import { Pager, usePager } from '../../ui/Pager';
 import {
   assembleDivisionReport,
   fetchDirectorWatch,
@@ -131,6 +132,7 @@ export function DirectorWatchCard() {
   useEffect(() => {
     fetchDirectorWatch().then(setItems).catch(() => {});
   }, []);
+  const { rows, pager } = usePager(items, 6);
 
   return (
     <Card className="p-4 space-y-2.5">
@@ -146,7 +148,7 @@ export function DirectorWatchCard() {
         <p className="text-xs text-text-muted">No active Director watch items pinned.</p>
       ) : (
         <ul className="space-y-1.5 text-xs">
-          {items.map((w) => (
+          {rows.map((w) => (
             <li key={w.id} className="flex items-baseline justify-between gap-2 border-b border-border pb-1.5 last:border-0 last:pb-0">
               <span className="text-text font-medium">{w.title}</span>
               <span className="font-mono text-[11px] text-text-muted shrink-0">{w.tag}</span>
@@ -154,6 +156,7 @@ export function DirectorWatchCard() {
           ))}
         </ul>
       )}
+      <Pager pager={pager} label="watch list" />
     </Card>
   );
 }

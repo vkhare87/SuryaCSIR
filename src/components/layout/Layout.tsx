@@ -193,7 +193,7 @@ export function Layout() {
               {role && roles.length > 1 && (
                 <span
                   title={`Active role: ${ROLE_LABELS[role]}${divisionCode ? ` (${divisionCode})` : ''}`}
-                  className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover border border-border text-[11px] font-medium text-text-muted"
+                  className="hidden min-[1440px]:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-hover border border-border text-[11px] font-medium text-text-muted"
                 >
                   <Shield size={12} className="text-terracotta shrink-0" aria-hidden="true" />
                   <span className="truncate max-w-[140px]">

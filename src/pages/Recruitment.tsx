@@ -35,6 +35,7 @@ import {
   Megaphone,
   BarChart3,
 } from 'lucide-react';
+import { Pager, usePager } from '../components/ui/Pager';
 import type { VacancyApplication } from '../types';
 
 const STATUS_TO_VARIANT: Record<VacancyApplication['status'], 'info' | 'warning' | 'success' | 'danger' | 'neutral'> = {
@@ -86,9 +87,12 @@ export default function Recruitment() {
     return chartFiltered.filter(v =>
       !q ||
       v.title.toLowerCase().includes(q) ||
+      v.advtNo.toLowerCase().includes(q) ||
       v.designation.toLowerCase().includes(q) ||
       v.division.toLowerCase().includes(q));
   }, [chartFiltered, searchTerm]);
+
+  const { rows: vacancies, pager } = usePager(filtered, 6, `${searchTerm}|${JSON.stringify(filter)}`);
 
   // Onboarding pipeline = recently Selected applicants.
   const selected = useMemo(() => vacancyApplications.filter(p => p.status === 'Selected'), [vacancyApplications]);
@@ -136,7 +140,7 @@ export default function Recruitment() {
         />
       ) : (
       <>
-      <InsightsStrip className="lg:grid-cols-4 xl:grid-cols-4">
+      <InsightsStrip cols={4}>
         <KpiTile
           label="Open Positions"
           value={openVacancies.length}
@@ -203,7 +207,7 @@ export default function Recruitment() {
             <div className="p-8 text-center text-sm text-text-muted">No vacancies match the current filter.</div>
           ) : (
             <div className="divide-y divide-border">
-              {filtered.map(v => {
+              {vacancies.map(v => {
                 const applicants = stats.get(v.id) ?? [];
                 return (
                   <button
@@ -216,7 +220,7 @@ export default function Recruitment() {
                     <div className="min-w-0">
                       <div className="font-semibold text-text truncate" title={v.title}>{v.title}</div>
                       <div className="text-xs text-text-muted mt-0.5 flex items-center gap-2 flex-wrap">
-                        <span className="text-terracotta font-mono">{v.id}</span>
+                        <span className="text-terracotta font-mono">{v.advtNo}</span>
                         <span>•</span>
                         <span>{v.designation}</span>
                         <span>•</span>
@@ -248,6 +252,7 @@ export default function Recruitment() {
               })}
             </div>
           )}
+          <Pager pager={pager} label="vacancies" className="px-4 py-2 border-t border-border" />
         </Card>
 
         <Card>

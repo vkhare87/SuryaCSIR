@@ -1,308 +1,148 @@
-import { useState, useEffect } from 'react';
-import { Badge } from './ui/Cards';
-import { ExternalLink, BookOpen, Award, FlaskConical, Lightbulb, FileText, Bookmark, Hash, Loader2 } from 'lucide-react';
-import clsx from 'clsx';
-import { supabase } from '../utils/supabaseClient';
-import { friendlyError } from '../lib/errors';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ExternalLink } from 'lucide-react';
+import { Card, Badge } from './ui/Cards';
+import { KpiTile } from './viz/KpiTile';
+import { InsightsStrip } from './viz/InsightsStrip';
+import { irinsUrl, unreadNote } from '../lib/irins/api';
+import type { IrinsMembership, IrinsProfile } from '../lib/irins/types';
+import { formatMetric } from '../lib/metrics/api';
+import { formatDate } from '../utils/dateUtils';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+const FIRST = 5;
 
-interface IrinsData {
-  name?: string;
-  designation?: string;
-  division?: string;
-  photo_url?: string;
-  academic_ids?: { orcid?: string; scopus?: string; researcher_id?: string; google_scholar?: string };
-  expertise?: string[];
-  citations?: { total?: number; h_index?: number; crossref?: number };
-  experience?: Array<{ period: string; role: string; division: string }>;
-  qualifications?: Array<{ year: string; degree: string; institution: string }>;
-  awards?: Array<{ year: string; title: string; awarding_body: string }>;
-  patents?: Array<{ title: string; inventors?: string[]; number?: string; status?: string; filing_date?: string }>;
-  publications?: Array<{ title: string; authors?: string[]; journal?: string; year?: string; doi?: string; type?: string }>;
-  projects?: Array<{ title: string; funding_agency?: string; status?: string; role?: string; budget?: string; duration?: string }>;
-  [key: string]: unknown;
+/** One section. Shows the first few entries; the rest open on demand. Nothing at all when empty. */
+function Section<T>({ title, items, first = FIRST, render }: { title: string; items: T[]; first?: number; render: (item: T) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <Card className="p-0 overflow-hidden">
+      <h3 className="px-5 py-3 border-b border-border text-base font-[500] text-text font-serif">{title} <span className="font-mono text-sm text-text-muted">{items.length}</span></h3>
+      <ul className="divide-y divide-border">
+        {(all ? items : items.slice(0, first)).map((item, i) => <li key={i} className="px-5 py-3 text-sm">{render(item)}</li>)}
+      </ul>
+      {items.length > first && (
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="w-full px-5 py-3 border-t border-border text-sm text-terracotta hover:bg-surface-hover">
+          {all ? 'Show less' : `Show all ${items.length}`}
+        </button>
+      )}
+    </Card>
+  );
 }
 
-interface Props {
+function Entry({ when, title, children }: { when: string; title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:gap-4">
+      <span className="font-mono tabular-nums text-xs text-text-muted sm:w-28 shrink-0 sm:pt-0.5">{when}</span>
+      <div className="min-w-0 break-words">
+        <p className="text-text">{title}</p>
+        {children && <div className="text-xs text-text-muted mt-0.5">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
+const membership = (m: IrinsMembership) => <Entry when={m.year} title={m.name}>{m.role}</Entry>;
+
+export default function ScientistProfile({ profile, error, vidwanId, canSync }: {
+  /** undefined while loading, null when no page was added yet */
+  profile: IrinsProfile | null | undefined;
+  error: string;
   vidwanId: string;
-  compact?: boolean;
-}
+  canSync: boolean;
+}) {
+  const [search, setSearch] = useState('');
+  const papers = useMemo(() => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return (profile?.publications ?? []).filter(p => {
+      const hay = `${p.title} ${p.journal} ${p.year} ${p.authors.join(' ')}`.toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+  }, [profile, search]);
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+  const irinsLink = <a href={irinsUrl(vidwanId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-terracotta hover:underline">Open the IRINS page <ExternalLink size={12} /></a>;
 
-export default function ScientistProfile({ vidwanId, compact = false }: Props) {
-  const [data, setData] = useState<IrinsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!vidwanId) {
-      setLoading(false);
-      setError('No VidwanID');
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-
-    (async () => {
-      if (!supabase) { setError('Database not configured'); setLoading(false); return; }
-      const { data: row, error: err } = await supabase
-        .from('irins_profiles')
-        .select('profile_data')
-        .eq('vidwan_id', vidwanId)
-        .single();
-
-      if (cancelled) return;
-      if (err) {
-        if (err.code === 'PGRST116') setError('Not synced yet');
-        else setError(friendlyError(err));
-        setData(null);
-      } else {
-        setData(row?.profile_data as IrinsData);
-      }
-      setLoading(false);
-    })();
-
-    return () => { cancelled = true; };
-  }, [vidwanId]);
-
-  if (loading) {
+  if (error) return <p className="text-sm text-badge-danger-fg">{error}</p>;
+  if (profile === undefined) return <p className="text-sm text-text-muted">Loading the research profile…</p>;
+  if (profile === null) {
     return (
-      <div className="flex items-center gap-2 text-sm text-text-muted py-4">
-        <Loader2 size={14} className="animate-spin" />
-        Loading IRINS profile...
-      </div>
+      <Card className="space-y-2 text-sm text-text-muted">
+        <p>The IRINS profile of this person is not in SURYA yet.</p>
+        <p>{irinsLink}{canSync && <> · <Link to="/irins-sync" className="text-terracotta hover:underline">Add it on IRINS Sync</Link></>}</p>
+      </Card>
     );
   }
 
-  if (error) {
-    return (
-      <div className="text-sm text-text-muted py-2 italic">
-        IRINS data: {error}.{' '}
-        {vidwanId && (
-          <a href={`https://ampri.irins.org/profile/${vidwanId}`} target="_blank" rel="noreferrer" className="text-terracotta hover:underline">
-            View on IRINS <ExternalLink size={11} className="inline" />
-          </a>
-        )}
-      </div>
-    );
-  }
-
-  if (!data) return null;
-
-  const pubCount = data.publications?.length ?? 0;
-  const patentCount = data.patents?.length ?? 0;
-  const awardCount = data.awards?.length ?? 0;
-  const projectCount = data.projects?.length ?? 0;
-
-  // --- Compact: summary badges ---
-  if (compact) {
-    return (
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {data.citations?.h_index && (
-          <span className="px-2 py-0.5 bg-surface-hover rounded border border-border flex items-center gap-1">
-            <Hash size={11} className="text-text-muted" /> h-index: {data.citations.h_index}
-          </span>
-        )}
-        {pubCount > 0 && (
-          <span className="px-2 py-0.5 bg-surface-hover rounded border border-border">
-            {pubCount} publications
-          </span>
-        )}
-        {patentCount > 0 && (
-          <span className="px-2 py-0.5 bg-surface-hover rounded border border-border">
-            {patentCount} patents
-          </span>
-        )}
-        {awardCount > 0 && (
-          <span className="px-2 py-0.5 bg-surface-hover rounded border border-border">
-            {awardCount} awards
-          </span>
-        )}
-        <a href={`https://ampri.irins.org/profile/${vidwanId}`} target="_blank" rel="noreferrer" className="text-terracotta hover:underline flex items-center gap-0.5 ml-1">
-          IRINS <ExternalLink size={10} />
-        </a>
-      </div>
-    );
-  }
+  const ids = [
+    { label: 'ORCID', value: profile.academic_ids.orcid, href: 'https://orcid.org/' },
+    { label: 'Scopus', value: profile.academic_ids.scopus, href: 'https://www.scopus.com/authid/detail.uri?authorId=' },
+    { label: 'Google Scholar', value: profile.academic_ids.google_scholar, href: 'https://scholar.google.com/citations?user=' },
+    { label: 'Researcher ID', value: profile.academic_ids.researcher_id, href: 'https://www.webofscience.com/wos/author/record/' },
+  ].filter(i => i.value);
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          {data.name && <h3 className="text-lg font-semibold text-text">{data.name}</h3>}
-          {data.designation && <p className="text-sm text-text-muted">{data.designation}{data.division ? ` · ${data.division}` : ''}</p>}
-        </div>
-        <a href={`https://ampri.irins.org/profile/${vidwanId}`} target="_blank" rel="noreferrer" className="text-terracotta hover:underline text-xs flex items-center gap-1">
-          Full IRINS profile <ExternalLink size={11} />
-        </a>
-      </div>
+      <InsightsStrip cols={5}>
+        <KpiTile label="Papers" value={profile.publication_total ?? profile.publications.length} />
+        <KpiTile label="Citations" value={profile.citations.total?.toLocaleString('en-IN') ?? '—'} />
+        <KpiTile label="h-index" value={profile.citations.h_index ?? '—'} />
+        <KpiTile label="Patents" value={profile.patents.length} />
+        <KpiTile label="PhD guided" value={profile.theses.length} />
+      </InsightsStrip>
 
-      {/* Metrics row */}
-      {(data.citations || pubCount > 0 || patentCount > 0) && (
-        <div className="flex flex-wrap gap-3">
-          {data.citations?.h_index !== undefined && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-hover rounded-lg border border-border">
-              <Hash size={13} className="text-text-muted" />
-              <div>
-                <span className="text-sm font-bold text-text font-mono">{data.citations.h_index}</span>
-                <span className="text-[10px] text-text-muted ml-1">h-index</span>
-              </div>
-            </div>
-          )}
-          {data.citations?.total !== undefined && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-hover rounded-lg border border-border">
-              <Bookmark size={13} className="text-text-muted" />
-              <div>
-                <span className="text-sm font-bold text-text font-mono">{data.citations.total.toLocaleString()}</span>
-                <span className="text-[10px] text-text-muted ml-1">citations</span>
-              </div>
-            </div>
-          )}
-          {pubCount > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-hover rounded-lg border border-border">
-              <BookOpen size={13} className="text-text-muted" />
-              <span className="text-sm font-bold text-text font-mono">{pubCount}</span>
-              <span className="text-[10px] text-text-muted">publications</span>
-            </div>
-          )}
-          {patentCount > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-hover rounded-lg border border-border">
-              <FlaskConical size={13} className="text-text-muted" />
-              <span className="text-sm font-bold text-text font-mono">{patentCount}</span>
-              <span className="text-[10px] text-text-muted">patents</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Expertise */}
-      {data.expertise && data.expertise.length > 0 && (
-        <div>
-          <p className="text-xs font-semibold text-text mb-1.5 flex items-center gap-1.5">
-            <Lightbulb size={12} /> Expertise
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {data.expertise.filter(Boolean).map((e, i) => (
-              <span key={i} className="text-[11px] px-2 py-0.5 bg-surface-hover rounded-full border border-border text-text-muted">
-                {e}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Awards */}
-      {data.awards && data.awards.length > 0 && (
-        <Section icon={<Award size={14} />} title={`Awards & Honours (${awardCount})`}>
-          <div className="space-y-1.5">
-            {data.awards.slice(0, 5).map((a, i) => (
-              <p key={i} className="text-xs text-text-muted">
-                <span className="text-terracotta font-mono">{a.year}</span>
-                {a.year && ' '}
-                {a.title}{a.awarding_body ? ` — ${a.awarding_body}` : ''}
-              </p>
-            ))}
-            {awardCount > 5 && <p className="text-[11px] text-text-muted">+{awardCount - 5} more</p>}
-          </div>
-        </Section>
-      )}
-
-      {/* Publications */}
-      {data.publications && data.publications.length > 0 && (
-        <Section icon={<BookOpen size={14} />} title={`Recent Publications (${pubCount})`}>
-          <div className="space-y-2 max-h-60 overflow-y-auto">
-            {data.publications.slice(0, 10).map((pub, i) => (
-              <div key={i} className="text-xs border-b border-border/50 pb-1.5 last:border-0">
-                <p className="text-text">{pub.title}</p>
-                <p className="text-text-muted mt-0.5">
-                  {pub.journal && <span>{pub.journal}</span>}
-                  {pub.year && <span className="text-terracotta ml-1">({pub.year})</span>}
-                  {pub.type && <Badge variant="neutral" className="ml-1.5">{pub.type}</Badge>}
-                </p>
+      <Card className="space-y-3 text-sm">
+        <h3 className="text-base font-[500] text-text font-serif">Research area</h3>
+        {profile.expertise.length > 0 && <div className="flex flex-wrap gap-1.5">{profile.expertise.map(e => <Badge key={e} variant="neutral">{e}</Badge>)}</div>}
+        {profile.summary && <p className="text-text">{profile.summary}</p>}
+        {ids.length > 0 && (
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+            {ids.map(i => (
+              <div key={i.label} className="flex gap-1.5">
+                <dt className="text-text-muted">{i.label}</dt>
+                <dd><a href={`${i.href}${encodeURIComponent(i.value)}`} target="_blank" rel="noreferrer" className="font-mono text-terracotta hover:underline">{i.value}</a></dd>
               </div>
             ))}
-          </div>
-        </Section>
-      )}
+          </dl>
+        )}
+        <p className="text-xs text-text-muted">
+          From IRINS on {formatDate(new Date(profile._meta.synced_at))}
+          {profile._meta.papers_at && !profile._meta.papers_note && `, papers from OpenAlex on ${formatDate(new Date(profile._meta.papers_at))}`}. {irinsLink}
+        </p>
+        {canSync && !!profile.unread?.length && <p className="text-xs text-text-muted">{unreadNote(profile.unread)}</p>}
+        {profile._meta.papers_note && canSync && <p className="text-xs text-text-muted">{profile._meta.papers_note}</p>}
+      </Card>
 
-      {/* Patents */}
-      {data.patents && data.patents.length > 0 && (
-        <Section icon={<FlaskConical size={14} />} title={`Patents (${patentCount})`}>
-          <div className="space-y-1.5 max-h-48 overflow-y-auto">
-            {data.patents.slice(0, 5).map((pat, i) => (
-              <div key={i} className="text-xs border-b border-border/50 pb-1.5 last:border-0">
-                <p className="text-text">{pat.title}</p>
-                <p className="text-text-muted mt-0.5 flex gap-2">
-                  {pat.status && <span className={clsx(pat.status === 'Granted' ? 'text-archive-green' : 'text-turmeric')}>{pat.status}</span>}
-                  {pat.number && <span className="font-mono">#{pat.number}</span>}
-                  {pat.filing_date && <span>Filed: {pat.filing_date}</span>}
-                </p>
-              </div>
-            ))}
-            {patentCount > 5 && <p className="text-[11px] text-text-muted">+{patentCount - 5} more</p>}
-          </div>
-        </Section>
-      )}
+      <Section title="Posts held" items={profile.experience} render={e => <Entry when={e.period} title={e.role}>{joined(e.division, e.institution)}</Entry>} />
+      <Section title="Education" items={profile.qualifications} render={q => <Entry when={q.year} title={q.degree}>{q.institution}</Entry>} />
 
-      {/* Projects */}
-      {data.projects && data.projects.length > 0 && (
-        <Section icon={<FileText size={14} />} title={`Research Projects (${projectCount})`}>
-          <div className="space-y-1.5 max-h-40 overflow-y-auto">
-            {data.projects.slice(0, 5).map((pr, i) => (
-              <div key={i} className="text-xs border-b border-border/50 pb-1.5 last:border-0">
-                <p className="text-text">{pr.title}</p>
-                <p className="text-text-muted mt-0.5">
-                  {pr.status && <span>{pr.status}</span>}
-                  {pr.funding_agency && <span> · {pr.funding_agency}</span>}
-                  {pr.budget && <span> · ₹{Number(pr.budget).toLocaleString()}</span>}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Section>
+      {profile.publications.length > FIRST && (
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search papers by title, journal, author or year…" aria-label="Search papers"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-terracotta/40" />
       )}
+      {(profile.publication_total ?? 0) > profile.publications.length && (
+        <p className="text-xs text-text-muted">IRINS counts {profile.publication_total} papers. The list below has the {profile.publications.length} that SURYA could find.</p>
+      )}
+      {search && papers.length === 0 && <p className="text-sm text-text-muted">No paper matches "{search}".</p>}
+      <Section title="Papers" items={papers} first={10} render={p => (
+        <Entry when={p.year} title={p.doi
+          ? <a href={`https://doi.org/${encodeURI(p.doi)}`} target="_blank" rel="noreferrer" className="hover:text-terracotta hover:underline">{p.title}</a>
+          : p.title}>
+          {joined(p.journal, p.type && p.type.replace(/-/g, ' '), p.citations ? `cited by ${p.citations}` : '')}
+          {p.authors.length > 0 && <div>{p.authors.slice(0, 8).join(', ')}{p.authors.length > 8 ? ` and ${p.authors.length - 8} more` : ''}</div>}
+        </Entry>
+      )} />
 
-      {/* Academic IDs */}
-      {data.academic_ids && Object.values(data.academic_ids).some(Boolean) && (
-        <Section icon={<Bookmark size={14} />} title="Academic IDs">
-          <div className="flex flex-wrap gap-2 text-xs">
-            {data.academic_ids.orcid && <IdBadge label="ORCID" value={data.academic_ids.orcid} href={`https://orcid.org/${data.academic_ids.orcid}`} />}
-            {data.academic_ids.scopus && <IdBadge label="Scopus" value={data.academic_ids.scopus} href={`https://scopus.com/authid/detail.url?authorId=${data.academic_ids.scopus}`} />}
-            {data.academic_ids.google_scholar && <IdBadge label="Google Scholar" value={data.academic_ids.google_scholar} href={`https://scholar.google.com/citations?user=${data.academic_ids.google_scholar}`} />}
-          </div>
-        </Section>
-      )}
+      <Section title="Projects" items={profile.projects} render={p => (
+        <Entry when={p.duration} title={p.title}>{joined(p.role, p.funding_agency, p.status, p.budget && formatMetric(Number(p.budget), 'inr'))}</Entry>
+      )} />
+      <Section title="Patents" items={profile.patents} render={p => (
+        <Entry when={p.filing_date.slice(0, 4)} title={p.title}>{joined(p.status, p.number, p.inventors)}</Entry>
+      )} />
+      <Section title="PhD theses guided" items={profile.theses} render={t => <Entry when={t.year} title={t.title}>{joined(t.scholar, t.institution)}</Entry>} />
+      <Section title="Awards" items={profile.awards} render={a => <Entry when={a.year} title={a.title}>{a.awarding_body}</Entry>} />
+      <Section title="Professional bodies" items={profile.professional_bodies} render={membership} />
+      <Section title="Committees" items={profile.committees} render={membership} />
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
-function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-xs font-semibold text-text mb-2 flex items-center gap-1.5">{icon} {title}</p>
-      {children}
-    </div>
-  );
-}
-
-function IdBadge({ label, value, href }: { label: string; value: string; href: string }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2 py-1 bg-surface-hover rounded border border-border hover:border-terracotta/30 transition-colors">
-      <span className="text-text-muted">{label}:</span>
-      <span className="text-terracotta font-mono">{value}</span>
-      <ExternalLink size={10} className="text-text-muted" />
-    </a>
   );
 }

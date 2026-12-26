@@ -180,7 +180,7 @@ describe('panel and Empowered Committee', () => {
 });
 
 describe('score history', () => {
-  const history = (uid: string) => call(uid, `SELECT score, grade FROM pms_score_history('A-E')`) as Promise<{ score: number; grade: string }[]>;
+  const history = (uid: string) => call(uid, `SELECT score::float, grade FROM pms_score_history('A-E')`) as Promise<{ score: number; grade: string }[]>;
 
   it('the scientist, the Director and the RO see it; a HoD who is not the RO gets no rows', async () => {
     expect(await history(U.sciE)).toEqual([{ score: 82, grade: 'Very Good' }]);
@@ -188,6 +188,18 @@ describe('score history', () => {
     expect(await history(U.ro)).toHaveLength(1);
     expect(await history(U.hod)).toEqual([]);
     expect(await history(U.sciC)).toEqual([]);
+  });
+
+  it('shows marks from before SURYA, also for a person with no login, to the same people only', async () => {
+    await db.exec(`
+      INSERT INTO staff ("ID", "Name", "Division", "Designation") VALUES ('A-NL', 'No Login', 'D1', 'Scientist-E');
+      INSERT INTO pms_past_scores VALUES ('A-E', '2023-24', 84.5), ('A-E', '2024-25', NULL), ('A-NL', '2024-25', 91)`);
+    const rows = (uid: string, id: string) => call(uid, `SELECT cycle, score::float, grade FROM pms_score_history($1)`, [id]);
+    expect((await rows(U.sciE, 'A-E')).slice(1)).toEqual([
+      { cycle: 'FY 2024-25', score: null, grade: 'Not graded yet' }, { cycle: 'FY 2023-24', score: 84.5, grade: null }]);
+    expect(await rows(U.dir, 'A-NL')).toEqual([{ cycle: 'FY 2024-25', score: 91, grade: null }]);
+    for (const uid of [U.hod, U.sciC, U.hr, U.ro]) expect(await rows(uid, 'A-NL')).toEqual([]);
+    await expect(call(U.dir, `SELECT * FROM pms_past_scores`)).rejects.toThrow(/permission denied/);
   });
 });
 

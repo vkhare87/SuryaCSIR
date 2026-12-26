@@ -147,7 +147,7 @@ export function ProjectStaffView() {
       )}
 
       {/* Two clocks: current contract + CSIR tenure cap */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
             <Clock size={13} /> Clock 1 · Current contract
@@ -242,7 +242,7 @@ export function ProjectStaffView() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Leave this year</h2>
           {leaveTaken.length === 0 ? (

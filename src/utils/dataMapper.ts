@@ -219,10 +219,14 @@ export const mapContractStaffRow = (row: any): ContractStaff => ({
   LabCode: row.LabCode || row.lab_code || '',
   DateOfBirth: row.DateOfBirth || row.date_of_birth || '',
   AttachedToStaffID: row.AttachedToStaffID || row.attached_to_staff_id || '',
+  service: row.service || '',
+  contractor: row.contractor || '',
+  unit: row.unit || '',
 });
 
 export const mapVacancyAdvertisementRow = (row: any): VacancyAdvertisement => ({
   id: String(row.id || ''),
+  advtNo: row.advt_no || String(row.id || ''),
   title: row.title || '',
   description: row.description || '',
   // designation / numberOfPositions live on vacancy_posts; withPostTotals fills them.
@@ -233,7 +237,7 @@ export const mapVacancyAdvertisementRow = (row: any): VacancyAdvertisement => ({
   createdAt: row.createdAt || row.created_at || row.issue_date || '',
   status: row.status || 'Open',
   staffCategory: row.staff_category || 'Permanent',
-  driveStage: row.drive_stage || 'Advertised',
+  driveStage: row.drive_stage,
 });
 
 export const mapVacancyApplicationRow = (row: any): VacancyApplication => ({

@@ -24,7 +24,7 @@ export function KpiTile({ label, value, sublabel, icon, delta, accent, children,
   return (
     <div
       className={clsx(
-        'bg-surface border border-border rounded-[12px] p-4 flex flex-col gap-1.5',
+        '@container bg-surface border border-border rounded-[12px] p-4 flex flex-col gap-1.5',
         'shadow-[0px_0px_0px_1px_var(--color-border)]',
         className,
       )}
@@ -32,7 +32,7 @@ export function KpiTile({ label, value, sublabel, icon, delta, accent, children,
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-text-muted">{label}</span>
         {icon && (
-          <span className={clsx('p-1.5 rounded-md', accent ? ACCENT_BG[accent] : ACCENT_BG.brand)}>{icon}</span>
+          <span className={clsx('hidden @[9.5rem]:block shrink-0 p-1.5 rounded-md', accent ? ACCENT_BG[accent] : ACCENT_BG.brand)}>{icon}</span>
         )}
       </div>
       <div className="text-2xl font-semibold text-text tabular-nums">{value}</div>

@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData, useDataLoading } from '../contexts/DataContext';
 import { usePMS } from '../contexts/PMSContext';
 import { Card, Badge } from './ui/Cards';
+import { Pager, usePager } from './ui/Pager';
 import { ACCESS_MAP } from '../constants/access';
 import type { Role } from '../types';
 import { instituteFreshness } from '../lib/divisions/freshness';
@@ -56,6 +57,8 @@ export function DataHealthDigest() {
     ]);
   }, [user, divisionCode, watched, evaluations, reports]);
 
+  const { rows, pager } = usePager(items, 3);
+
   // Checks on half-loaded tables would report gaps that are not there.
   if (dataLoading || items.length === 0) return null;
 
@@ -67,7 +70,7 @@ export function DataHealthDigest() {
         <Badge variant="warning">{items.length}</Badge>
       </div>
       <ul className="divide-y divide-border">
-        {items.map(item => (
+        {rows.map(item => (
           <li key={item.id}>
             <Link to={item.href} className="flex items-center gap-3 py-2.5 group">
               <Badge variant={SEVERITY_BADGE[item.severity].variant}>
@@ -82,6 +85,7 @@ export function DataHealthDigest() {
           </li>
         ))}
       </ul>
+      <Pager pager={pager} label="needs attention" className="pt-2" />
     </Card>
   );
 }

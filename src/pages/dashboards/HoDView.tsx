@@ -545,7 +545,7 @@ export function HoDView() {
           </Card>
 
           {/* People, Instruments, Committees */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid cols-fit-60 gap-4">
             <DivisionPeopleBlock divisions={divCodes} projects={divProjects} staff={divStaff} todayIso={todayIso} />
 
             <Card className="p-4 space-y-2">
@@ -592,7 +592,7 @@ export function HoDView() {
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid cols-fit-80 gap-4">
             <TechnologiesBlock divisions={divCodes} />
             <OutsideThreadsBlock divisions={divCodes} todayIso={todayIso} />
           </div>

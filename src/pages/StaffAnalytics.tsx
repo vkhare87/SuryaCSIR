@@ -2,12 +2,14 @@ import { useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { GroupChips } from '../components/ui/Pager';
 import { ChartCard } from '../components/viz/ChartCard';
 import { CategoryBar } from '../components/viz/CategoryBar';
 import { CategoryDonut } from '../components/viz/CategoryDonut';
 import { Histogram } from '../components/viz/Histogram';
 import { OrgTree, type OrgNode } from '../components/viz/OrgTree';
 import { NetworkGraph, type GraphLink, type GraphNode } from '../components/viz/NetworkGraph';
+import { useUrlTab } from '../utils/useUrlTab';
 import { useChartFilter } from '../utils/useChartFilter';
 import { normalizePersonName } from '../utils/analytics';
 import { coAuthorPairs } from '../lib/intelligence/collaboration';
@@ -17,7 +19,16 @@ import { formatDate, getServiceYears } from '../utils/dateUtils';
 import { FilterChip } from '../components/viz/FilterChip';
 import { matchesStaffFilter, STAFF_DIM_LABELS } from '../lib/staff/staffFilter';
 
+const VIEWS = [
+  { id: 'people', label: 'People' },
+  { id: 'service', label: 'Service and retirement' },
+  { id: 'org', label: 'Reporting lines' },
+  { id: 'papers', label: 'Working together' },
+];
+const VIEW_IDS = VIEWS.map(v => v.id);
+
 export default function StaffAnalytics() {
+  const [view, setView] = useUrlTab(VIEW_IDS, 'view');
   const { staff, scientificOutputs } = useData();
   const { filter, toggleFilter, clearFilter } = useChartFilter();
   const navigate = useNavigate();
@@ -201,6 +212,8 @@ export default function StaffAnalytics() {
         </Link>
       </div>
 
+      <GroupChips label="View" chips={VIEWS} value={view} onChange={setView} />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {filter && (
           <div className="lg:col-span-2 flex flex-wrap items-center gap-3">
@@ -210,6 +223,7 @@ export default function StaffAnalytics() {
             </Link>
           </div>
         )}
+        {view === 'people' && (<>
         <ChartCard title="Headcount by division" subtitle="click to filter the staff list">
           <CategoryBar
             data={byDivision}
@@ -239,6 +253,9 @@ export default function StaffAnalytics() {
           <CategoryDonut data={genderMix} />
         </ChartCard>
 
+        </>)}
+
+        {view === 'service' && (<>
         <ChartCard title="Service tenure" subtitle="years since DOJ">
           <Histogram values={tenureYears} xLabel="years" yLabel="staff" />
         </ChartCard>
@@ -280,6 +297,9 @@ export default function StaffAnalytics() {
           </ChartCard>
         )}
 
+        </>)}
+
+        {view === 'org' && (
         <ChartCard
           title="Org hierarchy"
           subtitle="reporting chain — click node to expand/collapse"
@@ -289,6 +309,9 @@ export default function StaffAnalytics() {
           <OrgTree data={orgTreeData} height={520} />
         </ChartCard>
 
+        )}
+
+        {view === 'papers' && (<>
         <ChartCard
           title="Collaboration network"
           subtitle="co-authorship from scientific outputs — node size = publication count"
@@ -329,6 +352,7 @@ export default function StaffAnalytics() {
             </ul>
           )}
         </ChartCard>
+        </>)}
       </div>
     </div>
   );

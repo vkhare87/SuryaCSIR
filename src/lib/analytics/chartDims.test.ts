@@ -12,6 +12,11 @@ describe('chartDims with applyChartFilter', () => {
     expect(applyChartFilter(eq, { dim: 'status', value: 'Not Working' }, EQUIPMENT_DIMS)).toHaveLength(1);
   });
 
+  it('filters vacancies by advertisement number, the label the chart shows', () => {
+    const v = [{ id: 'a', advtNo: 'PROJ-01/2026' }, { id: 'b', advtNo: 'PROJ-02/2026' }] as VacancyAdvertisement[];
+    expect(applyChartFilter(v, { dim: 'vacancy', value: 'PROJ-02/2026' }, VACANCY_DIMS).map(x => x.id)).toEqual(['b']);
+  });
+
   it('filters vacancies by status', () => {
     const v = [{ id: 'a', status: 'Open' }, { id: 'b', status: 'Closed' }] as VacancyAdvertisement[];
     expect(applyChartFilter(v, { dim: 'status', value: 'Open' }, VACANCY_DIMS).map(x => x.id)).toEqual(['a']);

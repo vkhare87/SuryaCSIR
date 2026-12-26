@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { factYears, groupFacts, isExternalLink, mapFactRow } from './profile';
+import { currentLevel, factYears, groupFacts, isExternalLink, mapFactRow } from './profile';
 
 const fact = (section: string, from: string | null, to: string | null = null) =>
   mapFactRow({ section, record_type: 'x', record_id: '1', title: 't', role: null, date_from: from, date_to: to, amount: null, link: '/x' });
@@ -19,5 +19,17 @@ describe('profile facts', () => {
   it('a DOI opens outside SURYA; an app path does not', () => {
     expect(isExternalLink('https://doi.org/10.1/x')).toBe(true);
     expect(isExternalLink('/projects/P1')).toBe(false);
+  });
+});
+
+describe('currentLevel', () => {
+  it('comes from the designation of a scientist or the Director', () => {
+    expect(['B', 'C', 'D', 'E', 'F', 'G'].map(g => currentLevel(`Scientist-${g}`))).toEqual(['10', '11', '12', '13', '13A', '14']);
+    expect(currentLevel('Director')).toBe('15');
+  });
+
+  it('is not guessed for other posts', () => {
+    expect(currentLevel('Principal Technical Officer')).toBeNull();
+    expect(currentLevel('')).toBeNull();
   });
 });

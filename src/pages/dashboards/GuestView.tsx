@@ -3,6 +3,7 @@ import { useData } from '../../contexts/DataContext';
 import { useHome } from '../../contexts/HomeContext';
 import { NoticesBlock } from '../../components/home/common/NoticesBlock';
 import { KpiCard } from '../../components/ui/KpiCard';
+import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { Card } from '../../components/ui/Cards';
 
 export function GuestView() {
@@ -23,9 +24,9 @@ export function GuestView() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <InsightsStrip cols={4}>
         <KpiCard label="Divisions" value={activeDivisions} icon={<Building2 size={18} />} sublabel="Active research units" />
-      </div>
+      </InsightsStrip>
 
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border-cream">

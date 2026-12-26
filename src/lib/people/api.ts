@@ -22,6 +22,25 @@ async function rows<T>(q: PromiseLike<{ data: unknown; error: unknown }>): Promi
 }
 
 // --- Post register ---
+/** Totals per post from the establishment list (cadre_strength, 20261226000004). */
+export interface CadreStrength { sl_no: number; section: string; post: string; sanctioned: number; filled: number; vacant: number; remarks: string | null; as_on: string }
+export const loadCadreStrength = () => rows<CadreStrength>(client().from('cadre_strength').select('*').order('sl_no'));
+export type CadreInput = Pick<CadreStrength, 'section' | 'post' | 'sanctioned' | 'filled' | 'remarks'>;
+/** Adds a row (`slNo` null) or changes one. The database keeps who changed what. */
+export async function saveCadrePost(slNo: number | null, x: CadreInput): Promise<void> {
+  const row = { ...x, as_on: new Date().toLocaleDateString('en-CA') };
+  const table = client().from('cadre_strength');
+  const { data, error } = await (slNo === null ? table.insert(row) : table.update(row).eq('sl_no', slNo)).select('sl_no');
+  if (error) throw error;
+  // Row security hides a refused change as "0 rows"; say so instead of showing success.
+  if (!data?.length) throw new Error('Nothing was saved. You may not have permission to change this record.');
+}
+export async function deleteCadrePost(slNo: number): Promise<void> {
+  const { data, error } = await client().from('cadre_strength').delete().eq('sl_no', slNo).select('sl_no');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Nothing was deleted. You may not have permission to change this record.');
+}
+
 export type PostState = 'FILLED' | 'VACANT' | 'ADVERTISED' | 'ABEYANCE' | 'ABOLISHED';
 export interface SanctionedPost {
   id: string; post_code: string; staff_group: string; level: string | null; designation: string;
@@ -32,11 +51,6 @@ export interface DivisionStrength { division_code: string; sanctioned: number; f
 
 export const loadPosts = () => rows<SanctionedPost>(client().from('sanctioned_posts').select('*').order('division_code').order('post_code'));
 export const loadDivisionStrength = () => rows<DivisionStrength>(client().from('division_strength').select('*').order('division_code'));
-export const createPost = (p: { code: string; group: string; level: string; designation: string; discipline: string; division: string; category: string; sanctionRef: string }) =>
-  rpc<string>('post_create', {
-    p_post_code: p.code, p_group: p.group, p_level: p.level, p_designation: p.designation, p_discipline: p.discipline,
-    p_division: p.division, p_category: p.category, p_sanction_ref: p.sanctionRef,
-  });
 export const fillPost = (id: string, staffId: string, on: string, orderRef: string) =>
   rpc('post_fill', { p_post_id: id, p_staff_id: staffId, p_on: on, p_order_ref: orderRef });
 export const vacatePost = (id: string, on: string, reason: string, orderRef: string) =>

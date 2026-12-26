@@ -19,10 +19,12 @@ import { projectsForStaff } from '../lib/relations';
 import { StaffFormModal } from '../components/StaffFormModal';
 import ScientistProfile from '../components/ScientistProfile';
 import { useCanEdit } from '../lib/permissions/canEdit';
+import { hasVidwanId, useIrinsProfile } from '../lib/irins/api';
 import { getRetirementDate, formatDate, getAgeFromDOB, getServiceYears, getYearsInGrade, diffInDays } from '../utils/dateUtils';
 import { buildScientistDossier } from '../lib/scientist/dossier';
 import { buildScientistBrief } from '../lib/scientist/brief';
-import { factYears, groupFacts, isExternalLink, OWN_PROFILE_FIELDS, type OwnProfileField } from '../lib/staff/profile';
+import { useEntryLevel } from '../lib/staff/entryLevel';
+import { currentLevel, factYears, groupFacts, isExternalLink, OWN_PROFILE_FIELDS, type OwnProfileField } from '../lib/staff/profile';
 import { friendlyError } from '../lib/errors';
 import { ScoreHistoryCard } from '../components/pms/ScoreHistoryCard';
 import { ExpertisePanel } from '../components/ExpertisePanel';
@@ -153,7 +155,7 @@ export default function StaffDetail() {
   const navigate = useNavigate();
   const goBack = useBack('/staff');
   const canEdit = useCanEdit('hr');
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { loadFacts, loadIssues } = useProfile();
   const { push } = useToast();
   const [editOpen, setEditOpen] = useState(false);
@@ -164,6 +166,8 @@ export default function StaffDetail() {
 
   const earlier = useMemo(() => earlierStaff.find(s => s.ID === id), [earlierStaff, id]);
   const member = useMemo(() => staff.find(s => s.ID === id) ?? earlier, [staff, earlier, id]);
+  const irins = useIrinsProfile(member?.VidwanID);
+  const entryLevel = useEntryLevel(member, hasPermission(['MasterAdmin']));
   const isOwn = Boolean(member?.user_id && user?.id && member.user_id === user.id);
 
   // --- 3. Load the person's record and, for them or HR, what to confirm ---
@@ -179,7 +183,8 @@ export default function StaffDetail() {
     const current = () => shown.current === memberId;
     loadFacts(memberId).then(f => { if (current()) { setFacts(f); setFactsError(''); } })
       .catch(e => { if (current()) setFactsError(friendlyError(e)); });
-    if (isOwn || canEdit) loadIssues(memberId).then(i => { if (current()) setIssues(i); }).catch(() => { if (current()) setIssues([]); });
+    // IRINS papers are on the Research profile tab; hundreds of them would bury what needs an answer.
+    if (isOwn || canEdit) loadIssues(memberId).then(i => { if (current()) setIssues(i.filter(x => x.kind !== 'IRINS_OUTPUT_NOT_IN_SURYA')); }).catch(() => { if (current()) setIssues([]); });
   }, [memberId, isOwn, canEdit, loadFacts, loadIssues]);
   useEffect(() => { reload(); }, [reload]);
 
@@ -193,12 +198,12 @@ export default function StaffDetail() {
     const n = (s: ProfileFact['section']) => f.filter(x => x.section === s).length;
     return [
       { label: 'Active projects', value: f.filter(x => x.section === 'PROJECT' && (!x.dateTo || x.dateTo >= today())).length },
-      { label: 'Publications', value: n('OUTPUT') },
+      { label: 'Publications', value: n('OUTPUT') || (irins.profile?.publication_total ?? irins.profile?.publications.length ?? 0) },
       { label: 'PhD students', value: n('STUDENT') },
-      { label: 'Patents & IP', value: n('IP') },
+      { label: 'Patents & IP', value: n('IP') || (irins.profile?.patents.length ?? 0) },
       { label: 'Instruments', value: n('EQUIPMENT') },
     ];
-  }, [facts]);
+  }, [facts, irins.profile]);
 
   const rail = useMemo(() => [
     { title: 'Projects', kind: 'project' as const, ids: [...new Set((facts ?? []).filter(f => f.section === 'PROJECT').map(f => f.recordId))] },
@@ -223,6 +228,7 @@ export default function StaffDetail() {
     ...linkedProjects.map(p => ({ id: p.ProjectID, label: p.ProjectNo || p.ProjectName, kind: 'project' as const, relation: 'Project' })),
     ...directReports.slice(0, 4).map(r => ({ id: r.ID, label: r.Name, kind: 'staff' as const, relation: 'Direct report' })),
   ];
+  const level = currentLevel(member.Designation);
   const age = getAgeFromDOB(member.DOB);
   const serviceYears = getServiceYears(member.DOJ);
   const yearsInGrade = getYearsInGrade(member.DoAPP);
@@ -268,7 +274,8 @@ export default function StaffDetail() {
           <div className="flex justify-center gap-2 flex-wrap">
             {earlier && <Badge variant="warning">Earlier staff</Badge>}
             <Badge variant={member.Group === 'Scientific' ? 'success' : 'neutral'}>Group: {member.Group}</Badge>
-            <Badge variant="info">Level: {member.Level}</Badge>
+            {level && <Badge variant="info">Level: {level}</Badge>}
+            {entryLevel && <Badge variant="neutral">Entry level: {entryLevel}</Badge>}
             {member.Cat && <Badge variant="neutral">{member.Cat}</Badge>}
           </div>
           <div className="w-full h-px bg-border" />
@@ -393,12 +400,6 @@ export default function StaffDetail() {
         title="Expertise & CV Documents" canUpload={isOwn || canEdit} divisionCode={member.Division} />
       <DocumentPanel entityType="publication" entityId={member.ID} docType="full_text" accessTier={uploadTier}
         title="Publication Full-Texts" canUpload={isOwn || canEdit} divisionCode={member.Division} />
-      {member.VidwanID && (
-        <Card className="p-5">
-          <h3 className="text-base font-[500] text-text font-serif mb-3">Research output (via IRINS)</h3>
-          <ScientistProfile vidwanId={member.VidwanID} />
-        </Card>
-      )}
     </>
   );
 
@@ -423,6 +424,10 @@ export default function StaffDetail() {
         }
         tabs={[
           { key: 'overview', label: 'Overview', content: overview },
+          ...(hasVidwanId(member) ? [{
+            key: 'research', label: 'Research profile',
+            content: <ScientistProfile key={member.VidwanID} profile={irins.profile} error={irins.error} vidwanId={member.VidwanID} canSync={hasPermission(['MasterAdmin', 'SystemAdmin'])} />,
+          }] : []),
           { key: 'record', label: 'Record', content: <RecordTab facts={facts} error={factsError} /> },
           { key: 'expertise', label: 'Expertise', content: <ExpertisePanel staffId={member.ID} isOwn={isOwn} note={member.Expertise || undefined} /> },
           { key: 'documents', label: 'Documents', content: documents },

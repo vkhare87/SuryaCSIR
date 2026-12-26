@@ -112,9 +112,10 @@ describe('profile consistency', () => {
     const first = (await db.query<{ n: number }>(`SELECT profile_consistency_sweep() n`)).rows[0].n;
     const second = (await db.query<{ n: number }>(`SELECT profile_consistency_sweep() n`)).rows[0].n;
     expect([first, second]).toEqual([1, 0]);
-    const req = (await db.query<{ assignee_id: string; link: string }>(
-      `SELECT assignee_id, link FROM contribution_requests WHERE record_ref = 'P-ASHA'`)).rows;
-    expect(req).toEqual([{ assignee_id: U.asha, link: '/me' }]);
+    const req = (await db.query<{ assignee_id: string; link: string; reason: string }>(
+      `SELECT assignee_id, link, reason FROM contribution_requests WHERE record_ref = 'P-ASHA'`)).rows;
+    // The IRINS paper above is not counted: whole paper lists are synced.
+    expect(req).toEqual([{ assignee_id: U.asha, link: '/me', reason: '2 item(s) to confirm: AWP_PROJECT_NOT_ON_TEAM, PI_NAME_UNLINKED' }]);
   });
 
   it('the sweep cannot be run from a browser', async () => {

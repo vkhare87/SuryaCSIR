@@ -92,7 +92,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
 ### Role Guide & Features Page
 - **What it does:** Explains in plain words what each role can do, and what every feature is for.
 - **Who uses it:** Role Guide: anyone, without signing in. Features page: every signed-in user.
-- **Where to find it:** `/guide` (link on the sign-in page), `/features` (sidebar → Overview)
+- **Where to find it:** `/guide` (link on the sign-in page), `/features` (sidebar → Discover)
 - **How it works:**
   - The texts live in `src/constants/guide.ts`. Access is never written there: both pages read `ACCESS_MAP`, and the `Record` types fail the build when a new page or role has no text.
   - The Role Guide is public, so HR, Finance, System and Master Admin show a one-line summary only, and pages of the Admin menu are never listed.
@@ -103,7 +103,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Who uses it:** All authenticated users.
 - **Where to find it:** Sidebar, TopBar, `Ctrl+K` / `Cmd+K` Command Palette, Settings modal, Mobile bottom bar.
 - **How it works:**
-  - **Sidebar:** Shows up to 6 role-personalized **"For you"** links first, with remaining permitted pages grouped under a collapsible **"More"** drawer (Overview, Unified Human Resource, Research Ops, Governance, Admin).
+  - **Sidebar:** A strip of six areas (Home, People, Research, Discover, Office, Admin) with the permitted pages of one area beside it. Choosing an area shows its pages and does not leave the present page. Home also lists the role's most used pages (**"For you"**, `PRIMARY_NAV`). Pointing at a page shows its text from `src/constants/guide.ts`. **Hide list** leaves the strip only (the default on a tablet); an area then opens its pages over the page. Areas are defined in `src/constants/navigation.ts`.
   - **Command Palette (`Ctrl+K` / `Cmd+K`):**
     - Navigates to any permitted page by name.
     - Searches staff, projects, PhDs, publications, IP, equipment, and divisions by name or stable ID (client-side over the caller's already-loaded RLS-scoped records).
@@ -166,7 +166,8 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **How it works:**
   - **Record tab:** Lists projects, papers, patents, PhD students, and committees tied to the person; clicking any item opens that record.
   - **Self-service fields:** The person can directly edit 5 fields (`Expertise`, `CoreArea`, `Ext`, `orcid`, `VidwanID`); core HR fields remain HR-controlled, and edits appear on the **Timeline** tab.
-  - **To confirm (IRINS matching):** Shows IRINS publications or name matches that may belong to the person; clicking **"This is me"** links a paper immediately, while discrepancies route to HR (also surfaced weekly in My Work).
+  - **Research profile tab:** The person's IRINS profile and full paper list, brought in from `/irins-sync`.
+  - **To confirm:** Shows name matches on papers and projects that may belong to the person; clicking **"This is me"** links a paper immediately, while discrepancies route to HR (also surfaced weekly in My Work).
   - **Exports:** Generates a 1-page **CV** PDF and a **Nomination Brief** PDF directly from verified, linked records.
   - **PMS record card:** Displays the person's PMS scores, grade, and lab average strictly to the person, the Director, Empowered Committee, and their current Reporting/Reviewing Officer.
 
@@ -190,7 +191,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Where to find it:** `/staff`, `/staff/analytics`, `/staff/:id`
 - **How it works:**
   - Searchable, filterable staff roster with CRUD modal (`StaffFormModal`) for authorized HR/admins and CSV/table export.
-  - Staff detail dossier (`/staff/:id`) displays career timeline, linked research record, expertise tab, PMS record (strictly scoped), documents, and PDF exports.
+  - Staff detail dossier (`/staff/:id`) displays career timeline, linked research record, expertise tab, PMS record (strictly scoped), documents, and PDF exports. The level shown for scientists and the Director comes from the designation (`currentLevel()`); the entry level is in `staff_entry_level`, which only MasterAdmin can read (HR may still upload it).
   - `/staff/analytics` presents interactive ReCharts breakdowns (division, group/cadre, gender, age & tenure distribution, retirement horizon) using the connected chart-to-list filter pattern.
   - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back.
 
@@ -199,17 +200,18 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `MasterAdmin`.
 - **Where to find it:** `/divisions` (Detail & Analytics tabs).
 - **How it works:**
+  - Pick a division in the row at the top. The page shows its name, head and areas of work, and its numbers in two groups: **Manpower** (regular staff, project staff, PhD scholars, contract staff, and the total) and **Work** (projects, equipment, publications, patents). Each number opens its list. A scholar who is also regular or project staff of the same division is counted one time in the total (`src/lib/divisions/manpower.ts`). The Analytics tab has the same manpower numbers for all divisions in one table.
   - Division registry with division CRUD (HR/admins), Markdown dossier export, and freshness indicators.
   - **Division Scorecard (Analytics tab):** Displays the 12 standardized institutional metrics per division with deltas since the last monthly snapshot.
   - **Pack PDF ("as on" date):** Renders an official Research Council / Annual Report metric pack frozen to a chosen snapshot date so figures stay identical regardless of when printed.
 
 ### Sanctioned Posts & Career Events
-- **What it does:** Tracks every sanctioned post individually as the authoritative source for division strength, plus official career events.
+- **What it does:** Holds the sanctioned, filled and vacant numbers of each post (institute strength on other pages comes from here); HR adds and edits them on the page, plus official career events.
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `HRAdmin`, `MasterAdmin` (HR edits; managers view scoped division).
 - **Where to find it:** `/staff/posts` (`desktopOnly`)
 - **How it works:**
-  - One row per sanctioned post (`FILLED`, `VACANT`, `ADVERTISED`, `ABEYANCE`, `ABOLISHED`) with sanction references.
-  - HR records fills, vacations, advertisements, abeyance, or abolition with order references and effective dates.
+  - One row per post name (`cadre_strength`): group, sanctioned, filled, remarks; vacant is worked out. **Add post** and **Edit** save to the database, and each change is kept in the audit log.
+  - Posts with a named holder (`sanctioned_posts`) show in a second list when there are any; per-division strength still comes from those.
   - Supports importing career events (appointments, promotions, transfers) from Excel/CSV sheets.
 
 ### Workforce Planning
@@ -232,6 +234,12 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - Automatically links historical project-staff rows where names are unique, routing ambiguous matches to PME.
   - **Earlier staff:** people who left stay on record. HR (and PME, for project staff) marks a person as left, fills in why and when at any time, searches the list, or puts the person back. A person who came back on another project shows the earlier projects under the name on the current list.
 
+### Contract Staff
+- **What it does:** Keeps one list of the people supplied by a contractor (security, cleaning and horticulture, outsourced manpower), with the division and the unit each one works in.
+- **Who uses it:** `HRAdmin` and `MasterAdmin` add, edit and delete. `Director` reads all; `DivisionHead` and `HOD` read their own division.
+- **Where to find it:** `/staff/contract`, and the **Contract staff** number on each division page.
+- **How it works:** Rows are in `contract_staff`; phone, family names, addresses and the last four Aadhaar digits are in `contract_staff_private`, which only HR and MasterAdmin can read. `contract_staff_save()` saves both together. A person whose contract end date has passed moves to **Contract ended** and stays on record. Each change of a row goes to the platform audit log.
+
 ### PhD Scholar Tracker
 - **What it does:** Tracks AcSIR/PhD scholars from registration through coursework, synopsis, and thesis defence with overdue milestone detection.
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `Scientist` (supervisees), `MasterAdmin` (plus `Student` sees their own status on their dashboard).
@@ -247,7 +255,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
 - **Where to find it:** `/recruitment` (Drives + Analytics tab).
 - **How it works:**
   - Tracks vacancy ads, sanctioned/project posts, and applications.
-  - Enforces sequential stage progression (`Advertised → Screening → Interview → Offer → Joined`), preventing stage skipping and logging every transition.
+  - Two stage lists: project staff (`Application → Walk-in Interview → Offer Letter Issued → Closed`) and permanent staff (`Application Started → Application Closed → Screening → Trade Test Due → Written Test Due → Document Verification Pending → Offer Letter Issued → Closed`). A drive only moves forward, may pass over a stage, and every move is logged.
 
 ### Expertise Finder
 - **What it does:** Answers *"Who in the institute can work on X?"* for team assembly, proposal staffing, and committee nominations.
@@ -489,10 +497,10 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 - **How it works:** Writes `module_desks`, `rooms`, `labs` and scheme leaders through `src/lib/admin/setupApi.ts`. Only `SystemAdmin` and `MasterAdmin` add labs; only `MasterAdmin` names scheme leaders. Instrument in-charges are set on each instrument's own page.
 
 ### IRINS / Vidwan Sync
-- **What it does:** Mirrors research output, patent, and citation metadata from CSIR-AMPRI's IRINS/Vidwan research profiles.
-- **Who uses it:** `SystemAdmin`, `MasterAdmin` (monitor); CLI `npm run sync:irins`.
+- **What it does:** Brings each scientist's IRINS profile (posts, education, awards, projects, patents, theses, memberships, citations) into SURYA and keeps the paper list up to date.
+- **Who uses it:** `SystemAdmin`, `MasterAdmin`.
 - **Where to find it:** `/irins-sync` (`desktopOnly`)
-- **How it works:** Scrapes IRINS profile and publication metadata for staff with a `VidwanID`, updates `irins_profiles`, logs sync runs (`irins_sync_log`), and surfaces unmatched papers on scientists' profiles under *"To confirm"*.
+- **How it works:** IRINS has a robot check (since 2026), so a program cannot read it. The admin opens a profile, saves it as "Webpage, Complete" and chooses the file here; a page of the Vidwan site (`vidwan.inflibnet.ac.in`) also works, but its projects, patents and memberships are not read yet and the result says so. SURYA matches it by `VidwanID`, checks the name, and stores it in `irins_profiles` (sex and home address are left out). Papers come from OpenAlex by ORCID iD, also on their own with **Get new papers**; when that list is far longer than IRINS states (two people mixed), only the papers written at AMPRI are kept. Runs are in `irins_sync_log`. The result is the **Research profile** tab on the staff page. `npm run sync:irins` (direct reading) works only if INFLIBNET lets the server in.
 
 ### Unified Document Registry & RAG Monitor Console
 - **What it does:** Registers every uploaded PDF/artifact across all SURYA modules in one RLS-protected queue and gives operators full observability over indexing and AI routing quality.

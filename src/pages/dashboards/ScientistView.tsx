@@ -251,7 +251,7 @@ export function ScientistView() {
       </section>
 
       {/* 4. Quick wins + This week */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -353,7 +353,7 @@ export function ScientistView() {
       </Card>
 
       {/* 6. Committees & Committee tasks */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
@@ -444,7 +444,7 @@ export function ScientistView() {
       </Card>
 
       {/* 8. Waiting in offices & My team */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid cols-fit-80 gap-4">
         <Card className="p-4 space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
             <Lightbulb size={13} /> Waiting in offices

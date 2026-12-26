@@ -6,6 +6,8 @@ import { averageImpactFactor } from '../lib/intelligence/impact';
 import { PatentPipelineCard } from '../components/PatentPipelineCard';
 import { useToast } from '../contexts/ToastContext';
 import { Card, Badge, StatCard } from '../components/ui/Cards';
+import { InsightsStrip } from '../components/viz/InsightsStrip';
+import { formatMetric } from '../lib/metrics/api';
 import { DataTable } from '../components/ui/DataTable';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
@@ -384,7 +386,7 @@ export default function Intelligence() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <InsightsStrip cols={3}>
         <StatCard title="Total Publications" value={totalPublicationsCount} icon={<BookOpen />} />
         <StatCard title="Total IP Assets" value={ipIntelligence.length} icon={<Lightbulb />} />
         <StatCard
@@ -393,16 +395,16 @@ export default function Intelligence() {
           valueColor="text-archive-green"
           icon={<Award />}
         />
-      </div>
+      </InsightsStrip>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+      <InsightsStrip cols={6}>
         <StatCard title="Granted Patents" value={commercial.grantedPatents} icon={<Award />} />
         <StatCard title="Filed Patents" value={commercial.filedPatents} icon={<FileText />} />
         <StatCard title="External Projects" value={commercial.externalProjects} icon={<BarChart3 />} />
-        <StatCard title="External Value (₹)" value={commercial.externalValue.toLocaleString('en-IN')} icon={<Lightbulb />} />
+        <StatCard title="External Value" value={formatMetric(commercial.externalValue, 'inr')} icon={<Lightbulb />} />
         <StatCard title="Tech Transfers" value={commercial.transferCount} icon={<BarChart3 />} />
-        <StatCard title="Transfer Value (₹L)" value={commercial.transferValueLakhs.toLocaleString('en-IN')} icon={<Lightbulb />} />
-      </div>
+        <StatCard title="Transfer Value" value={formatMetric(commercial.transferValueLakhs * 1e5, 'inr')} icon={<Lightbulb />} />
+      </InsightsStrip>
 
       <PatentPipelineCard />
 

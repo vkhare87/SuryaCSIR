@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { Card, Badge } from '../components/ui/Cards';
 import { Button } from '../components/ui/Button';
+import { Pager, usePager } from '../components/ui/Pager';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Gauge } from 'lucide-react';
 import { loadPortfolio } from '../lib/projects/projectFileApi';
@@ -103,6 +104,7 @@ export default function Portfolio() {
     .sort((a, b) => RANK[a.health] - RANK[b.health] || b.r.overdue - a.r.overdue || a.r.projectNo.localeCompare(b.r.projectNo)),
   [rows, track, onlyAttention]);
 
+  const { rows: page, pager } = usePager(view, 10, `${track}|${onlyAttention}`);
   const scatter = useMemo(() => riskScatterPoints(view.map(({ r }) => r)), [view]);
 
   const counts = useMemo(() => {
@@ -129,7 +131,7 @@ export default function Portfolio() {
 
       {snapshotTotals && (
         <div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+          className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3"
           aria-label="Portfolio Financial & Engagement Snapshot"
         >
           <Card className="px-4 py-3">
@@ -204,7 +206,7 @@ export default function Portfolio() {
                 </tr>
               </thead>
               <tbody>
-                {view.map(({ r, health }) => (
+                {page.map(({ r, health }) => (
                   <tr key={r.projectId} className="border-t border-border align-top">
                     <td className="px-4 py-2.5">
                       <Link to={`/projects/${encodeURIComponent(r.projectId)}?tab=monitoring`} className="font-mono text-xs text-brand-blue underline">{r.projectNo}</Link>
@@ -232,6 +234,7 @@ export default function Portfolio() {
               </tbody>
             </table>
           </div>
+          <Pager pager={pager} label="projects" className="px-4 py-2 border-t border-border" />
         </Card>
       )}
       <BusinessCaseChainCard />

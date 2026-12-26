@@ -19,6 +19,7 @@ export const FEATURE_GUIDE: Record<AccessPath, string> = {
   '/staff':                   'The list of permanent staff, with a page for each person.',
   '/staff/analytics':         'Charts about staff: numbers, age, grade and division.',
   '/staff/project':           'People hired for projects, with their contract dates and tenure limits.',
+  '/staff/contract':          'People supplied by a contractor: security, cleaning, office help and more, with the division each one works in.',
   '/staff/outside':           'Orders for outsourced staff and retired experts, with reminders before they end.',
   '/staff/posts':             'Every sanctioned post, and whether it is filled or vacant.',
   '/staff/planning':          'Coming retirements and vacancies, so that you can plan early.',
@@ -26,7 +27,7 @@ export const FEATURE_GUIDE: Record<AccessPath, string> = {
   '/publication-files':       'Clearance of a paper before it goes to a journal: checks, approval and co-author consent.',
   '/admin/acting':            'Give a person the charge of a post for fixed dates.',
   '/phd':                     'PhD scholars and their steps, from registration to thesis.',
-  '/divisions':               'Each division: its head, staff strength and scorecard.',
+  '/divisions':               'Each division: its head, everyone who works there, its projects and its scorecard.',
   '/recruitment':             'Vacancy advertisements, posts and applicants, step by step.',
   '/projects':                'The full file of each project: money, milestones, staff, changes and closure.',
   '/proposals':               'Write a project proposal, check for similar work, and send it for review.',
@@ -190,6 +191,6 @@ export const FEATURE_SECTIONS = NAV_SECTIONS.map(section => ({
   label: section.label,
   features: PATHS.flatMap(path => {
     const item = navItemFor(path);
-    return item && section.items.includes(item) ? [{ path, icon: item.icon }] : [];
+    return item && section.groups.some(g => g.items.includes(item)) ? [{ path, icon: item.icon }] : [];
   }),
 }));

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ClipboardList, Upload } from 'lucide-react';
+import { ClipboardList, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { Card, Badge } from '../components/ui/Cards';
+import { GroupChips, Pager, usePager } from '../components/ui/Pager';
 import { Button } from '../components/ui/Button';
+import { CadrePostModal } from '../components/CadrePostModal';
 import {
-  createPost, fillPost, importCareerEvents, loadDivisionStrength, loadPosts, setPostState, vacatePost,
-  type DivisionStrength, type PostState, type SanctionedPost,
+  fillPost, importCareerEvents, loadCadreStrength, loadDivisionStrength, loadPosts, setPostState, vacatePost,
+  type CadreStrength, type DivisionStrength, type PostState, type SanctionedPost,
 } from '../lib/people/api';
 import { careerRowsFromSheet } from '../lib/people/careers';
 import { friendlyError } from '../lib/errors';
@@ -20,19 +22,21 @@ const STATE_BADGE: Record<PostState, 'success' | 'warning' | 'info' | 'neutral' 
 
 export default function PostRegister() {
   const { hasPermission } = useAuth();
-  const { staff, divisions } = useData();
+  const { staff } = useData();
   const { push } = useToast();
   const canEdit = hasPermission(['HRAdmin', 'MasterAdmin']);
   const [posts, setPosts] = useState<SanctionedPost[]>([]);
   const [strength, setStrength] = useState<DivisionStrength[]>([]);
+  const [cadre, setCadre] = useState<CadreStrength[]>([]);
   const [division, setDivision] = useState('');
+  const [section, setSection] = useState('');
   const [busy, setBusy] = useState(false);
-  const [newPost, setNewPost] = useState({ code: '', group: 'IV', level: '', designation: '', discipline: '', division: '', category: '', sanctionRef: '' });
+  const [editing, setEditing] = useState<CadreStrength | 'new' | null>(null);
   const [action, setAction] = useState<{ id: string; kind: 'fill' | 'vacate' | 'state'; staffId: string; on: string; text: string; state: Exclude<PostState, 'FILLED'> } | null>(null);
 
   const reload = useCallback(() => {
-    Promise.all([loadPosts(), loadDivisionStrength()])
-      .then(([p, s]) => { setPosts(p); setStrength(s); })
+    Promise.all([loadPosts(), loadDivisionStrength(), loadCadreStrength()])
+      .then(([p, s, c]) => { setPosts(p); setStrength(s); setCadre(c); })
       .catch(e => push(friendlyError(e), 'error'));
   }, [push]);
   useEffect(() => { reload(); }, [reload]);
@@ -40,8 +44,15 @@ export default function PostRegister() {
   // --- 1. Derived lists ---
   const staffName = useMemo(() => new Map(staff.map(s => [s.ID, s.Name])), [staff]);
   const shown = useMemo(() => posts.filter(p => !division || p.division_code === division), [posts, division]);
-  const totals = useMemo(() => strength.reduce((t, s) => ({ sanctioned: t.sanctioned + s.sanctioned, filled: t.filled + s.filled, vacant: t.vacant + s.vacant }),
-    { sanctioned: 0, filled: 0, vacant: 0 }), [strength]);
+  // Rows of one group stay together, so a new post lands under its group.
+  const sections = useMemo(() => [...new Set(cadre.map(c => c.section))], [cadre]);
+  const sorted = useMemo(() => sections.flatMap(sec => cadre.filter(c => c.section === sec)), [cadre, sections]);
+  const group = sections.includes(section) ? section : '';
+  const cadrePage = usePager(useMemo(() => sorted.filter(c => !group || c.section === group), [sorted, group]), 10, group);
+  const postPage = usePager(shown, 10, division);
+  const updated = useMemo(() => cadre.reduce((d, c) => (c.as_on > d ? c.as_on : d), ''), [cadre]);
+  const totals = useMemo(() => cadre.reduce((t, s) => ({ sanctioned: t.sanctioned + s.sanctioned, filled: t.filled + s.filled, vacant: t.vacant + s.vacant }),
+    { sanctioned: 0, filled: 0, vacant: 0 }), [cadre]);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -49,8 +60,6 @@ export default function PostRegister() {
     catch (e) { push(friendlyError(e), 'error'); }
     finally { setBusy(false); }
   };
-
-  const add = (e: FormEvent) => { e.preventDefault(); void run(() => createPost(newPost), `Post ${newPost.code} added`).then(() => setNewPost({ ...newPost, code: '' })); };
 
   const doAction = (e: FormEvent) => {
     e.preventDefault();
@@ -79,7 +88,7 @@ export default function PostRegister() {
           <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif flex items-center gap-3">
             <ClipboardList size={26} className="text-terracotta" /> Sanctioned Posts
           </h1>
-          <p className="text-text-muted mt-1 text-sm">One row per sanctioned post. Strength on every page comes from here.</p>
+          <p className="text-text-muted mt-1 text-sm">How many posts are sanctioned, filled and vacant. The institute strength on other pages comes from here.</p>
         </div>
         {canEdit && (
           <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface text-sm text-text cursor-pointer hover:bg-surface-hover">
@@ -97,13 +106,56 @@ export default function PostRegister() {
           </div>
         ))}
       </dl>
-      {posts.length === 0 && (
-        <p className="text-sm text-text-muted">The register is empty. {canEdit ? 'Add each post from its sanction order below.' : 'HR enters each post from its sanction order.'}</p>
-      )}
-
       <Card className="p-0 overflow-hidden">
         <div className="px-5 py-3 border-b border-border flex items-center gap-3 flex-wrap">
-          <h2 className="text-base font-[500] text-text font-serif flex-1">Posts</h2>
+          <div className="flex-1">
+            <h2 className="text-base font-[500] text-text font-serif">Strength by post</h2>
+            <p className="text-xs text-text-muted">
+              {updated && `Last updated ${updated}. `}Vacant is below zero when more people are in position than posts are sanctioned.
+            </p>
+          </div>
+          {canEdit && <Button size="sm" className="gap-1.5" onClick={() => setEditing('new')}><Plus size={14} /> Add post</Button>}
+        </div>
+        {sections.length > 1 && (
+          <GroupChips label="Group" className="px-5 py-2.5 border-b border-border" value={group} onChange={setSection}
+            chips={[{ id: '', label: 'All', count: cadre.length }, ...sections.map(s => ({ id: s, label: s, count: cadre.filter(c => c.section === s).length }))]} />
+        )}
+        {cadre.length === 0 ? <p className="px-5 py-4 text-sm text-text-muted">No posts yet.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-text-muted"><tr>
+                <th className="text-left px-5 py-2">Post</th><th className="text-right px-2">Sanctioned</th><th className="text-right px-2">Filled</th>
+                <th className="text-right px-2">Vacant</th><th className="text-left px-5">Remarks</th>{canEdit && <th className="px-5"><span className="sr-only">Edit</span></th>}
+              </tr></thead>
+              <tbody className="divide-y divide-border">
+                {cadrePage.rows.map(c => (
+                  <tr key={c.sl_no}>
+                    <td className="px-5 py-2 text-text">{c.post}<span className="block text-xs text-text-muted">{c.section}</span></td>
+                    <td className="text-right px-2 font-mono tabular-nums">{c.sanctioned}</td>
+                    <td className="text-right px-2 font-mono tabular-nums">{c.filled}</td>
+                    <td className="text-right px-2 font-mono tabular-nums">{c.vacant}</td>
+                    <td className="px-5 text-xs text-text-muted">{c.remarks}</td>
+                    {canEdit && (
+                      <td className="px-5 text-right">
+                        <button type="button" aria-label={`Edit ${c.post}`} className="text-xs text-terracotta hover:underline" onClick={() => setEditing(c)}>Edit</button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pager pager={cadrePage.pager} label="posts" className="px-5 py-2 border-t border-border" />
+      </Card>
+      {editing && (
+        <CadrePostModal row={editing === 'new' ? null : editing} sections={sections} onClose={() => setEditing(null)}
+          onSaved={message => { setEditing(null); push(message, 'success'); reload(); }} />
+      )}
+
+      {posts.length > 0 && <Card className="p-0 overflow-hidden">
+        <div className="px-5 py-3 border-b border-border flex items-center gap-3 flex-wrap">
+          <h2 className="text-base font-[500] text-text font-serif flex-1">Posts with a named holder</h2>
           <select aria-label="Division" value={division} onChange={e => setDivision(e.target.value)} className={input}>
             <option value="">All divisions</option>
             {strength.map(s => <option key={s.division_code} value={s.division_code}>{s.division_code} · {s.filled}/{s.sanctioned}</option>)}
@@ -115,7 +167,7 @@ export default function PostRegister() {
             <th className="text-left">State</th><th className="text-left">Holder / vacant since</th><th className="px-5" />
           </tr></thead>
           <tbody className="divide-y divide-border">
-            {shown.map(p => (
+            {postPage.rows.map(p => (
               <tr key={p.id}>
                 <td className="px-5 py-2 font-mono text-xs">{p.post_code}</td>
                 <td className="text-text">{p.designation}{p.discipline ? <span className="text-text-muted"> · {p.discipline}</span> : null}</td>
@@ -134,7 +186,8 @@ export default function PostRegister() {
             ))}
           </tbody>
         </table>
-      </Card>
+        <Pager pager={postPage.pager} label="posts with a named holder" className="px-5 py-2 border-t border-border" />
+      </Card>}
 
       {action && (
         <Card className="p-4">
@@ -156,26 +209,6 @@ export default function PostRegister() {
               placeholder={action.kind === 'vacate' ? 'Reason: retirement, promotion, transfer…' : 'Order reference'} className={`${input} flex-1 min-w-48`} />
             <Button type="submit" disabled={busy}>Save</Button>
             <Button type="button" variant="ghost" onClick={() => setAction(null)}>Cancel</Button>
-          </form>
-        </Card>
-      )}
-
-      {canEdit && (
-        <Card className="p-4">
-          <h2 className="text-sm font-medium text-text mb-3">Add a post</h2>
-          <form onSubmit={add} className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <input required placeholder="Post code" value={newPost.code} onChange={e => setNewPost({ ...newPost, code: e.target.value })} className={input} />
-            <input required placeholder="Group (IV, III …)" value={newPost.group} onChange={e => setNewPost({ ...newPost, group: e.target.value })} className={input} />
-            <input placeholder="Pay level" value={newPost.level} onChange={e => setNewPost({ ...newPost, level: e.target.value })} className={input} />
-            <input required placeholder="Designation" value={newPost.designation} onChange={e => setNewPost({ ...newPost, designation: e.target.value })} className={input} />
-            <input placeholder="Discipline" value={newPost.discipline} onChange={e => setNewPost({ ...newPost, discipline: e.target.value })} className={input} />
-            <select aria-label="Division" value={newPost.division} onChange={e => setNewPost({ ...newPost, division: e.target.value })} className={input}>
-              <option value="">No division</option>
-              {divisions.map(d => <option key={d.divCode} value={d.divCode}>{d.divCode} · {d.divName}</option>)}
-            </select>
-            <input placeholder="Category (UR, SC …)" value={newPost.category} onChange={e => setNewPost({ ...newPost, category: e.target.value })} className={input} />
-            <input placeholder="Sanction order" value={newPost.sanctionRef} onChange={e => setNewPost({ ...newPost, sanctionRef: e.target.value })} className={input} />
-            <div className="col-span-2 md:col-span-4 text-right"><Button type="submit" disabled={busy}>Add post</Button></div>
           </form>
         </Card>
       )}
