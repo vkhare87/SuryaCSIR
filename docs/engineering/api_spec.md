@@ -693,7 +693,7 @@ Model choice and key removal go straight to the database (`platform_settings` un
 
 **Liveness.** The Health tab calls `GET /health` from the browser (5 s timeout) for Ask SURYA. The worker has no HTTP port, so each loop it upserts `platform_heartbeats` (`rag-worker`: model, documents processed, poll interval; `rag-briefs` after each hourly run) with its service key; admins read it under RLS. A worker row older than three polls (at least 5 min), or a briefs row older than 2 h, shows as a warning.
 
-## C.6 Structured analytics catalog (32 functions)
+## C.6 Structured analytics catalog (33 functions)
 
 The router may only invoke a function present in `analytics.CATALOG` (`rag/analytics.py`). That membership check is the no-free-form-SQL guarantee; a name outside the catalog falls back to the document route.
 
@@ -723,7 +723,7 @@ The router may only invoke a function present in `analytics.CATALOG` (`rag/analy
 | `calibration_due` | `days?` (30) | Calibration overdue or due soon |
 | `recruitment_funnel` | `advertisement_id?` | Applications by stage |
 | `recruitment_drives` | — | Open recruitment drives by stage |
-| `vacant_posts` | — | Sanctioned posts by state, and vacant posts by staff group |
+| `vacant_posts` | — | Sanctioned posts by state, and vacant posts by staff group; uses `cadre_strength` totals while the post register is empty |
 | `pms_submission_counts` | `cycle?` (latest) | PMS reports by status for one cycle |
 | `committee_action_ageing` | — | Open committee actions and days past deadline |
 | `helpdesk_ageing` | — | Open tickets by age in days |
@@ -731,6 +731,9 @@ The router may only invoke a function present in `analytics.CATALOG` (`rag/analy
 | `projects_year_on_year` | `years?` (5) | Projects started per year, with change |
 | `phd_by_status` | — | PhD students by status |
 | `ip_by_type` | — | IP records by type |
+| `portal_lookup` | `table` **(required)**, `filters?`, `group_by?`, `sum?`, `show?`, `sort_by?` | Count, list or total of one portal table, for any question no function above fits |
+
+**`portal_lookup`** reads only the tables and columns in `analytics.PORTAL`; anything else raises and falls back to the documents. To open a table to Ask SURYA, add one entry there and its key in `_TABLE_ORDER_KEY`. Never list birth date, category, gender, pay, contact or mark columns. Filter values: plain text = contains, `^x` = starts with, `!x` = does not contain, `>x` / `<x` = compare. When no row matches, the documents are searched too. A login that may not see every row is told the count is partial. Rows are formatted by our code and are not sent to the model, also not as history.
 
 All catalog functions read through the caller's RLS-scoped client, so a structured answer is scoped identically to an equivalent direct query. A function that raises returns `None`, falling through to the document path rather than surfacing a `500`.
 

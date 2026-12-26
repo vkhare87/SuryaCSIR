@@ -238,16 +238,22 @@ def _run_structured(function, params, client):
 
 
 def _merge_hybrid(structured, doc) -> Answer:
-    """Numbers first, document evidence after. A refusing document half is dropped —
-    the structured half is DB-grounded on its own, so no citations is acceptable there."""
+    """Numbers first, document evidence after. A refusing document half is dropped:
+    what is left came from portal records only, so it is labelled 'structured'."""
     if doc.text == REFUSAL_TEXT:
-        return Answer(structured.text, "hybrid", [], data=structured.data)
+        return Answer(structured.text, "structured", [], data=structured.data)
     return Answer(f"{structured.text}\n\n{doc.text}", "hybrid", doc.citations,
                   data=structured.data)
 
 
 HISTORY_MAX_TURNS = 3
 HISTORY_ANSWER_CHARS = 300
+
+
+def _without_portal_rows(answer):
+    """The model may be an outside service, so names and rows from portal answers stay
+    here. Every portal answer ends in '(source: ...)'; document text after it is kept."""
+    return re.sub(r"(?s)^.*\(source: [^)]*\)", "[shown from portal records]", answer or "")
 
 
 def _with_history(question, history, answers=True):
@@ -257,7 +263,7 @@ def _with_history(question, history, answers=True):
     meaning, but client-sent answers are free text an asker could forge to steer
     the scope labels."""
     turns = [f"Q: {h.get('question', '')}"
-             + (f"\nA: {(h.get('answer') or '')[:HISTORY_ANSWER_CHARS]}" if answers else "")
+             + (f"\nA: {_without_portal_rows(h.get('answer'))[:HISTORY_ANSWER_CHARS]}" if answers else "")
              for h in history[-HISTORY_MAX_TURNS:]]
     joined = "\n".join(turns).replace("</conversation_history>", "<\\/conversation_history>")
     return f"<conversation_history>\n{joined}\n</conversation_history>\n\nCurrent question: {question}"
@@ -369,7 +375,9 @@ def _answer(question, entity_docs, decision, client, llm):
     if decision["route"] in ("structured", "hybrid"):
         structured = _run_structured(decision["function"], decision["params"], client)
         if structured is not None:
-            if decision["route"] == "structured":
+            # A portal lookup that matched no row is not the last word: try the documents too.
+            no_match = isinstance(structured.data, dict) and structured.data.get("rows") == 0
+            if decision["route"] == "structured" and not no_match:
                 structured.trace = trace
                 return structured
             merged = _merge_hybrid(

@@ -115,7 +115,9 @@ def test_tech_transfer_total_value():
 
 def test_all_functions_answer_on_empty_tables():
     for name in ANALYTICS:
-        ans = run_analytics(name, {}, _FakeClient([]))
+        # portal_lookup has no default table: without one it must raise (test_portal_lookup.py).
+        params = {"table": "staff"} if name == "portal_lookup" else {}
+        ans = run_analytics(name, params, _FakeClient([]))
         assert ans.mode == "structured"
         assert ans.citations == []
 

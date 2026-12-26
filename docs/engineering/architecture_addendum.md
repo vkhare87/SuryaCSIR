@@ -126,7 +126,7 @@ nothing above it and performs no I/O. A page never imports `supabaseClient` — 
 │   ├── query_service.py Query composition (fastapi-free, testable)
 │   ├── router.py        LLM route decision + catalog membership check
 │   ├── retrieval.py     Tree descent, context budgeting, citations
-│   ├── analytics.py     18 whitelisted structured functions + CATALOG
+│   ├── analytics.py     33 whitelisted structured functions + CATALOG + PORTAL (tables open to lookup)
 │   ├── worker.py        Ingestion queue drainer (+ `--briefs` via `briefs.py`)
 │   ├── parse.py pageindex.py ocr.py llm.py db.py auth.py config.py corpus.py
 │   ├── preflight.py     Pre-deploy environment + schema validation
@@ -491,7 +491,8 @@ scaling.
 | A page/route | `src/pages/<Page>.tsx` → lazy import + `<Route>` in `App.tsx` → `ACCESS_MAP` + `FEATURE_LABELS` entry in `src/constants/access.ts` → nav entry in `Sidebar` → regenerate `role_features.md` (`npx vitest run src/lib/access/roleFeatures.test.ts -u`) & `access_matrix.md` (`node --experimental-strip-types scripts/access_matrix.mts`) |
 | A domain entity | The five-file dance: type in `src/types/index.ts` → mapper in `dataMapper.ts` → load in `DataContext.tsx` → import mapping in `dataMigration.ts` → demo fixtures in `supabase/mock/`; plus a migration with RLS |
 | A workflow transition | New `SECURITY DEFINER` RPC in a new timestamped migration, opening with an authorization block; call it from `src/lib/<domain>/write.ts` — never `UPDATE` the status column |
-| A structured AI question | One function in `rag/analytics.py` + entry in `ANALYTICS` + one description in `CATALOG`. The description is the routing prompt — write it as the question a user would ask |
+| A new table for Ask SURYA | One entry in `PORTAL` (`rag/analytics.py`) + its key in `_TABLE_ORDER_KEY` |
+| A structured AI question that needs its own calculation | One function in `rag/analytics.py` + entry in `ANALYTICS` + one description in `CATALOG`. The description is the routing prompt — write it as the question a user would ask |
 | An OCR or LLM backend | New class in `rag/ocr.py` / `rag/llm.py` + a branch in `make_ocr` / `make_llm`; keep the existing method signature |
 | A document source | New source module in `ingest/` yielding `(name, bytes, tag)`; `sink.land_file` handles dedupe and routing |
 | A UI primitive | `src/components/ui/<Name>.tsx`, named export, semantic tokens only — read [DESIGN.md](../../DESIGN.md) first |

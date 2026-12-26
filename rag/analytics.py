@@ -41,6 +41,13 @@ _TABLE_ORDER_KEY = {
     "action_items": "id",
     "tickets": "id",
     "phd_students": "EnrollmentNo",
+    # portal_lookup only.
+    "contract_staff": "id",
+    "vacancy_posts": "id",
+    "cadre_strength": "sl_no",
+    "committees": "id",
+    "meetings": "id",
+    "forms_shelf": "key",
 }
 
 
@@ -683,6 +690,8 @@ def _recruitment_drives(params, client) -> Answer:
 
 def _vacant_posts(params, client) -> Answer:
     rows = _rows(client, "sanctioned_posts", "staff_group, state")
+    if not rows:  # the post-by-post register is not filled in; the cadre totals are
+        return _portal_lookup({"table": "cadre_strength", "sum": "vacant", "group_by": "section"}, client)
     vacant = [r for r in rows if r.get("state") in ("VACANT", "ADVERTISED")]
     return Answer(f"Sanctioned posts — {_fmt_counts(_counts(rows, 'state'))}. Vacant or advertised by group: "
                   f"{_fmt_counts(_counts(vacant, 'staff_group'))}. (source: sanctioned_posts table)", "structured", [])
@@ -780,6 +789,228 @@ def _ip_by_type(params, client) -> Answer:
                   "(source: ip_intelligence table)", "structured", [])
 
 
+# --- portal_lookup: one general count / list / total over the portal's own tables ---
+# The only tables and columns it can touch. To open a new table to Ask SURYA, add an entry
+# here and its key in _TABLE_ORDER_KEY. Never list a birth date, category, gender, pay,
+# contact or mark column: whatever is here can be shown to anyone whose RLS returns the row.
+#   everyone: True when the read policy returns the same rows to every verified login.
+#   current:  (hidden columns, row -> bool) keeps only what the portal pages show as current.
+PORTAL = {
+    "staff": {"label": "Regular staff", "about": "permanent staff in service",
+              "columns": ("Name", "Designation", "Group", "Division", "CoreArea", "Expertise",
+                          "HighestQualification", "doj_date")},
+    "contract_staff": {"label": "Contract staff",
+                       "about": "people supplied by a contractor, never in 'staff'; service is like Security, Cleaning or "
+                                "Outsourced; 'X division' or 'X group' is Division, unit is a part of a division",
+                       "columns": ("Name", "Designation", "Division", "service", "contractor", "unit",
+                                   "joined_on", "ends_on"),
+                       "current": ((), lambda r: not r.get("ends_on") or r["ends_on"] >= date.today().isoformat())},
+    "project_staff": {"label": "Project staff", "about": "people hired on projects",
+                      "columns": ("StaffName", "Designation", "ProjectNo", "PIName", "DivisionCode",
+                                  "joined_on", "project_ends_on"),
+                      "current": (("archived_on",), lambda r: not r.get("archived_on"))},
+    "projects": {"label": "Projects", "about": "ProjectStatus is Active or Completed",
+                 "columns": ("ProjectNo", "ProjectName", "FundType", "SponsorerName", "ProjectCategory",
+                             "ProjectStatus", "PrincipalInvestigator", "DivisionCode", "start_date", "end_date",
+                             "sanctioned_cost"),
+                 "sums": ("sanctioned_cost",)},
+    "divisions": {"label": "Divisions", "about": "", "everyone": True,
+                  "columns": ("divCode", "divName", "divHoD", "divStatus")},
+    "equipment": {"label": "Instruments",
+                  "about": "WorkingStatus is free text: use '^working' for working, 'not working' for down",
+                  "columns": ("UInsID", "Name", "Division", "Location", "WorkingStatus", "manufacturer",
+                              "OperatorName", "IndenterName", "amc_end_date")},
+    "phd_students": {"label": "PhD students", "about": "CurrentStatus is free text",
+                     "columns": ("StudentName", "Specialization", "SupervisorName", "CoSupervisorName",
+                                 "CurrentStatus", "ThesisTitle", "DivisionCode")},
+    "scientific_outputs": {"label": "Publications", "about": "", "everyone": True,
+                           "columns": ("title", "authors", "journal", "year", "doi", "impact_factor",
+                                       "division_code")},
+    "ip_intelligence": {"label": "IP records", "about": "patents, copyrights, designs", "everyone": True,
+                        "columns": ("title", "type", "status", "filing_date", "grant_date", "inventors",
+                                    "division_code")},
+    "mous": {"label": "MOUs", "about": "", "everyone": True,
+             "columns": ("partner_name", "partner_type", "purpose", "signed_date", "valid_until", "status",
+                         "division_code")},
+    "tech_transfers": {"label": "Technology transfers", "about": "", "everyone": True,
+                       "columns": ("technology_title", "licensee", "agreement_type", "agreement_date",
+                                   "value_lakhs", "status", "division_code"),
+                       "sums": ("value_lakhs",)},
+    "vacancy_advertisements": {"label": "Recruitment adverts", "about": "status is Open, Published or Closed",
+                               "everyone": True,
+                               "columns": ("advt_no", "title", "status", "drive_stage", "staff_category",
+                                           "issue_date", "closing_date")},
+    "vacancy_posts": {"label": "Advertised post lines",
+                      "about": "posts in job adverts; status is Open, Closed or Cancelled; one line can hold many "
+                               "positions, so sum no_of_positions",
+                      "everyone": True,
+                      "columns": ("designation", "discipline", "pay_level", "status", "no_of_positions"),
+                      "sums": ("no_of_positions",)},
+    "cadre_strength": {"label": "Cadre posts",
+                       "about": "sanctioned, filled and vacant numbers for each regular post, such as 'Scientist C'; use sum; "
+                                "section is Scientific, Technical, Administrative or Common cadre",
+                       "columns": ("section", "post", "sanctioned", "filled", "vacant"),
+                       "sums": ("sanctioned", "filled", "vacant")},
+    "committees": {"label": "Committees", "about": "",
+                   "columns": ("name", "committee_type", "mandate", "status", "formed_date")},
+    "meetings": {"label": "Committee meetings", "about": "",
+                 "columns": ("title", "meeting_date", "venue", "status")},
+    "forms_shelf": {"label": "Forms", "about": "", "everyone": True,
+                    "columns": ("title", "category", "description", "owner_desk")},
+}
+PORTAL_LIST_MAX = 25
+PORTAL_GROUP_MAX = 30
+PORTAL_HINT_MAX = 12
+_DIVISION_COLUMNS = ("Division", "DivisionCode", "division_code")
+
+
+def _portal_catalog_line() -> str:
+    tables = "; ".join(f"{name}({', '.join(t['columns'])})" + (f" [{t['about']}]" if t["about"] else "")
+                       for name, t in PORTAL.items())
+    return ("Count, list or total the rows of ONE portal table. Use it when no function above fits exactly. "
+            "Params: 'table' (required); 'filters' {column: text}, where a value means 'contains', '^x' starts with, "
+            "'!x' does not contain, '>x' or '<x' compares a number or an ISO date, and a year such as '2027' matches "
+            "a date in that year; 'group_by' [columns]; 'sum' one number column; 'show' 'count' or 'list' (use "
+            "'list' for who / which / names); 'sort_by' one column, highest first. A division may be given by "
+            f"code or by name. Use only these tables and columns: {tables}.")
+
+
+def _words(value) -> str:
+    if isinstance(value, (list, tuple)):
+        value = ", ".join(str(v) for v in value)
+    return " ".join(re.findall(r"\w+", str(value if value is not None else "").lower()))
+
+
+def _has_words(cell, needle) -> bool:
+    """needle starts at a word of cell. A short last word must match whole, so
+    'DAC I' does not count 'DAC III' and 'Scientist C' does not count 'Scientist Chief'."""
+    end = " " if len(needle.split()[-1]) <= 2 else ""
+    return f" {needle}{end}" in f" {_words(cell)} "
+
+
+def _beyond(cell, op, limit) -> bool:
+    if cell is None or cell == "":
+        return False
+    if isinstance(cell, (int, float)):
+        a, b = float(cell), float(limit.replace(",", ""))
+    else:
+        a, b = (d.isoformat() if (d := _parse_date(v)) else str(v) for v in (cell, limit))
+    return a > b if op == ">" else a < b
+
+
+def _portal_filter(client, column, value):
+    """(row test, words for the answer) for one filter."""
+    text = str(value).strip()
+    op, needle = (text[0], text[1:].strip()) if text[:1] in ("^", "!", ">", "<") else ("", text)
+    words = _words(needle)
+    if not words or isinstance(value, (dict, list)):
+        raise ValueError(f"Unusable filter on {column}")
+    if op in (">", "<"):
+        return (lambda r: _beyond(r.get(column), op, needle),
+                f"{column} is {'more' if op == '>' else 'less'} than {needle}")
+    if column in _DIVISION_COLUMNS and not op:
+        divs = _rows(client, "divisions", "divCode, divName")
+        codes = ([d["divCode"] for d in divs if _words(d.get("divCode")) == words]
+                 or [d["divCode"] for d in divs if _has_words(d.get("divName"), words)])
+        if codes:
+            return lambda r: r.get(column) in codes, f"{column} is {' or '.join(codes)}"
+    if op == "^":
+        return lambda r: f"{_words(r.get(column))} ".startswith(words), f"{column} starts with '{needle}'"
+    if op == "!":
+        return lambda r: not _has_words(r.get(column), words), f"{column} does not contain '{needle}'"
+    return lambda r: _has_words(r.get(column), words), f"{column} contains '{needle}'"
+
+
+def _portal_cell(value) -> str:
+    return ", ".join(str(v) for v in value) if isinstance(value, (list, tuple)) else str(value)
+
+
+def _portal_lookup(params, client) -> Answer:
+    """Anything off the PORTAL list raises, so the caller searches the documents
+    instead. A filter is never dropped in silence: that would be a wrong number."""
+    name = params.get("table")
+    if not isinstance(name, str) or name not in PORTAL:
+        raise ValueError(f"Table not open to lookup: {name!r}")
+    t = PORTAL[name]
+    columns = t["columns"]
+
+    def known(column, allowed=columns):
+        if column not in allowed:
+            raise ValueError(f"Column not open to lookup: {name}.{column}")
+        return column
+
+    filters = params.get("filters") or {}
+    if not isinstance(filters, dict):
+        raise ValueError("filters must be an object")
+    group = params.get("group_by") or []
+    group = [known(c) for c in ([group] if isinstance(group, str) else group)]
+    total = known(params["sum"], t.get("sums", ())) if params.get("sum") else None
+    sort_by = known(params["sort_by"]) if params.get("sort_by") else None
+
+    hidden, is_current = t.get("current", ((), lambda _r: True))
+    # ponytail: whole table then filter in Python, like the rest of this file; push the
+    # filters into the query if a table here grows past a few thousand rows.
+    rows = [r for r in _rows(client, name, ", ".join(columns + hidden)) if is_current(r)]
+    if not rows:
+        return Answer(f"No {t['label'].lower()} are recorded in the portal that your login can open. "
+                      f"(source: {name} table)", "structured", [], data={"table": name, "rows": 0})
+    said, hint = [], ""
+    for column, value in filters.items():
+        known(column)
+        if value is None or value == "":
+            continue
+        test, words = _portal_filter(client, column, value)
+        before, rows = rows, [r for r in rows if test(r)]
+        recorded = sorted({_portal_cell(r[column]) for r in before if r.get(column) not in (None, "", [])})
+        if before and not rows and len(recorded) <= PORTAL_HINT_MAX:
+            hint = (f"Recorded {column}: {', '.join(recorded)}." if recorded
+                    else f"{column} is not filled in for these records.")
+        # Name what a loose match caught, so "working" that also caught "Not working" shows.
+        caught = sorted({_portal_cell(r.get(column)) for r in rows})
+        if " contains " in words and "not contain" not in words and 1 < len(caught) <= 5:
+            words += f" (matched: {', '.join(caught)})"
+        said.append(words)
+
+    size = lambda rs: sum(_num(r.get(total)) for r in rs) if total else len(rs)  # noqa: E731
+    head = t["label"] + (f" where {' and '.join(said)}" if said else "")
+    lines = [f"{head}: {len(rows)}{' line(s)' if total else ''}."
+             + (f" The total {total} {size(rows):,.10g}." if total else "")]
+    if hint:
+        lines.append(hint)
+    if group and rows:
+        groups = {}
+        for r in rows:
+            groups.setdefault(" / ".join(_portal_cell(r.get(c) or "not recorded") for c in group), []).append(r)
+        ranked = sorted(groups.items(), key=lambda g: (-size(g[1]), g[0]))
+        lines.append(f"By {', '.join(group)}:")
+        lines += [f"- {k}: {size(rs):.10g}" for k, rs in ranked[:PORTAL_GROUP_MAX]]
+        if len(ranked) > PORTAL_GROUP_MAX:
+            lines.append(f"and {len(ranked) - PORTAL_GROUP_MAX} more groups.")
+    if rows and (params.get("show") == "list" or sort_by):
+        if sort_by:
+            blank = [r for r in rows if r.get(sort_by) in (None, "")]
+            rows = sorted((r for r in rows if r.get(sort_by) not in (None, "")),
+                          key=lambda r: r[sort_by], reverse=True) + blank
+        # A bare "42 · 15 · 27" says nothing, so amounts carry their column name.
+        shown = lambda c, v: f"{c} {_num(v):,.10g}" if c in t.get("sums", ()) else _portal_cell(v)  # noqa: E731
+        lines += ["- " + " · ".join(shown(c, r[c]) for c in columns if r.get(c) not in (None, "", []))
+                  for r in rows[:PORTAL_LIST_MAX]]
+        if len(rows) > PORTAL_LIST_MAX:
+            lines.append(f"The first {PORTAL_LIST_MAX} of {len(rows)} are shown.")
+    if not t.get("everyone") and not _sees_all(client):
+        lines.append("Only records that your login can open are counted.")
+    lines.append(f"(source: {name} table)")
+    return Answer("\n".join(lines), "structured", [], data={"table": name, "rows": len(rows)})
+
+
+def _sees_all(client) -> bool:
+    """False on any doubt: a needless note is harmless, a partial count sold as the total is not."""
+    try:
+        return client.rpc("caller_sees_all_personnel", {}).execute().data is True
+    except Exception:
+        return False
+
+
 ANALYTICS = {
     "count_documents_by_status": _count_documents_by_status,
     "count_projects_by_division": _count_projects_by_division,
@@ -813,6 +1044,7 @@ ANALYTICS = {
     "projects_year_on_year": _projects_year_on_year,
     "phd_by_status": _phd_by_status,
     "ip_by_type": _ip_by_type,
+    "portal_lookup": _portal_lookup,
 }
 
 # One-line descriptions shown to the router LLM. Keys must mirror ANALYTICS
@@ -842,7 +1074,7 @@ CATALOG = {
     "calibration_due": "Instruments with calibration overdue or due soon; optional param 'days' (default 30).",
     "recruitment_funnel": "Job applications by stage (received, shortlisted, interviewed, selected, rejected); optional param 'advertisement_id'.",
     "recruitment_drives": "Open recruitment drives by stage (advertised, screening, interviews ...).",
-    "vacant_posts": "Sanctioned posts by state (filled, vacant, advertised) and vacant posts by staff group.",
+    "vacant_posts": "Vacant sanctioned posts by staff group, for the whole institute. Not for posts in job adverts, one staff group or one named post.",
     "pms_submission_counts": "PMS appraisal reports by status for one cycle; optional param 'cycle' (name fragment, default latest).",
     "committee_action_ageing": "Open committee action items and how many days past deadline they are.",
     "helpdesk_ageing": "Open helpdesk tickets grouped by age in days.",
@@ -850,12 +1082,13 @@ CATALOG = {
     "projects_year_on_year": "Projects started per year with change from the year before; optional param 'years' (default 5).",
     "phd_by_status": "PhD students by current status (ongoing, submitted, awarded ...).",
     "ip_by_type": "IP records (patents, copyrights, designs ...) counted by type.",
+    "portal_lookup": _portal_catalog_line(),
 }
 
 
 # Functions whose number is the same for every caller: they count tables whose
 # read policy is `true`. Every other function counts through RLS, so for a
-# Scientist it would be a total of only the rows they may see � a wrong number.
+# Scientist it would be a total of only the rows they may see — a wrong number.
 # The scope guard serves only these under a 'totals' verdict (rag/scope.py).
 AGGREGATE = frozenset({
     "patent_pipeline_counts",

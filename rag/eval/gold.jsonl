@@ -56,3 +56,7 @@
 {"question": "Who heads the LWMD division and how many staff does it have?", "expected_mode": "structured"}
 {"question": "Who is on the team of project GAP-001?", "expected_mode": "structured"}
 {"question": "Who is the PI of the composite panels project?", "expected_mode": "structured"}
+{"question": "How many contract staff are there in each contract?", "expected_mode": "structured"}
+{"question": "List the security staff in the facility group", "expected_mode": "structured"}
+{"question": "Which posts are vacant for scientists?", "expected_mode": "structured"}
+{"question": "Which instruments are in the SEM lab?", "expected_mode": "structured"}
