@@ -54,21 +54,14 @@ export async function fetchAparMappings(cycleId: string): Promise<AparOfficerMap
 
 export async function fetchAparReportsForCycle(cycleId: string): Promise<AparReport[]> {
   if (!supabase) return [];
-  const { data, error } = await sb()
-    .from('apar_reports')
-    .select('*')
-    .eq('cycle_id', cycleId)
-    .order('updated_at', { ascending: false });
+  const { data, error } = await sb().rpc('apar_reports_visible', { p_cycle_id: cycleId });
   if (error) throw error;
   return (data ?? []) as AparReport[];
 }
 
 export async function fetchAllVisibleAparReports(): Promise<AparReport[]> {
   if (!supabase) return [];
-  const { data, error } = await sb()
-    .from('apar_reports')
-    .select('*')
-    .order('updated_at', { ascending: false });
+  const { data, error } = await sb().rpc('apar_reports_visible');
   if (error) throw error;
   return (data ?? []) as AparReport[];
 }

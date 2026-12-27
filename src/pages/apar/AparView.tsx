@@ -29,6 +29,12 @@ import type { AparGradeCode, AparReportBundle } from '../../types/apar';
 
 const inputCls = 'w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-focus-blue';
 
+// The employee gets no total: it would give away the confidential behaviour marks.
+function markText(total: number | null, performance: number | null): string {
+  if (total !== null) return `${total}/100`;
+  return performance !== null ? `Performance ${performance}/75` : '—';
+}
+
 export default function AparView() {
   const { id } = useParams<{ id: string }>();
   const { user, hasPermission } = useAuth();
@@ -214,21 +220,21 @@ export default function AparView() {
             <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-text-muted font-semibold">RO Score (mean)</p>
               <p className="text-sm font-mono font-semibold text-text mt-1">
-                {report.ro_total_100 !== null ? `${report.ro_total_100}/100` : '—'}
+                {markText(report.ro_total_100, report.ro_performance_marks_75)}
                 {report.ro_grade_code ? ` · ${GRADE_LABEL[report.ro_grade_code]}` : ''}
               </p>
             </Card>
             <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-text-muted font-semibold">RevO Score</p>
               <p className="text-sm font-mono font-semibold text-text mt-1">
-                {report.revo_total_100 !== null ? `${report.revo_total_100}/100` : '—'}
+                {markText(report.revo_total_100, report.revo_performance_marks_75)}
                 {report.difference_of_opinion && <span className="ml-1.5 text-danger">(Diff)</span>}
               </p>
             </Card>
             <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-text-muted font-semibold">Final Score</p>
               <p className="text-sm font-mono font-semibold text-text mt-1">
-                {report.final_total_100 !== null ? `${report.final_total_100}/100` : '—'}
+                {markText(report.final_total_100, report.final_performance_marks_75)}
                 {report.final_grade_code ? ` · ${GRADE_LABEL[report.final_grade_code]}` : ''}
               </p>
             </Card>
@@ -379,7 +385,7 @@ export default function AparView() {
                 Communicate to Employee
               </Button>
             )}
-            {(report.status === 'COMMUNICATED' || report.status === 'REVIEWED_PENDING_DISCLOSURE') && (
+            {report.status === 'COMMUNICATED' && (
               <Button
                 variant="secondary"
                 size="sm"

@@ -52,7 +52,7 @@ CREATE TABLE storage.buckets (
 );
 CREATE TABLE storage.objects (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    bucket_id text REFERENCES storage.buckets(id), name text, owner uuid,
+    bucket_id text REFERENCES storage.buckets(id), name text, owner uuid, owner_id text,
     metadata jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
 );
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;

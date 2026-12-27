@@ -205,7 +205,7 @@ export interface MoU {
   purpose: string;
   signedDate: string;
   validUntil: string;
-  status: 'Active' | 'Expired' | 'Under Renewal' | 'Terminated';
+  status: 'Draft' | 'Active' | 'Expired' | 'Under Renewal' | 'Terminated';
   divisionCode: string;
   linkedProjectNo?: string;
   remarks?: string;

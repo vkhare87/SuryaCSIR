@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
@@ -12,6 +12,7 @@ import {
   createRevenueDistribution,
   fetchRevenueBeneficiaries,
   fetchRevenueDistributions,
+  fetchServiceRequests,
   fetchTechTransfersDetailed,
   fetchTransferMilestones,
   recordMilestoneReceipt,
@@ -24,6 +25,7 @@ import {
   type BdRevenueBeneficiary,
   type BdRevenueDistribution,
   type BdRevenueSourceKind,
+  type BdServiceRequest,
   type BdTransferDetailed,
   type BdTransferMilestone,
 } from '../../lib/bd/commercializationApi';
@@ -56,6 +58,7 @@ export function CommercializationRevenuePanel() {
 
   const [transfers, setTransfers] = useState<BdTransferDetailed[]>([]);
   const [milestones, setMilestones] = useState<BdTransferMilestone[]>([]);
+  const [services, setServices] = useState<BdServiceRequest[]>([]);
   const [distributions, setDistributions] = useState<BdRevenueDistribution[]>([]);
   const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
   const [beneficiaries, setBeneficiaries] = useState<BdRevenueBeneficiary[]>([]);
@@ -83,7 +86,7 @@ export function CommercializationRevenuePanel() {
     fiscal_year: currentFy(),
     gross_receipt_inr: '',
     deductions_inr: '0',
-    transfer_id: '',
+    payment_id: '',
     remarks: '',
   });
   const [benDraft, setBenDraft] = useState<{ staff_id: string; beneficiary_name: string; share_pct: string }[]>([
@@ -92,11 +95,13 @@ export function CommercializationRevenuePanel() {
 
   const load = useCallback(async () => {
     try {
-      const [tt, ms, dist] = await Promise.all([
+      const [tt, ms, dist, sr] = await Promise.all([
         fetchTechTransfersDetailed(),
         fetchTransferMilestones(),
         fetchRevenueDistributions(),
+        fetchServiceRequests(),
       ]);
+      setServices(sr);
       setTransfers(tt);
       setMilestones(ms);
       setDistributions(dist);
@@ -209,8 +214,42 @@ export function CommercializationRevenuePanel() {
     }
   };
 
+  // Received money that is not shared yet. A draft may be worked out again.
+  const payments = useMemo(() => {
+    const shared = new Set(distributions
+      .filter((d) => d.status !== 'DRAFT')
+      .flatMap((d) => [d.transfer_milestone_id, d.service_request_id]));
+    const rows = distForm.source_kind === 'LICENSING'
+      ? milestones.filter((m) => m.status === 'RECEIVED').map((m) => ({
+        id: m.id,
+        label: `${transfers.find((t) => t.id === m.transfer_id)?.licensee ?? 'Licence'} · ${m.title}`,
+        gross: m.received_amount_inr ?? 0,
+        deductions: 0,
+      }))
+      : services
+        .filter((r) => r.service_kind === (distForm.source_kind === 'CONSULTANCY' ? 'CNP' : 'TSP') && ['PAID', 'CLOSED'].includes(r.status))
+        .map((r) => ({
+          id: r.id,
+          label: `${r.request_code} · ${r.title}`,
+          gross: r.paid_amount_inr ?? r.total_inr,
+          deductions: r.gst_inr,
+        }));
+    return rows.filter((r) => !shared.has(r.id));
+  }, [distributions, milestones, services, transfers, distForm.source_kind]);
+
+  const choosePayment = (id: string) => {
+    const p = payments.find((x) => x.id === id);
+    setDistForm((f) => ({
+      ...f,
+      payment_id: id,
+      gross_receipt_inr: p ? String(p.gross) : '',
+      deductions_inr: p ? String(p.deductions) : '0',
+    }));
+  };
+
   const handleCreateDistribution = async (e: FormEvent) => {
     e.preventDefault();
+    const licensing = distForm.source_kind === 'LICENSING';
     setBusy(true);
     try {
       const id = await createRevenueDistribution({
@@ -218,10 +257,12 @@ export function CommercializationRevenuePanel() {
         fiscal_year: distForm.fiscal_year,
         gross_receipt_inr: Number(distForm.gross_receipt_inr) || 0,
         deductions_inr: Number(distForm.deductions_inr) || 0,
-        transfer_id: distForm.transfer_id || null,
+        transfer_id: licensing ? milestones.find((m) => m.id === distForm.payment_id)?.transfer_id ?? null : null,
+        transfer_milestone_id: licensing ? distForm.payment_id : null,
+        service_request_id: licensing ? null : distForm.payment_id,
         remarks: distForm.remarks || null,
       });
-      setDistForm({ source_kind: 'LICENSING', fiscal_year: currentFy(), gross_receipt_inr: '', deductions_inr: '0', transfer_id: '', remarks: '' });
+      setDistForm({ source_kind: 'LICENSING', fiscal_year: currentFy(), gross_receipt_inr: '', deductions_inr: '0', payment_id: '', remarks: '' });
       setSelectedDistId(id);
       push('Revenue distribution calculated from CSIR rules', 'success');
       await load();
@@ -458,7 +499,7 @@ export function CommercializationRevenuePanel() {
                 <select
                   className={inputCls}
                   value={distForm.source_kind}
-                  onChange={(e) => setDistForm((f) => ({ ...f, source_kind: e.target.value as BdRevenueSourceKind }))}
+                  onChange={(e) => setDistForm((f) => ({ ...f, source_kind: e.target.value as BdRevenueSourceKind, payment_id: '', gross_receipt_inr: '', deductions_inr: '0' }))}
                 >
                   <option value="LICENSING">LICENSING</option>
                   <option value="CONSULTANCY">CONSULTANCY</option>
@@ -472,6 +513,16 @@ export function CommercializationRevenuePanel() {
                   onChange={(e) => setDistForm((f) => ({ ...f, fiscal_year: e.target.value }))}
                 />
               </div>
+              <select
+                required
+                aria-label="Payment to share"
+                className={inputCls}
+                value={distForm.payment_id}
+                onChange={(e) => choosePayment(e.target.value)}
+              >
+                <option value="">{payments.length ? 'Choose the received payment…' : 'No received payment left to share'}</option>
+                {payments.map((p) => <option key={p.id} value={p.id}>{p.label} · {rupees(p.gross)}</option>)}
+              </select>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   required

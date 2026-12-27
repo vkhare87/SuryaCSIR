@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CommercializationRevenuePanel } from './CommercializationRevenuePanel';
 
 const advanceMock = vi.fn().mockResolvedValue(undefined);
+const createMock = vi.fn().mockResolvedValue('dist-2');
 const pushMock = vi.fn();
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -50,7 +51,11 @@ vi.mock('../../lib/bd/commercializationApi', () => ({
   ]),
   saveTransferMilestone: vi.fn(),
   recordMilestoneReceipt: vi.fn(),
-  createRevenueDistribution: vi.fn(),
+  fetchServiceRequests: () => Promise.resolve([
+    { id: 'job-1', service_kind: 'CNP', status: 'PAID', request_code: 'CNP-1', title: 'Advice', paid_amount_inr: 88500, total_inr: 88500, gst_inr: 13500 },
+    { id: 'job-2', service_kind: 'CNP', status: 'INVOICED', request_code: 'CNP-2', title: 'Not paid', paid_amount_inr: null, total_inr: 100, gst_inr: 0 },
+  ]),
+  createRevenueDistribution: (...args: unknown[]) => createMock(...args),
   setRevenueBeneficiaries: vi.fn(),
   advanceRevenueDistribution: (...args: unknown[]) => advanceMock(...args),
 }));
@@ -64,5 +69,18 @@ describe('CommercializationRevenuePanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Verify (BD)' }));
     await waitFor(() => expect(advanceMock).toHaveBeenCalledWith('dist-1', 'BD_VERIFY', null));
+  });
+
+  it('shares a chosen payment, with GST taken off', async () => {
+    render(<CommercializationRevenuePanel />);
+    await screen.findByText('LICENSING · FY 2026-27');
+    fireEvent.change(screen.getAllByDisplayValue('LICENSING')[0], { target: { value: 'CONSULTANCY' } });
+    const payment = screen.getByLabelText('Payment to share');
+    expect(payment).not.toHaveTextContent('Not paid');
+    fireEvent.change(payment, { target: { value: 'job-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate Distribution' }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
+      source_kind: 'CONSULTANCY', service_request_id: 'job-1', transfer_milestone_id: null, gross_receipt_inr: 88500, deductions_inr: 13500,
+    })));
   });
 });

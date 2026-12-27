@@ -235,7 +235,7 @@ export function ServiceRequestsPanel() {
     }
   };
 
-  const costLocked = selected ? ['PAID', 'CLOSED', 'CANCELLED'].includes(selected.status) : false;
+  const costLocked = selected ? ['INVOICED', 'PAID', 'CLOSED', 'CANCELLED'].includes(selected.status) : false;
 
   return (
     <div className="space-y-4">
@@ -527,13 +527,16 @@ export function ServiceRequestsPanel() {
                     {(canWrite || canConfirmPay) && selected.status === 'REPORT_DELIVERED' && (
                       <Button size="sm" disabled={busy} onClick={() => void handleTransition('INVOICED')}>Raise Invoice</Button>
                     )}
+                    {canWrite && selected.status === 'INVOICED' && (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void handleTransition('REPORT_DELIVERED')}>Take Bill Back</Button>
+                    )}
                     {canConfirmPay && selected.status === 'INVOICED' && (
                       <Button size="sm" disabled={busy} onClick={() => void handleTransition('PAID')}>Confirm Payment</Button>
                     )}
                     {(canWrite || canConfirmPay) && selected.status === 'PAID' && (
                       <Button size="sm" variant="secondary" disabled={busy} onClick={() => void handleTransition('CLOSED')}>Close Request</Button>
                     )}
-                    {canWrite && !costLocked && (
+                    {canWrite && (!costLocked || selected.status === 'INVOICED') && (
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void handleTransition('CANCELLED')}>Cancel</Button>
                     )}
                   </div>

@@ -9,6 +9,12 @@
       "autoPort": true
     },
     {
+      "name": "Practice site (local database)",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--mode", "practice", "--port", "5180", "--strictPort"],
+      "port": 5180
+    },
+    {
       "name": "RAG API (Ask SURYA)",
       "runtimeExecutable": "rag/.venv/Scripts/python.exe",
       "runtimeArgs": ["rag/dev_server.py"],
