@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CheckCircle2, Copy, Download, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Copy, Download, Plus, Save, Send, Trash2, UserCheck } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Badge, Card } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
@@ -14,6 +15,11 @@ import { friendlyError } from '../../lib/errors';
 import type { AparReportBundle } from '../../types/apar';
 
 const inputCls = 'w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-focus-blue';
+const AUTOSAVE_DELAY_MS = 2500;
+
+function draftStorageKey(reportId: string): string {
+  return `surya.apar.draft.${reportId}`;
+}
 
 function buildSectionMap(bundle: AparReportBundle): Record<string, Record<string, unknown>> {
   const map: Record<string, Record<string, unknown>> = {};
@@ -25,6 +31,7 @@ function buildSectionMap(bundle: AparReportBundle): Record<string, Record<string
 
 export default function AparEdit() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const { push } = useToast();
   const navigate = useNavigate();
 
@@ -33,8 +40,14 @@ export default function AparEdit() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [dirtySteps, setDirtySteps] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'save' | 'pdf' | 'submit' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'autosave' | 'pdf' | 'submit' | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [showCodes, setShowCodes] = useState(false);
+  const [proxyNote, setProxyNote] = useState('');
+  const [recoveredBackup, setRecoveredBackup] = useState(false);
+
+  const autosaveTimerRef = useRef<number | null>(null);
+  const sectionRevRef = useRef<Record<string, number>>({});
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -42,8 +55,33 @@ export default function AparEdit() {
     try {
       const b = await fetchAparBundle(id);
       setBundle(b);
-      setSectionMap(buildSectionMap(b));
-      setDirtySteps(new Set());
+      sectionRevRef.current = {};
+      let nextMap = buildSectionMap(b);
+      setProxyNote(b.report.entered_on_behalf_note ?? '');
+
+      let hasRecovered = false;
+      if (b.report.status === 'DRAFT') {
+        try {
+          const raw = window.localStorage.getItem(draftStorageKey(id));
+          if (raw) {
+            const parsed = JSON.parse(raw) as { sectionMap?: Record<string, Record<string, unknown>>; dirty?: string[] };
+            if (parsed.sectionMap && Array.isArray(parsed.dirty) && parsed.dirty.length > 0) {
+              nextMap = { ...nextMap, ...parsed.sectionMap };
+              setDirtySteps(new Set(parsed.dirty));
+              setRecoveredBackup(true);
+              hasRecovered = true;
+            }
+          }
+        } catch {
+          // ignore malformed local draft backup
+        }
+      }
+
+      setSectionMap(nextMap);
+      if (!hasRecovered) {
+        setRecoveredBackup(false);
+        setDirtySteps(new Set());
+      }
     } catch (e) {
       push(friendlyError(e), 'error');
     } finally {
@@ -61,12 +99,56 @@ export default function AparEdit() {
   );
   const activeStep = steps[activeIdx] ?? steps[0];
 
+  const canEdit = !!bundle
+    && bundle.report.status === 'DRAFT'
+    && (bundle.caller_role_on_report === 'EMPLOYEE' || bundle.caller_role_on_report === 'ADMIN');
+
+  const isProxy = !!bundle
+    && bundle.caller_role_on_report === 'ADMIN'
+    && !!user?.id
+    && bundle.report.employee_user_id !== user.id;
+
   const currentData: Record<string, unknown> = useMemo(
     () => (activeStep ? sectionMap[activeStep.key] ?? {} : {}),
     [activeStep, sectionMap],
   );
 
+  const clearBackup = useCallback(() => {
+    if (!id) return;
+    try {
+      window.localStorage.removeItem(draftStorageKey(id));
+    } catch {
+      // ignore storage errors
+    }
+  }, [id]);
+
+  // Warn before closing tab with unsaved changes
+  useEffect(() => {
+    if (!canEdit || dirtySteps.size === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [canEdit, dirtySteps.size]);
+
+  // Persist crash-recovery backup in localStorage when dirty
+  useEffect(() => {
+    if (!id || !canEdit || dirtySteps.size === 0) return;
+    try {
+      window.localStorage.setItem(
+        draftStorageKey(id),
+        JSON.stringify({ sectionMap, dirty: Array.from(dirtySteps), savedAt: Date.now() }),
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [id, canEdit, sectionMap, dirtySteps]);
+
   const markDirty = (stepKey: string) => {
+    sectionRevRef.current[stepKey] = (sectionRevRef.current[stepKey] ?? 0) + 1;
+    setRecoveredBackup(false);
     setDirtySteps((prev) => {
       if (prev.has(stepKey)) return prev;
       const next = new Set(prev);
@@ -87,18 +169,30 @@ export default function AparEdit() {
     markDirty(activeStep.key);
   };
 
-  const saveSteps = async (keys: string[], quiet = false): Promise<boolean> => {
+  const saveSteps = useCallback(async (keys: string[], quiet = false, isAutosave = false): Promise<boolean> => {
     if (!id || keys.length === 0) return true;
-    setBusy('save');
+    const snapRev: Record<string, number> = {};
+    for (const k of keys) snapRev[k] = sectionRevRef.current[k] ?? 0;
+    setBusy(isAutosave ? 'autosave' : 'save');
     try {
+      const note = isProxy && proxyNote.trim() ? proxyNote.trim() : undefined;
       for (const k of keys) {
-        await saveAparSection(id, k, sectionMap[k] ?? {});
+        if (note) {
+          await saveAparSection(id, k, sectionMap[k] ?? {}, note);
+        } else {
+          await saveAparSection(id, k, sectionMap[k] ?? {});
+        }
       }
       setDirtySteps((prev) => {
         const next = new Set(prev);
-        for (const k of keys) next.delete(k);
+        for (const k of keys) {
+          if ((sectionRevRef.current[k] ?? 0) === snapRev[k]) next.delete(k);
+        }
+        if (next.size === 0) clearBackup();
         return next;
       });
+      setLastSavedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      setRecoveredBackup(false);
       if (!quiet) {
         push(
           keys.length === 1
@@ -109,12 +203,30 @@ export default function AparEdit() {
       }
       return true;
     } catch (e) {
-      push(friendlyError(e), 'error');
+      if (!isAutosave) push(friendlyError(e), 'error');
       return false;
     } finally {
       setBusy(null);
     }
-  };
+  }, [id, isProxy, proxyNote, sectionMap, clearBackup, push, steps]);
+
+  // Debounced autosave (2.5s after last edit; never auto-overwrites recovered drafts)
+  useEffect(() => {
+    if (!canEdit || dirtySteps.size === 0 || busy !== null || recoveredBackup) return;
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current);
+    }
+    autosaveTimerRef.current = window.setTimeout(() => {
+      autosaveTimerRef.current = null;
+      void saveSteps(Array.from(dirtySteps), true, true);
+    }, AUTOSAVE_DELAY_MS);
+    return () => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+    };
+  }, [canEdit, dirtySteps, busy, recoveredBackup, saveSteps]);
 
   const handleSave = async (): Promise<boolean> => {
     if (!activeStep) return false;
@@ -196,6 +308,7 @@ export default function AparEdit() {
     setBusy('submit');
     try {
       await submitAparReport(id);
+      clearBackup();
       push('APAR submitted to your Reporting Officer (30-day marking window started).', 'success');
       navigate(`/apar/${id}`);
     } catch (e) {
@@ -214,7 +327,9 @@ export default function AparEdit() {
     );
   }
 
-  const canEdit = bundle.report.status === 'DRAFT' && (bundle.caller_role_on_report === 'EMPLOYEE' || bundle.caller_role_on_report === 'ADMIN');
+  const employeeName = typeof (sectionMap.part1?.name) === 'string' && sectionMap.part1.name.trim()
+    ? sectionMap.part1.name.trim()
+    : bundle.report.staff_id;
 
   const renderBlock = (block: AparSubBlock) => {
     if (block.kind === 'textarea') {
@@ -304,49 +419,89 @@ export default function AparEdit() {
             No entries added yet.
           </p>
         ) : (
-          <div className="overflow-x-auto border border-border rounded-lg">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-surface-hover text-left text-text-muted border-b border-border">
-                  {cols.map((c) => <th key={c.key} className="py-2 px-2.5 font-medium">{c.label}</th>)}
-                  {canEdit && <th className="py-2 px-2 w-10" aria-label="Remove row" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((r, ri) => (
-                  <tr key={ri}>
-                    {cols.map((c) => (
-                      <td key={c.key} className="p-1.5 align-top min-w-[120px]">
-                        <input
-                          type={c.type === 'date' ? 'date' : 'text'}
-                          disabled={!canEdit}
-                          placeholder={c.placeholder ?? c.label}
-                          value={r[c.key] ?? ''}
-                          onChange={(e) => {
-                            const next = rows.map((row, idx) => (idx === ri ? { ...row, [c.key]: e.target.value } : row));
-                            updateBlock(block.key, next);
-                          }}
-                          className={inputCls}
-                        />
-                      </td>
-                    ))}
+          <>
+            {/* Mobile / small screen stacked cards */}
+            <div className="md:hidden space-y-3">
+              {rows.map((r, ri) => (
+                <div key={ri} className="rounded-lg border border-border bg-surface-hover/50 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Entry {ri + 1}</span>
                     {canEdit && (
-                      <td className="p-1.5 align-middle text-center">
-                        <button
-                          type="button"
-                          aria-label="Delete row"
-                          className="p-1 rounded text-text-muted hover:text-danger hover:bg-surface-hover"
-                          onClick={() => updateBlock(block.key, rows.filter((_, idx) => idx !== ri))}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
+                      <button
+                        type="button"
+                        aria-label={`Delete row ${ri + 1}`}
+                        className="p-1 rounded text-text-muted hover:text-danger hover:bg-surface"
+                        onClick={() => updateBlock(block.key, rows.filter((_, idx) => idx !== ri))}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     )}
+                  </div>
+                  {cols.map((c) => (
+                    <label key={c.key} className="block text-xs text-text-muted space-y-1">
+                      <span>{c.label}</span>
+                      <input
+                        type={c.type === 'date' ? 'date' : 'text'}
+                        disabled={!canEdit}
+                        placeholder={c.placeholder ?? c.label}
+                        value={r[c.key] ?? ''}
+                        onChange={(e) => {
+                          const next = rows.map((row, idx) => (idx === ri ? { ...row, [c.key]: e.target.value } : row));
+                          updateBlock(block.key, next);
+                        }}
+                        className={inputCls}
+                      />
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto border border-border rounded-lg">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-surface-hover text-left text-text-muted border-b border-border">
+                    {cols.map((c) => <th key={c.key} className="py-2 px-2.5 font-medium">{c.label}</th>)}
+                    {canEdit && <th className="py-2 px-2 w-10" aria-label="Remove row" />}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map((r, ri) => (
+                    <tr key={ri}>
+                      {cols.map((c) => (
+                        <td key={c.key} className="p-1.5 align-top min-w-[120px]">
+                          <input
+                            type={c.type === 'date' ? 'date' : 'text'}
+                            disabled={!canEdit}
+                            placeholder={c.placeholder ?? c.label}
+                            value={r[c.key] ?? ''}
+                            onChange={(e) => {
+                              const next = rows.map((row, idx) => (idx === ri ? { ...row, [c.key]: e.target.value } : row));
+                              updateBlock(block.key, next);
+                            }}
+                            className={inputCls}
+                          />
+                        </td>
+                      ))}
+                      {canEdit && (
+                        <td className="p-1.5 align-middle text-center">
+                          <button
+                            type="button"
+                            aria-label="Delete row"
+                            className="p-1 rounded text-text-muted hover:text-danger hover:bg-surface-hover"
+                            onClick={() => updateBlock(block.key, rows.filter((_, idx) => idx !== ri))}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     );
@@ -364,7 +519,13 @@ export default function AparEdit() {
               {CADRE_LABEL[bundle.report.cadre_group]} — APAR Editor
             </h1>
             <AparStatusBadge status={bundle.report.status} />
-            {dirtySteps.size > 0 && <Badge variant="warning">Unsaved changes ({dirtySteps.size})</Badge>}
+            {busy === 'autosave' ? (
+              <Badge variant="neutral">Saving…</Badge>
+            ) : dirtySteps.size > 0 ? (
+              <Badge variant="warning">Unsaved changes ({dirtySteps.size})</Badge>
+            ) : lastSavedAt ? (
+              <Badge variant="success">Saved {lastSavedAt}</Badge>
+            ) : null}
           </div>
           <p className="text-xs text-text-muted font-mono">
             Staff ID: {bundle.report.staff_id} · Period: {bundle.report.period_from ?? '—'} to {bundle.report.period_to ?? '—'}
@@ -405,6 +566,41 @@ export default function AparEdit() {
         </div>
       </div>
 
+      {recoveredBackup && canEdit && (
+        <div className="rounded-xl border border-badge-warning-fg/30 bg-badge-warning-bg px-4 py-2.5 text-xs text-badge-warning-fg flex flex-wrap items-center justify-between gap-2">
+          <span>Recovered unsaved local draft changes from this browser. Save to sync them to the server.</span>
+          <button
+            type="button"
+            className="underline font-medium"
+            onClick={() => {
+              clearBackup();
+              setRecoveredBackup(false);
+              setDirtySteps(new Set());
+              setSectionMap(buildSectionMap(bundle));
+            }}
+          >
+            Discard local draft
+          </button>
+        </div>
+      )}
+
+      {isProxy && canEdit && (
+        <Card className="p-3.5 border-terracotta/30 bg-terracotta/5 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-text">
+            <UserCheck size={14} className="text-terracotta shrink-0" />
+            <span>Assisting {employeeName} — changes are logged under your account as proxy entry.</span>
+          </div>
+          <input
+            type="text"
+            aria-label="Proxy entry note (optional)"
+            placeholder="Optional note (e.g., Entered from signed Hindi paper form received by Estt.)"
+            value={proxyNote}
+            onChange={(e) => setProxyNote(e.target.value)}
+            className={inputCls}
+          />
+        </Card>
+      )}
+
       {!canEdit && (
         <div className="rounded-xl border border-border bg-surface-hover px-4 py-3 text-xs text-text-muted">
           This APAR is locked for editing (status: {bundle.report.status}).{' '}
@@ -412,8 +608,27 @@ export default function AparEdit() {
         </div>
       )}
 
+      {/* Mobile step selector */}
+      <div className="lg:hidden">
+        <label className="block text-xs text-text-muted space-y-1">
+          <span>Jump to section ({activeIdx + 1} of {steps.length})</span>
+          <select
+            aria-label="APAR section"
+            value={activeIdx}
+            onChange={(e) => void goToStep(Number(e.target.value))}
+            className={inputCls}
+          >
+            {steps.map((st, idx) => (
+              <option key={st.key} value={idx}>
+                {idx + 1}. {st.title}{dirtySteps.has(st.key) ? ' (unsaved)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-5 items-start">
-        <Card className="p-3 space-y-1">
+        <Card className="hidden lg:block p-3 space-y-1">
           {steps.map((st, idx) => {
             const hasContent = Object.keys(sectionMap[st.key] ?? {}).length > 0;
             const active = idx === activeIdx;
@@ -456,7 +671,7 @@ export default function AparEdit() {
           {showCodes && bundle.report.cadre_group === 'GROUP_III' && (
             <Card className="p-4 space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                Group III S&T Output Codes (1–28)
+                Group III S&amp;T Output Codes (1–28)
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-text-muted max-h-60 overflow-y-auto">
                 {GROUP3_OUTPUT_CODES.map((c) => (

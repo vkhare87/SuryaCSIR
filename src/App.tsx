@@ -281,7 +281,7 @@ function App() {
             <Route path="/pms/awp/register" element={<ProtectedRoute accessPath="/pms/awp/register"><AWPRegister /></ProtectedRoute>} />
             {/* Staff APAR (Group I–III) — specific routes first */}
             <Route path="/apar/admin" element={<ProtectedRoute accessPath="/apar/admin"><AparAdmin /></ProtectedRoute>} />
-            <Route path="/apar/:id/edit" element={<ProtectedRoute desktopOnly accessPath="/apar"><AparEdit /></ProtectedRoute>} />
+            <Route path="/apar/:id/edit" element={<ProtectedRoute accessPath="/apar"><AparEdit /></ProtectedRoute>} />
             <Route path="/apar/:id" element={<ProtectedRoute accessPath="/apar"><AparView /></ProtectedRoute>} />
             <Route path="/apar" element={<ProtectedRoute accessPath="/apar"><AparHub /></ProtectedRoute>} />
             <Route path="/db-wizard" element={<Navigate to="/data" replace />} />

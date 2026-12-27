@@ -80,6 +80,8 @@ export interface AparReport {
   final_grade_code: AparGradeCode | null;
   head_remarks: string | null;
   head_decided_at: string | null;
+  entered_on_behalf_by?: string | null;
+  entered_on_behalf_note?: string;
   created_at: string;
   updated_at: string;
 }

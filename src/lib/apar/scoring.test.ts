@@ -48,11 +48,20 @@ describe('APAR scoring & cadre utilities', () => {
     expect(poor.totalMarks100).toBe(26.25 + 9);
   });
 
-  it('detects cadre from staff Group strings and ignores Group IV', () => {
+  it('detects cadre from staff Group strings (Roman, Arabic, Gr./Grp) and ignores Group IV/4', () => {
     expect(detectCadreFromGroup('Group III(3)')).toBe('GROUP_III');
+    expect(detectCadreFromGroup('Group 3')).toBe('GROUP_III');
+    expect(detectCadreFromGroup('Gr. III')).toBe('GROUP_III');
+    expect(detectCadreFromGroup('Grp-3(2)')).toBe('GROUP_III');
     expect(detectCadreFromGroup('Group-II(2)')).toBe('GROUP_II');
+    expect(detectCadreFromGroup('Gr. II')).toBe('GROUP_II');
+    expect(detectCadreFromGroup('Group 2')).toBe('GROUP_II');
     expect(detectCadreFromGroup('Group I')).toBe('GROUP_I');
+    expect(detectCadreFromGroup('Grp-1')).toBe('GROUP_I');
+    expect(detectCadreFromGroup('Gr. 1(a)')).toBe('GROUP_I');
     expect(detectCadreFromGroup('Group IV')).toBeNull();
+    expect(detectCadreFromGroup('Group 4')).toBeNull();
+    expect(detectCadreFromGroup('Group 10')).toBeNull();
     expect(detectCadreFromGroup('')).toBeNull();
   });
 

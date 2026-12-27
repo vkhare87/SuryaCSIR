@@ -22,9 +22,18 @@ vi.mock('../../contexts/ToastContext', () => ({
   useToast: () => ({ push: pushMock }),
 }));
 
+vi.mock('../../lib/bd/crmApi', () => ({
+  fetchBdOrganizations: () => Promise.resolve([]),
+}));
+
+vi.mock('../../lib/bd/schemesApi', () => ({
+  fetchAllTechnologies: () => Promise.resolve([]),
+}));
+
 vi.mock('../../lib/bd/commercializationApi', () => ({
   fetchTechTransfersDetailed: () => Promise.resolve([]),
   fetchTransferMilestones: () => Promise.resolve([]),
+  createTechTransfer: vi.fn().mockResolvedValue('tt-1'),
   fetchRevenueDistributions: () => Promise.resolve([
     {
       id: 'dist-1',

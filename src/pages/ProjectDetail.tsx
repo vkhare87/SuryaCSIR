@@ -1,4 +1,4 @@
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { Card, Badge, StatCard } from '../components/ui/Cards';
 import { InsightsStrip } from '../components/viz/InsightsStrip';
@@ -57,8 +57,25 @@ export default function ProjectDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [file, setFile] = useState<ProjectFile | null>(null);
   const [fileError, setFileError] = useState('');
+  const [searchParams] = useSearchParams();
+  const subParam = searchParams.get('sub');
+  const [monitorSub, setMonitorSub] = useState<'reviews' | 'gates' | 'risks' | 'reports'>(() =>
+    subParam === 'gates' || subParam === 'risks' || subParam === 'reports' ? subParam : 'reviews',
+  );
+  const [fundsSub, setFundsSub] = useState<'ledger' | 'commitments' | 'packs'>(() =>
+    subParam === 'commitments' || subParam === 'packs' ? subParam : 'ledger',
+  );
+  const [planSub, setPlanSub] = useState<'milestones' | 'wbs'>(() =>
+    subParam === 'wbs' ? subParam : 'milestones',
+  );
   const fileReqRef = useRef(0);
   const activeIdRef = useRef(id);
+
+  useEffect(() => {
+    setMonitorSub(subParam === 'gates' || subParam === 'risks' || subParam === 'reports' ? subParam : 'reviews');
+    setFundsSub(subParam === 'commitments' || subParam === 'packs' ? subParam : 'ledger');
+    setPlanSub(subParam === 'wbs' ? subParam : 'milestones');
+  }, [id, subParam]);
 
   const project = projects.find(p => p.ProjectID === id);
   const userId = user?.id ?? null;
@@ -457,6 +474,14 @@ export default function ProjectDetail() {
       </Button>
     </div>
   ) : null;
+  const subPillCls = (active: boolean) =>
+    `px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+      active
+        ? 'border-terracotta bg-terracotta/10 text-terracotta'
+        : 'border-border bg-surface text-text-muted hover:text-text hover:bg-surface-hover'
+    }`;
+  const effectiveMonitorSub = monitorSub === 'gates' && project.track !== 'HQ' ? 'reviews' : monitorSub;
+  const effectiveFundsSub = fundsSub === 'packs' && !(project.track === 'HQ' && (isOffice || isParty)) ? 'ledger' : fundsSub;
   const tabFallback = <Skeleton className="h-32 w-full" />;
   const tabs: DossierTab[] = [
     { key: 'overview', label: 'Overview', content: overview },
@@ -475,55 +500,112 @@ export default function ProjectDetail() {
     {
       key: 'monitoring',
       label: `Monitoring${file && file.slots.some(s => s.status === 'PENDING' && s.dueDate < today) ? ' •' : ''}`,
-      content: <Suspense fallback={tabFallback}>
-        {fileAlert}
-        {file && (
-          <MonitoringPanel project={project} file={file} isOffice={isOffice} isParty={isParty}
-            canCall={!isParty && partyStatusKnown && hasPermission(['Director', 'PME', 'MasterAdmin'])}
-            onChanged={onFileChanged} />
-        )}
-        {project.track === 'HQ' && <StageGatePanel project={project} canRecord={isOffice || isParty} onChanged={onFileChanged} />}
-        <RisksPanel projectId={project.ProjectID} canEdit={isParty || isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])} />
-        <WorkReportsPanel
-          projectId={project.ProjectID}
-          canReview={isPi || isOffice || hasPermission(['Director', 'HOD', 'DivisionHead'])}
-        />
-      </Suspense>,
+      content: (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Monitoring sections">
+            <button type="button" role="tab" aria-selected={effectiveMonitorSub === 'reviews'} onClick={() => setMonitorSub('reviews')} className={subPillCls(effectiveMonitorSub === 'reviews')}>
+              Reviews &amp; Slots
+            </button>
+            {project.track === 'HQ' && (
+              <button type="button" role="tab" aria-selected={effectiveMonitorSub === 'gates'} onClick={() => setMonitorSub('gates')} className={subPillCls(effectiveMonitorSub === 'gates')}>
+                Stage Gates
+              </button>
+            )}
+            <button type="button" role="tab" aria-selected={effectiveMonitorSub === 'risks'} onClick={() => setMonitorSub('risks')} className={subPillCls(effectiveMonitorSub === 'risks')}>
+              Risks &amp; Issues
+            </button>
+            <button type="button" role="tab" aria-selected={effectiveMonitorSub === 'reports'} onClick={() => setMonitorSub('reports')} className={subPillCls(effectiveMonitorSub === 'reports')}>
+              Work Reports
+            </button>
+          </div>
+          <Suspense fallback={tabFallback}>
+            {fileAlert}
+            {effectiveMonitorSub === 'reviews' && file && (
+              <MonitoringPanel project={project} file={file} isOffice={isOffice} isParty={isParty}
+                canCall={!isParty && partyStatusKnown && hasPermission(['Director', 'PME', 'MasterAdmin'])}
+                onChanged={onFileChanged} />
+            )}
+            {effectiveMonitorSub === 'gates' && project.track === 'HQ' && (
+              <StageGatePanel project={project} canRecord={isOffice || isParty} onChanged={onFileChanged} />
+            )}
+            {effectiveMonitorSub === 'risks' && (
+              <RisksPanel projectId={project.ProjectID} canEdit={isParty || isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])} />
+            )}
+            {effectiveMonitorSub === 'reports' && (
+              <WorkReportsPanel
+                projectId={project.ProjectID}
+                canReview={isPi || isOffice || hasPermission(['Director', 'HOD', 'DivisionHead'])}
+              />
+            )}
+          </Suspense>
+        </div>
+      ),
     },
     {
       key: 'funds', label: 'Funds',
-      content: <Suspense fallback={tabFallback}>
-        {fileAlert}
-        {isOffice && needsLegacyCompletion(project) && <LegacyPanel project={project} onChanged={onFileChanged} />}
-        {file && <FundsPanel project={project} file={file} isOffice={isOffice} onChanged={onFileChanged} />}
-        {file && (
-          <CommitmentsUcPanel
-            project={project}
-            file={file}
-            canCreateCommitment={isPi || isOffice || hasPermission(['FinanceAdmin', 'MasterAdmin'])}
-          />
-        )}
-        {file && project.track === 'HQ' && (isOffice || isParty) && <PacksPanel project={project} file={file} />}
-      </Suspense>,
+      content: (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Funds sections">
+            <button type="button" role="tab" aria-selected={effectiveFundsSub === 'ledger'} onClick={() => setFundsSub('ledger')} className={subPillCls(effectiveFundsSub === 'ledger')}>
+              Ledger &amp; Receipts
+            </button>
+            <button type="button" role="tab" aria-selected={effectiveFundsSub === 'commitments'} onClick={() => setFundsSub('commitments')} className={subPillCls(effectiveFundsSub === 'commitments')}>
+              Commitments &amp; UC/SE
+            </button>
+            {project.track === 'HQ' && (isOffice || isParty) && (
+              <button type="button" role="tab" aria-selected={effectiveFundsSub === 'packs'} onClick={() => setFundsSub('packs')} className={subPillCls(effectiveFundsSub === 'packs')}>
+                HQ Paper Packs
+              </button>
+            )}
+          </div>
+          <Suspense fallback={tabFallback}>
+            {fileAlert}
+            {effectiveFundsSub === 'ledger' && isOffice && needsLegacyCompletion(project) && <LegacyPanel project={project} onChanged={onFileChanged} />}
+            {effectiveFundsSub === 'ledger' && file && <FundsPanel project={project} file={file} isOffice={isOffice} onChanged={onFileChanged} />}
+            {effectiveFundsSub === 'commitments' && file && (
+              <CommitmentsUcPanel
+                project={project}
+                file={file}
+                canCreateCommitment={isPi || isOffice || hasPermission(['FinanceAdmin', 'MasterAdmin'])}
+              />
+            )}
+            {effectiveFundsSub === 'packs' && file && project.track === 'HQ' && (isOffice || isParty) && <PacksPanel project={project} file={file} />}
+          </Suspense>
+        </div>
+      ),
     },
     {
       key: 'milestones',
       label: `Plan & Tasks${file && file.milestones.length > 0 ? ` (${file.milestones.length})` : ''}`,
-      content: <Suspense fallback={tabFallback}>
-        {fileAlert}
-        {file && (
-          <MilestonesPanel project={project} startDate={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
-            milestones={file.milestones} isOffice={isOffice} isParty={isParty} onChanged={onFileChanged} />
-        )}
-        <ExecutionWorkbenchPanel
-          projectId={project.ProjectID}
-          projectStart={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
-          projectEnd={/^\d{4}-\d{2}-\d{2}$/.test(project.CompletioDate) ? project.CompletioDate : null}
-          milestones={file?.milestones ?? []}
-          canEdit={isParty || isOffice || hasPermission(['BD', 'MasterAdmin'])}
-          canAcceptDeliverables={isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])}
-        />
-      </Suspense>,
+      content: (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Plan sections">
+            <button type="button" role="tab" aria-selected={planSub === 'milestones'} onClick={() => setPlanSub('milestones')} className={subPillCls(planSub === 'milestones')}>
+              Milestones
+            </button>
+            <button type="button" role="tab" aria-selected={planSub === 'wbs'} onClick={() => setPlanSub('wbs')} className={subPillCls(planSub === 'wbs')}>
+              WBS, Tasks &amp; Deliverables
+            </button>
+          </div>
+          <Suspense fallback={tabFallback}>
+            {fileAlert}
+            {planSub === 'milestones' && file && (
+              <MilestonesPanel project={project} startDate={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
+                milestones={file.milestones} isOffice={isOffice} isParty={isParty} onChanged={onFileChanged} />
+            )}
+            {planSub === 'wbs' && (
+              <ExecutionWorkbenchPanel
+                projectId={project.ProjectID}
+                projectStart={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
+                projectEnd={/^\d{4}-\d{2}-\d{2}$/.test(project.CompletioDate) ? project.CompletioDate : null}
+                milestones={file?.milestones ?? []}
+                canEdit={isParty || isOffice || hasPermission(['BD', 'MasterAdmin'])}
+                canAcceptDeliverables={isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])}
+              />
+            )}
+          </Suspense>
+        </div>
+      ),
     },
     {
       key: 'changes',

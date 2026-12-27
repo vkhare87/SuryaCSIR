@@ -318,6 +318,46 @@ export async function fetchTechTransfersDetailed(): Promise<BdTransferDetailed[]
   }));
 }
 
+export async function createTechTransfer(input: {
+  technology_title: string;
+  licensee: string;
+  licensee_type: string;
+  agreement_type: string;
+  agreement_date?: string | null;
+  value_lakhs?: number | null;
+  status?: string;
+  division_code?: string | null;
+  organization_id?: string | null;
+  technology_id?: string | null;
+  exclusivity?: BdExclusivity;
+  territory?: string;
+  royalty_pct?: number | null;
+  license_term_years?: number | null;
+}): Promise<string> {
+  const { data, error } = await sb()
+    .from('tech_transfers')
+    .insert({
+      technology_title: input.technology_title.trim(),
+      licensee: input.licensee.trim(),
+      licensee_type: input.licensee_type,
+      agreement_type: input.agreement_type,
+      agreement_date: input.agreement_date || null,
+      value_lakhs: input.value_lakhs ?? null,
+      status: input.status ?? 'Signed',
+      division_code: input.division_code || null,
+      organization_id: input.organization_id || null,
+      technology_id: input.technology_id || null,
+      exclusivity: input.exclusivity ?? 'NON_EXCLUSIVE',
+      territory: (input.territory ?? 'India').trim() || 'India',
+      royalty_pct: input.royalty_pct ?? null,
+      license_term_years: input.license_term_years ?? null,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return String((data as { id: string }).id);
+}
+
 export async function updateTransferTerms(input: {
   transfer_id: string;
   technology_id?: string | null;

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, Cpu, Handshake, ShieldCheck, TrendingUp } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { useRules } from '../../contexts/RulesContext';
@@ -84,12 +84,13 @@ export default function BDWorkspace() {
             Client CRM, deal pipeline, MoUs, technology catalog, consultancy/testing cost sheets, revenue sharing, IP prosecution, and CSIR scheme codes.
           </p>
         </div>
-        <Link
-          to="/partnerships"
+        <button
+          type="button"
+          onClick={() => setTab('revenue')}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface text-sm font-medium text-text hover:bg-surface-hover"
         >
-          <Handshake size={14} /> Manage Tech Transfers
-        </Link>
+          <Handshake size={14} /> Licensing &amp; Transfers
+        </button>
       </div>
 
       <div className="border-b border-border flex flex-wrap gap-5" role="tablist" aria-label="BD Hub sections">

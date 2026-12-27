@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, FilePlus2, RefreshCw, Search, Send, Settings2, Users } from 'lucide-react';
+import { CheckCheck, Download, FilePlus2, RefreshCw, Search, Send, Settings2, Users } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Badge, Card, StatCard } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { StaffMultiPicker, StaffSinglePicker } from '../../components/ui/StaffPicker';
 import { AparSlaPill, AparStatusBadge } from '../../components/apar/AparStatusBadge';
 import {
+  bulkCommunicateAparReports,
+  bulkFinalizeExpiredAparReports,
   bulkInitAparMappings,
+  bulkInitiateAparReports,
   createOrGetAparReport,
   fetchAparCycles,
   fetchAparMappings,
@@ -38,7 +42,7 @@ export default function AparAdmin() {
 
   const [editing, setEditing] = useState<AparOfficerMapping | null>(null);
   const [editCadre, setEditCadre] = useState<AparCadreGroup>('GROUP_III');
-  const [editRos, setEditRos] = useState('');
+  const [editRos, setEditRos] = useState<string[]>([]);
   const [editRevo, setEditRevo] = useState('');
   const [editNotes, setEditNotes] = useState('');
 
@@ -110,6 +114,16 @@ export default function AparAdmin() {
     finalized: reports.filter((r) => r.status === 'FINALIZED').length,
   }), [mappings, reports]);
 
+  const bulkCounts = useMemo(() => ({
+    toInitiate: mappings.filter((m) => !reportByStaff.has(m.staff_id)).length,
+    toCommunicate: reports.filter((r) => r.status === 'REVIEWED_PENDING_DISCLOSURE').length,
+    expiredWindow: reports.filter((r) => (
+      r.status === 'COMMUNICATED'
+      && !!r.representation_due_at
+      && Date.parse(r.representation_due_at) <= Date.now()
+    )).length,
+  }), [mappings, reportByStaff, reports]);
+
   const handleBulkInit = async () => {
     if (!cycleId) return;
     setBusy(true);
@@ -124,17 +138,61 @@ export default function AparAdmin() {
     }
   };
 
+  const handleBulkInitiateDrafts = async () => {
+    if (!cycleId || bulkCounts.toInitiate === 0) return;
+    if (!window.confirm(`Initiate ${bulkCounts.toInitiate} DRAFT APAR(s) for mapped staff in this cycle?`)) return;
+    setBusy(true);
+    try {
+      const count = await bulkInitiateAparReports(cycleId);
+      push(`Initiated ${count} DRAFT APAR(s).`, 'success');
+      await loadCycleData(cycleId);
+    } catch (e) {
+      push(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkCommunicate = async () => {
+    if (!cycleId || bulkCounts.toCommunicate === 0) return;
+    if (!window.confirm(`Communicate ${bulkCounts.toCommunicate} reviewed APAR(s) to employees and start their 4-week window?`)) return;
+    setBusy(true);
+    try {
+      const count = await bulkCommunicateAparReports(cycleId);
+      push(`Communicated ${count} APAR(s) to employees.`, 'success');
+      await loadCycleData(cycleId);
+    } catch (e) {
+      push(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkFinalizeExpired = async () => {
+    if (!cycleId || bulkCounts.expiredWindow === 0) return;
+    if (!window.confirm(`Finalize ${bulkCounts.expiredWindow} communicated APAR(s) whose 4-week representation window has expired?`)) return;
+    setBusy(true);
+    try {
+      const count = await bulkFinalizeExpiredAparReports(cycleId);
+      push(`Finalized ${count} expired-window APAR(s).`, 'success');
+      await loadCycleData(cycleId);
+    } catch (e) {
+      push(friendlyError(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openEditor = (m: AparOfficerMapping) => {
     setEditing(m);
     setEditCadre(m.cadre_group);
-    setEditRos((m.reporting_officers ?? []).map((r) => r.ro_staff_id).join(', '));
+    setEditRos((m.reporting_officers ?? []).map((r) => r.ro_staff_id));
     setEditRevo(m.reviewing_officer_staff_id ?? '');
     setEditNotes(m.notes ?? '');
   };
 
   const handleSaveMapping = async () => {
     if (!editing || !cycleId) return;
-    const roList = editRos.split(',').map((s) => s.trim()).filter(Boolean);
     setBusy(true);
     try {
       await saveAparMapping({
@@ -142,7 +200,7 @@ export default function AparAdmin() {
         staff_id: editing.staff_id,
         cadre_group: editCadre,
         revo_staff_id: editRevo.trim() || null,
-        ro_staff_ids: roList,
+        ro_staff_ids: editRos,
         notes: editNotes.trim(),
       });
       push('Officer mapping saved.', 'success');
@@ -190,14 +248,15 @@ export default function AparAdmin() {
     const lines = filtered.map((m) => {
       const s = staffById.get(m.staff_id);
       const r = reportByStaff.get(m.staff_id);
-      const ros = (m.reporting_officers ?? []).map((x) => x.ro_staff_id).join(';');
+      const ros = (m.reporting_officers ?? []).map((x) => staffById.get(x.ro_staff_id)?.Name ?? x.ro_staff_id).join(';');
+      const revo = m.reviewing_officer_staff_id ? (staffById.get(m.reviewing_officer_staff_id)?.Name ?? m.reviewing_officer_staff_id) : '';
       return [
         m.staff_id,
         s?.Name ?? '',
         s?.Division ?? '',
         m.cadre_group,
         ros,
-        m.reviewing_officer_staff_id ?? '',
+        revo,
         r?.status ?? 'NOT_STARTED',
         r?.ro_due_at?.slice(0, 10) ?? '',
         r?.final_total_100 ?? '',
@@ -212,6 +271,17 @@ export default function AparAdmin() {
     URL.revokeObjectURL(url);
   };
 
+  const renderOfficer = (id: string | null | undefined) => {
+    if (!id) return <span className="text-text-muted">—</span>;
+    const member = staffById.get(id);
+    return (
+      <div>
+        <span className="text-text block leading-tight">{member?.Name ?? id}</span>
+        {member?.Name && <span className="text-[10px] font-mono text-text-muted">{id}</span>}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-5 pb-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -221,7 +291,7 @@ export default function AparAdmin() {
             HR APAR Register (Group I – III)
           </h1>
           <p className="text-sm text-text-muted mt-1">
-            Manage Reporting Officer(s) & Reviewing Officer mappings, verify Part I, track 30-day windows, and trigger manual forwards.
+            Manage Reporting Officer(s) &amp; Reviewing Officer mappings, run bulk actions, verify Part I, and trigger manual forwards.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -237,7 +307,7 @@ export default function AparAdmin() {
           </select>
           <Button variant="secondary" size="sm" disabled={busy || !cycleId} onClick={() => void handleBulkInit()}>
             <RefreshCw size={14} className="mr-1.5" />
-            Auto-Populate Mappings from Staff Directory
+            Auto-Populate Mappings
           </Button>
           <Button variant="secondary" size="sm" disabled={filtered.length === 0} onClick={handleExportCsv}>
             <Download size={14} className="mr-1.5" />
@@ -252,6 +322,40 @@ export default function AparAdmin() {
         <StatCard title="Overdue RO (>30d)" value={stats.overdueRo} valueColor={stats.overdueRo > 0 ? 'text-danger' : 'text-text'} />
         <StatCard title="Finalized" value={stats.finalized} />
       </div>
+
+      {/* Bulk HR actions bar */}
+      <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">Bulk Cycle Actions</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || !cycleId || bulkCounts.toInitiate === 0}
+            onClick={() => void handleBulkInitiateDrafts()}
+          >
+            <FilePlus2 size={14} className="mr-1.5" />
+            Initiate All Drafts ({bulkCounts.toInitiate})
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || !cycleId || bulkCounts.toCommunicate === 0}
+            onClick={() => void handleBulkCommunicate()}
+          >
+            <Send size={14} className="mr-1.5" />
+            Communicate Ready ({bulkCounts.toCommunicate})
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || !cycleId || bulkCounts.expiredWindow === 0}
+            onClick={() => void handleBulkFinalizeExpired()}
+          >
+            <CheckCheck size={14} className="mr-1.5" />
+            Finalize Expired Window ({bulkCounts.expiredWindow})
+          </Button>
+        </div>
+      </Card>
 
       <Card className="p-4 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -281,7 +385,7 @@ export default function AparAdmin() {
           <Skeleton className="h-48 w-full" />
         ) : filtered.length === 0 ? (
           <p className="text-sm text-text-muted py-10 text-center">
-            No mappings found for this cycle. Click &ldquo;Auto-Populate Mappings from Staff Directory&rdquo; to seed Group I–III staff.
+            No mappings found for this cycle. Click &ldquo;Auto-Populate Mappings&rdquo; to seed Group I–III staff.
           </p>
         ) : (
           <div className="overflow-x-auto border border-border rounded-xl">
@@ -292,7 +396,7 @@ export default function AparAdmin() {
                   <th className="py-2.5 px-3">Cadre</th>
                   <th className="py-2.5 px-3">RO(s)</th>
                   <th className="py-2.5 px-3">RevO</th>
-                  <th className="py-2.5 px-3">Status & SLA</th>
+                  <th className="py-2.5 px-3">Status &amp; SLA</th>
                   <th className="py-2.5 px-3">Score</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
@@ -301,6 +405,7 @@ export default function AparAdmin() {
                 {filtered.map((m) => {
                   const s = staffById.get(m.staff_id);
                   const r = reportByStaff.get(m.staff_id);
+                  const ros = m.reporting_officers ?? [];
                   return (
                     <tr key={m.id} className="hover:bg-surface-hover">
                       <td className="py-2.5 px-3">
@@ -310,11 +415,19 @@ export default function AparAdmin() {
                       <td className="py-2.5 px-3">
                         <Badge variant="neutral">{CADRE_LABEL[m.cadre_group].split(' ')[0]} {CADRE_LABEL[m.cadre_group].split(' ')[1]}</Badge>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-text-muted">
-                        {(m.reporting_officers ?? []).map((ro) => ro.ro_staff_id).join(', ') || '—'}
+                      <td className="py-2.5 px-3">
+                        {ros.length === 0 ? (
+                          <span className="text-text-muted">—</span>
+                        ) : (
+                          <div className="space-y-1">
+                            {ros.map((ro) => (
+                              <div key={ro.ro_staff_id}>{renderOfficer(ro.ro_staff_id)}</div>
+                            ))}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-text-muted">
-                        {m.reviewing_officer_staff_id ?? '—'}
+                      <td className="py-2.5 px-3">
+                        {renderOfficer(m.reviewing_officer_staff_id)}
                       </td>
                       <td className="py-2.5 px-3 space-y-1">
                         {r ? (
@@ -363,9 +476,10 @@ export default function AparAdmin() {
 
       {editing && (
         <div className="fixed inset-0 z-50 bg-near-black/50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-lg p-5 space-y-4">
+          <Card className="w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-base font-serif font-medium text-text">
-              Edit Officer Mapping — {editing.staff_id}
+              Edit Officer Mapping — {staffById.get(editing.staff_id)?.Name ?? editing.staff_id}
+              <span className="ml-2 text-xs font-mono text-text-muted">{editing.staff_id}</span>
             </h2>
             <label className="block text-xs text-text-muted space-y-1">
               <span>Cadre Group</span>
@@ -375,14 +489,26 @@ export default function AparAdmin() {
                 <option value="GROUP_I">Group I (Support Staff)</option>
               </select>
             </label>
-            <label className="block text-xs text-text-muted space-y-1">
-              <span>Reporting Officer Staff ID(s) — comma-separated for multiple ROs (Note 2)</span>
-              <input value={editRos} onChange={(e) => setEditRos(e.target.value)} placeholder="e.g. EMP001, EMP002" className={inputCls} />
-            </label>
-            <label className="block text-xs text-text-muted space-y-1">
-              <span>Reviewing Officer Staff ID</span>
-              <input value={editRevo} onChange={(e) => setEditRevo(e.target.value)} placeholder="e.g. EMP010" className={inputCls} />
-            </label>
+            <div className="text-xs text-text-muted space-y-1.5">
+              <span>Reporting Officer(s) — select one or more (Note 2)</span>
+              <StaffMultiPicker
+                values={editRos}
+                onChange={setEditRos}
+                excludeIds={[editing.staff_id, ...(editRevo ? [editRevo] : [])]}
+                placeholder="Search RO by name, ID, or division…"
+                ariaLabel="Search Reporting Officer"
+              />
+            </div>
+            <div className="text-xs text-text-muted space-y-1.5">
+              <span>Reviewing Officer</span>
+              <StaffSinglePicker
+                value={editRevo}
+                onChange={setEditRevo}
+                excludeIds={[editing.staff_id, ...editRos]}
+                placeholder="Search RevO by name, ID, or division…"
+                ariaLabel="Search Reviewing Officer"
+              />
+            </div>
             <label className="block text-xs text-text-muted space-y-1">
               <span>Notes</span>
               <textarea rows={2} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className={inputCls} />
@@ -399,7 +525,7 @@ export default function AparAdmin() {
         <div className="fixed inset-0 z-50 bg-near-black/50 flex items-center justify-center p-4">
           <Card className="w-full max-w-md p-5 space-y-4">
             <h2 className="text-base font-serif font-medium text-text">
-              Manual Forward to Reviewing Officer — {forwarding.staff_id}
+              Manual Forward to Reviewing Officer — {staffById.get(forwarding.staff_id)?.Name ?? forwarding.staff_id}
             </h2>
             <p className="text-xs text-text-muted">
               No automatic escalation is enabled. Provide a justification (minimum 10 characters) to manually forward this APAR to the Reviewing Officer.

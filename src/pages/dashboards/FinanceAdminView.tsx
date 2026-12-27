@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Briefcase, ChevronRight, IndianRupee, TrendingUp } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
@@ -9,6 +9,7 @@ import { formatMetric } from '../../lib/metrics/api';
 import { parseCost } from '../../utils/parseCost';
 import { isActiveProject, projectStatusLabel } from '../../lib/projects/stage';
 import { fetchBdEcfSummary, type BdEcfSummary } from '../../lib/bd/commercializationApi';
+import { UcSeQueueCard } from '../../components/projects/UcSeQueueCard';
 
 // Utilization outlier thresholds — low burn suggests underspend risk,
 // near-100%+ suggests overrun risk. Both worth a finance officer's attention.
@@ -18,6 +19,10 @@ const HIGH_UTILIZATION_PCT = 95;
 export function FinanceAdminView() {
   const { projects } = useData();
   const [ecf, setEcf] = useState<BdEcfSummary | null>(null);
+
+  const refreshEcf = useCallback(() => {
+    fetchBdEcfSummary().then(setEcf, () => {});
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +57,7 @@ export function FinanceAdminView() {
       count: ecf?.pending_uc_finance ?? 0,
       label: 'UC/SE awaiting Finance verification',
       detail: 'Verify GFR 12A/12C & Statement of Expenditure before Director signature',
-      to: '/projects',
+      to: '#uc-se-queue',
     },
     {
       key: 'rev-approvals',
@@ -159,20 +164,39 @@ export function FinanceAdminView() {
         <ul className="divide-y divide-border">
           {queues.map((item) => (
             <li key={item.key}>
-              <Link to={item.to} className="flex items-center gap-4 px-6 py-4 hover:bg-surface-hover transition-colors">
-                <span className="w-10 text-right text-2xl font-[500] font-serif text-text tabular-nums">
-                  {item.count}
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-medium text-text">{item.label}</span>
-                  <span className="block text-xs text-text-muted">{item.detail}</span>
-                </span>
-                <ChevronRight size={16} className="text-text-muted shrink-0" />
-              </Link>
+              {item.to.startsWith('#') ? (
+                <button
+                  type="button"
+                  onClick={() => document.getElementById(item.to.slice(1))?.scrollIntoView({ behavior: 'smooth' })}
+                  className="w-full text-left flex items-center gap-4 px-6 py-4 hover:bg-surface-hover transition-colors"
+                >
+                  <span className="w-10 text-right text-2xl font-[500] font-serif text-text tabular-nums">
+                    {item.count}
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-text">{item.label}</span>
+                    <span className="block text-xs text-text-muted">{item.detail}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-text-muted shrink-0" />
+                </button>
+              ) : (
+                <Link to={item.to} className="flex items-center gap-4 px-6 py-4 hover:bg-surface-hover transition-colors">
+                  <span className="w-10 text-right text-2xl font-[500] font-serif text-text tabular-nums">
+                    {item.count}
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-text">{item.label}</span>
+                    <span className="block text-xs text-text-muted">{item.detail}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-text-muted shrink-0" />
+                </Link>
+              )}
             </li>
           ))}
         </ul>
       </Card>
+
+      <UcSeQueueCard id="uc-se-queue" onChanged={refreshEcf} />
 
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center gap-2">

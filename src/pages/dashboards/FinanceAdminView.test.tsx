@@ -37,6 +37,22 @@ vi.mock('../../contexts/DataContext', () => ({
   }),
 }));
 
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u-fin', activeRole: 'FinanceAdmin' },
+    hasPermission: (roles: string[]) => roles.includes('FinanceAdmin'),
+  }),
+}));
+
+vi.mock('../../contexts/ToastContext', () => ({
+  useToast: () => ({ push: vi.fn() }),
+}));
+
+vi.mock('../../lib/projects/workbenchApi', () => ({
+  fetchAllUcSe: () => Promise.resolve([]),
+  advanceProjectUcSe: vi.fn(),
+}));
+
 vi.mock('../../lib/bd/commercializationApi', () => ({
   fetchBdEcfSummary: () => Promise.resolve({
     fiscal_year: '2026-27',

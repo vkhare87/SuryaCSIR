@@ -149,9 +149,9 @@ export function daysRemaining(isoDate: string | null | undefined, nowMs = Date.n
 
 export function detectCadreFromGroup(group: string | null | undefined): AparCadreGroup | null {
   const g = (group ?? '').trim();
-  if (/group[- ]*iii(\b|\(|$)|^iii(\b|\()/i.test(g)) return 'GROUP_III';
-  if (/group[- ]*ii(\b|\(|$)|^ii(\b|\()/i.test(g)) return 'GROUP_II';
-  if (/group[- ]*i(\b|\(|$)|^i(\b|\()/i.test(g)) return 'GROUP_I';
+  if (/(?:group|grp\.?|gr\.?)[- ]*(?:iii|3)(\b|\(|$)|^(?:iii|3)(\b|\()/i.test(g)) return 'GROUP_III';
+  if (/(?:group|grp\.?|gr\.?)[- ]*(?:ii|2)(\b|\(|$)|^(?:ii|2)(\b|\()/i.test(g)) return 'GROUP_II';
+  if (/(?:group|grp\.?|gr\.?)[- ]*(?:i|1)(\b|\(|$)|^(?:i|1)(\b|\()/i.test(g)) return 'GROUP_I';
   return null;
 }
 

@@ -11,6 +11,7 @@ import { PlatformHealth } from '../../components/admin/PlatformHealth';
 import { PlatformAuditLog } from '../../components/admin/PlatformAuditLog';
 import { PlatformAiSettings } from '../../components/admin/PlatformAiSettings';
 import { PlatformIntegrations } from '../../components/admin/PlatformIntegrations';
+import { GoLiveReadinessCard } from '../../components/admin/GoLiveReadinessCard';
 import { MfaEnrollmentCard } from '../../components/auth/MfaEnrollmentCard';
 import { ALL_NAV_ITEMS } from '../../constants/navigation';
 import { refreshAnalyticsViews } from '../../lib/analytics/snapshotsApi';
@@ -74,6 +75,7 @@ export default function ControlPlane() {
       <Tabs defaultValue="settings">
         <TabsList>
           <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="readiness">Readiness</TabsTrigger>
           <TabsTrigger value="ai">AI models</TabsTrigger>
           <TabsTrigger value="health">Health</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
@@ -96,6 +98,7 @@ export default function ControlPlane() {
           </div>
           <MfaEnrollmentCard showPolicyControl />
         </TabsContent>
+        <TabsContent value="readiness" className="pt-6"><GoLiveReadinessCard /></TabsContent>
         <TabsContent value="ai" className="pt-6"><PlatformAiSettings /></TabsContent>
         <TabsContent value="health" className="pt-6"><PlatformHealth /></TabsContent>
         <TabsContent value="integrations" className="pt-6"><PlatformIntegrations /></TabsContent>
