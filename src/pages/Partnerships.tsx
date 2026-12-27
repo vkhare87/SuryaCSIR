@@ -12,7 +12,7 @@ import type { MoU, TechTransfer } from '../types';
 const WRITE_ROLES = ['BD', 'PME', 'MasterAdmin'] as const;
 
 const MOU_STATUS_VARIANT: Record<MoU['status'], 'success' | 'warning' | 'danger' | 'neutral'> = {
-  Active: 'success', 'Under Renewal': 'warning', Expired: 'danger', Terminated: 'neutral',
+  Draft: 'neutral', Active: 'success', 'Under Renewal': 'warning', Expired: 'danger', Terminated: 'neutral',
 };
 
 const TT_STATUS_VARIANT: Record<TechTransfer['status'], 'success' | 'warning' | 'danger' | 'neutral'> = {
