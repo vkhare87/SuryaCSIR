@@ -25,6 +25,7 @@ import { APAR_SPECS } from '../../lib/apar/specs';
 import { BEHAVIORAL_ATTRIBUTES, CADRE_LABEL, GRADE_LABEL, SEVEN_POINT_SCALE } from '../../lib/apar/scoring';
 import { downloadAparPdf } from '../../lib/apar/downloadPdf';
 import { friendlyError } from '../../lib/errors';
+import { formatDate } from '../../utils/dateUtils';
 import type { AparGradeCode, AparReportBundle } from '../../types/apar';
 
 const inputCls = 'w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-focus-blue';
@@ -101,6 +102,9 @@ export default function AparView() {
   };
 
   const isEmployee = caller_role_on_report === 'EMPLOYEE' || report.employee_user_id === user?.id;
+  // The database refuses an earlier finalize by HR (apar_finalize).
+  const objectUntil = report.representation_due_at ? new Date(report.representation_due_at) : null;
+  const windowOver = objectUntil !== null && objectUntil <= new Date();
   const isDisclosed = ['COMMUNICATED', 'REPRESENTATION_FILED', 'FINALIZED'].includes(report.status);
   const showScoreCards = caller_role_on_report !== 'EMPLOYEE' || isDisclosed;
 
@@ -393,7 +397,12 @@ export default function AparView() {
                 Communicate to Employee
               </Button>
             )}
-            {report.status === 'COMMUNICATED' && (
+            {report.status === 'COMMUNICATED' && !windowOver && (
+              <p className="text-sm text-text-muted">
+                The employee can object until {formatDate(objectUntil)}. You can finalize after that.
+              </p>
+            )}
+            {report.status === 'COMMUNICATED' && windowOver && (
               <Button
                 variant="secondary"
                 size="sm"

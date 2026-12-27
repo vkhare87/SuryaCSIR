@@ -234,6 +234,19 @@ describe('faults found on 2026-12-27', () => {
       await db.query(`UPDATE apar_reports SET status = 'FINALIZED' WHERE id = $1`, [apar.g2]);
     }
   });
+  it('HR and the Director wait until the time to object is over, the employee does not', async () => {
+    const back = (due: string) => db.query(`UPDATE apar_reports SET status = 'COMMUNICATED', representation_due_at = ${due} WHERE id = $1`, [apar.g2]);
+    const close = (who: Who) => driver.rpc(who, 'apar_finalize', { p_report_id: apar.g2 });
+    const status = async () => (await db.query<Row>(`SELECT status FROM apar_reports WHERE id = $1`, [apar.g2])).rows[0].status;
+    await back(`now() + interval '1 day'`);
+    await expect(close('hr')).rejects.toThrow(/can object until/);
+    await expect(close('dir')).rejects.toThrow(/can object until/);
+    await close('emp2');
+    expect(await status()).toBe('FINALIZED');
+    await back(`now() - interval '1 minute'`);
+    await close('hr');
+    expect(await status()).toBe('FINALIZED');
+  });
 
   it('the APAR list hides marks from the employee and shows them to HR', async () => {
     const list = async (who: Who) => new Map((await driver.rpc(who, 'apar_reports_visible', { p_cycle_id: CYCLE }) as Row[]).map(r => [r.id, r]));
