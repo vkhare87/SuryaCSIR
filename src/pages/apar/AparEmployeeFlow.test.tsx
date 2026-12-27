@@ -5,6 +5,7 @@ import AparEdit from './AparEdit';
 import AparView from './AparView';
 import { AparOfficerMarkingForm } from '../../components/apar/AparOfficerMarkingForm';
 
+const hasPermissionMock = vi.fn(() => false);
 const pushMock = vi.fn();
 const fetchAparBundleMock = vi.fn();
 const saveAparSectionMock = vi.fn();
@@ -15,7 +16,7 @@ const getAparSignedPdfUrlMock = vi.fn();
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'u-emp', activeRole: 'Technician' },
-    hasPermission: () => false,
+    hasPermission: () => hasPermissionMock(),
   }),
 }));
 
@@ -163,6 +164,26 @@ describe('APAR employee & officer flow regressions', () => {
     expect(screen.queryByText(/1 row\(s\)/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Download Signed Copy/i })).toBeInTheDocument();
     expect(screen.queryByText(/RO Score \(mean\)/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['2099-01-01T00:00:00Z', false],
+    ['2020-01-01T00:00:00Z', true],
+  ])('HR can finalize only after the time to object is over (%s)', async (due, canFinalize) => {
+    hasPermissionMock.mockReturnValue(true);
+    fetchAparBundleMock.mockResolvedValue({
+      report: { ...baseReport, status: 'COMMUNICATED', representation_due_at: due },
+      sections: [], ro_appraisals: [], revo_appraisal: null, representations: [], caller_role_on_report: 'HR',
+    });
+    render(
+      <MemoryRouter initialEntries={['/apar/rep-e2e']}>
+        <Routes><Route path="/apar/:id" element={<AparView />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('HR Admin Controls');
+    expect(screen.queryAllByRole('button', { name: 'Finalize APAR' })).toHaveLength(canFinalize ? 1 : 0);
+    expect(screen.queryAllByText(/The employee can object until/)).toHaveLength(canFinalize ? 0 : 1);
+    hasPermissionMock.mockReturnValue(false);
   });
 
   it('strips unscored marks: 0 when saving a draft in AparOfficerMarkingForm', async () => {
