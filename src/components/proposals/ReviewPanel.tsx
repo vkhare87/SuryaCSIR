@@ -8,6 +8,7 @@ import { SectionComments } from './SectionComments';
 import { recordStep, sanctionProposal, setTrack, type StepDecision } from '../../lib/proposals/api';
 import { uploadProposalDoc } from '../../lib/proposals/storage';
 import { addComment, deleteComment, getSchemeLeader } from '../../lib/proposals/workspaceApi';
+import { fetchProjectSchemes } from '../../lib/bd/schemesApi';
 import { STEP_INFO } from '../../lib/proposals/reviewSteps';
 import { SECTIONS } from '../../lib/proposals/readiness';
 import { rupees } from '../../lib/projects/heads';
@@ -29,6 +30,8 @@ export function mayActOn(user: UserAccount, p: Proposal, kind: ReviewStepKind | 
   const has = (r: string) => user.activeRole === r;
   if (has('MasterAdmin')) return true;
   switch (kind) {
+    case 'BD_VETTING':
+    case 'LEGAL_IP_CHECK': return has('BD');
     case 'PME_VETTING': return has('PME');
     case 'FINANCE': return has('FinanceAdmin');
     case 'REVIEW_COMMITTEE': return has('PME') || schemeLeaderId === user.id;
@@ -215,6 +218,19 @@ function StepForm({ proposal: p, step, user, onChanged }: { proposal: Proposal; 
 
 function TrackPicker({ proposal: p, user, onChanged }: { proposal: Proposal; user: UserAccount; onChanged: () => Promise<void> }) {
   const [error, setError] = useState('');
+  const [options, setOptions] = useState<{ code: string; label: string }[]>([...SCHEMES]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectSchemes()
+      .then((rows) => {
+        const active = rows.filter((r) => r.active);
+        if (!cancelled && active.length > 0) {
+          setOptions(active.map((r) => ({ code: r.code, label: r.name })));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   if (!mayActOn(user, p, 'PME_VETTING', null)) {
     return <p className="text-sm text-text-muted">This proposal predates review tracks. PME will classify it before review continues.</p>;
   }
@@ -226,8 +242,8 @@ function TrackPicker({ proposal: p, user, onChanged }: { proposal: Proposal; use
   return (
     <div className="border border-border rounded-lg bg-background p-3 space-y-2">
       <p className="text-sm text-text">This proposal was submitted before review tracks existed. Which one is it?</p>
-      <div className="flex gap-2">
-        {SCHEMES.map(s => <Button key={s.code} size="sm" variant="secondary" onClick={() => void choose(s.code)}>{s.label}</Button>)}
+      <div className="flex flex-wrap gap-2">
+        {options.map(s => <Button key={s.code} size="sm" variant="secondary" onClick={() => void choose(s.code)}>{s.label}</Button>)}
       </div>
       <p className="text-xs text-text-muted">Steps it has already passed are marked skipped.</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

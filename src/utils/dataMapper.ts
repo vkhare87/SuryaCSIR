@@ -77,6 +77,11 @@ export const mapProjectRow = (row: any): ProjectInfo => {
     themeCode: row.theme_code ?? null,
     trlTarget: row.trl_target ?? null,
     trlReached: row.trl_reached ?? null,
+    mouId: row.mou_id ?? null,
+    overheadPct: row.overhead_pct != null ? Number(row.overhead_pct) : null,
+    gstApplicable: Boolean(row.gst_applicable),
+    sanctionRef: row.sanction_ref ?? null,
+    sanctionDate: row.sanction_date ?? null,
   };
 };
 

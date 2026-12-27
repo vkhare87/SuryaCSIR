@@ -38,6 +38,7 @@ const PhDTracker        = lazy(() => import('./pages/PhDTracker'));
 const Divisions         = lazy(() => import('./pages/Divisions'));
 const Intelligence      = lazy(() => import('./pages/Intelligence'));
 const ExploreGraph      = lazy(() => import('./pages/ExploreGraph'));
+const BDWorkspace       = lazy(() => import('./pages/bd/BDWorkspace'));
 const Partnerships      = lazy(() => import('./pages/Partnerships'));
 const RnDMonitor        = lazy(() => import('./pages/RnDMonitor'));
 const Portfolio         = lazy(() => import('./pages/Portfolio'));
@@ -78,6 +79,10 @@ const AWPMine           = lazy(() => import('./pages/pms/AWPMine'));
 const AWPInbox          = lazy(() => import('./pages/pms/AWPInbox'));
 const AWPImport         = lazy(() => import('./pages/pms/AWPImport'));
 const AWPRegister       = lazy(() => import('./pages/pms/AWPRegister'));
+const AparHub           = lazy(() => import('./pages/apar/AparHub'));
+const AparEdit          = lazy(() => import('./pages/apar/AparEdit'));
+const AparView          = lazy(() => import('./pages/apar/AparView'));
+const AparAdmin         = lazy(() => import('./pages/apar/AparAdmin'));
 const TicketList        = lazy(() => import('./pages/helpdesk/TicketList'));
 const TicketDetail      = lazy(() => import('./pages/helpdesk/TicketDetail'));
 const TicketForm        = lazy(() => import('./pages/helpdesk/TicketForm'));
@@ -200,6 +205,7 @@ function App() {
             <Route path="/project-staff" element={<ProtectedRoute allowedRoles={['ProjectStaff']}><Dashboard /></ProtectedRoute>} />
             <Route path="/guest"         element={<ProtectedRoute allowedRoles={['Guest']}><Dashboard /></ProtectedRoute>} />
             <Route path="/pme"           element={<ProtectedRoute allowedRoles={['PME']}><Dashboard /></ProtectedRoute>} />
+            <Route path="/bd-desk"       element={<ProtectedRoute allowedRoles={['BD']}><Dashboard /></ProtectedRoute>} />
             <Route path="/pending"       element={<ProtectedRoute allowedRoles={['DefaultUser']}><Dashboard /></ProtectedRoute>} />
             <Route path="/staff" element={<ProtectedRoute accessPath="/staff"><HumanCapital /></ProtectedRoute>} />
             <Route path="/staff/analytics" element={<ProtectedRoute accessPath="/staff/analytics"><StaffAnalytics /></ProtectedRoute>} />
@@ -220,6 +226,7 @@ function App() {
             <Route path="/intelligence" element={<ProtectedRoute accessPath="/intelligence"><Intelligence /></ProtectedRoute>} />
             <Route path="/explore" element={<ProtectedRoute desktopOnly accessPath="/explore"><ExploreGraph /></ProtectedRoute>} />
             <Route path="/facilities" element={<ProtectedRoute accessPath="/facilities"><Facilities /></ProtectedRoute>} />
+            <Route path="/bd" element={<ProtectedRoute accessPath="/bd"><BDWorkspace /></ProtectedRoute>} />
             <Route path="/partnerships" element={<ProtectedRoute accessPath="/partnerships"><Partnerships /></ProtectedRoute>} />
             <Route path="/portfolio" element={<ProtectedRoute accessPath="/portfolio"><Portfolio /></ProtectedRoute>} />
             <Route path="/lessons" element={<ProtectedRoute accessPath="/lessons"><Lessons /></ProtectedRoute>} />
@@ -272,6 +279,11 @@ function App() {
             <Route path="/pms/awp/inbox" element={<ProtectedRoute accessPath="/pms/awp/inbox"><AWPInbox /></ProtectedRoute>} />
             <Route path="/pms/awp/import" element={<ProtectedRoute desktopOnly accessPath="/pms/awp/import"><AWPImport /></ProtectedRoute>} />
             <Route path="/pms/awp/register" element={<ProtectedRoute accessPath="/pms/awp/register"><AWPRegister /></ProtectedRoute>} />
+            {/* Staff APAR (Group I–III) — specific routes first */}
+            <Route path="/apar/admin" element={<ProtectedRoute accessPath="/apar/admin"><AparAdmin /></ProtectedRoute>} />
+            <Route path="/apar/:id/edit" element={<ProtectedRoute desktopOnly accessPath="/apar"><AparEdit /></ProtectedRoute>} />
+            <Route path="/apar/:id" element={<ProtectedRoute accessPath="/apar"><AparView /></ProtectedRoute>} />
+            <Route path="/apar" element={<ProtectedRoute accessPath="/apar"><AparHub /></ProtectedRoute>} />
             <Route path="/db-wizard" element={<Navigate to="/data" replace />} />
             <Route path="/irins-sync" element={<ProtectedRoute desktopOnly accessPath="/irins-sync"><IrinsSync /></ProtectedRoute>} />
             <Route path="/admin/rag" element={<ProtectedRoute desktopOnly accessPath="/admin/rag"><RagMonitor /></ProtectedRoute>} />

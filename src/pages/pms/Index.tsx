@@ -69,6 +69,10 @@ export default function PMSIndex() {
             <h2 className="font-semibold text-text mb-1">AWP Inbox</h2>
             <p className="text-sm text-text-muted">Plans waiting for a decision</p>
           </Link>
+          <Link to="/apar/admin" className="block p-6 bg-surface border border-border rounded-2xl hover:border-terracotta transition-colors">
+            <h2 className="font-semibold text-text mb-1">Staff APAR (Group I–III)</h2>
+            <p className="text-sm text-text-muted">Technical & support staff officer mappings and register</p>
+          </Link>
         </div>
       </div>
     );
@@ -123,6 +127,10 @@ export default function PMSIndex() {
             <h2 className="font-semibold text-text mb-1">AWP Inbox</h2>
             <p className="text-sm text-text-muted">Plans waiting for your review</p>
           </Link>
+          <Link to="/apar" className="block p-6 bg-surface border border-border rounded-2xl hover:border-terracotta transition-colors">
+            <h2 className="font-semibold text-text mb-1">Staff APAR (Group I–III)</h2>
+            <p className="text-sm text-text-muted">Review & mark assigned technical / support staff</p>
+          </Link>
         </div>
       </div>
     );
@@ -154,6 +162,10 @@ export default function PMSIndex() {
             <p className="text-sm text-text-muted">All scientists' plans this year</p>
           </Link>
         )}
+        <Link to="/apar" className="block p-4 bg-surface border border-border rounded-2xl hover:border-terracotta transition-colors">
+          <h2 className="font-semibold text-text mb-1">Staff APAR (Group I–III)</h2>
+          <p className="text-sm text-text-muted">Review & mark assigned technical / support staff</p>
+        </Link>
       </div>
 
       {myReports.length === 0 ? (

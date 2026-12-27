@@ -217,8 +217,8 @@ describe('private drafts', () => {
 });
 
 describe('project_schemes', () => {
-  it('ships ULIP, HQ, EFP and OLP; verified users read, only MasterAdmin writes', async () => {
-    expect(await count(U.pi, 'project_schemes')).toBe(4);
+  it('ships the 9 flexible scheme codes (ULIP, OLP, HQ, EFP, GAP, SSP, CNP, CLP, TSP); verified users read, only MasterAdmin writes', async () => {
+    expect(await count(U.pi, 'project_schemes')).toBe(9);
     expect(await count(U.pending, 'project_schemes')).toBe(0);
     const byPme = await as(db, U.pme, async tx =>
       (await tx.query(`UPDATE project_schemes SET name = 'x' WHERE code = 'ULIP'`)).affectedRows);

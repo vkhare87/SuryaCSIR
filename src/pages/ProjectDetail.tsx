@@ -37,6 +37,10 @@ const ChangesPanel = lazy(() => import('../components/projects/ChangesPanel').th
 const ClosurePanel = lazy(() => import('../components/projects/ClosurePanel').then((m) => ({ default: m.ClosurePanel })));
 const PacksPanel = lazy(() => import('../components/projects/PacksPanel').then((m) => ({ default: m.PacksPanel })));
 const WorkReportsPanel = lazy(() => import('../components/projects/WorkReportsPanel').then((m) => ({ default: m.WorkReportsPanel })));
+const TeamPositionsPanel = lazy(() => import('../components/projects/TeamPositionsPanel').then((m) => ({ default: m.TeamPositionsPanel })));
+const ExecutionWorkbenchPanel = lazy(() => import('../components/projects/ExecutionWorkbenchPanel').then((m) => ({ default: m.ExecutionWorkbenchPanel })));
+const CommitmentsUcPanel = lazy(() => import('../components/projects/CommitmentsUcPanel').then((m) => ({ default: m.CommitmentsUcPanel })));
+const RisksPanel = lazy(() => import('../components/projects/RisksPanel').then((m) => ({ default: m.RisksPanel })));
 const ProjectFormModal = lazy(() => import('../components/ProjectFormModal').then((m) => ({ default: m.ProjectFormModal })));
 
 const normalizePersonName = (name?: string | null) =>
@@ -90,6 +94,10 @@ export default function ProjectDetail() {
 
   const piRecord = useMemo(() => {
     if (!project) return undefined;
+    if (project.piStaffId) {
+      const byId = staff.find(s => s.ID === project.piStaffId);
+      if (byId) return byId;
+    }
     const piName = normalizePersonName(project.PrincipalInvestigator);
     return staff.find(s => normalizePersonName(s.Name) === piName);
   }, [staff, project]);
@@ -226,6 +234,13 @@ export default function ProjectDetail() {
                     <span>{project.FundType} ({project.ProjectCategory})</span>
                   </div>
                 </div>
+                {(project.overheadPct != null || project.gstApplicable || project.mouId) && (
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {project.overheadPct != null && <Badge variant="info">Overhead {project.overheadPct}%</Badge>}
+                    {project.gstApplicable && <Badge variant="warning">GST Applicable</Badge>}
+                    {project.mouId && <Badge variant="success">MoU Linked</Badge>}
+                  </div>
+                )}
               </div>
             </div>
           </Card>
@@ -446,6 +461,18 @@ export default function ProjectDetail() {
   const tabs: DossierTab[] = [
     { key: 'overview', label: 'Overview', content: overview },
     {
+      key: 'team',
+      label: 'Team & Positions',
+      content: <Suspense fallback={tabFallback}>
+        <TeamPositionsPanel
+          projectId={project.ProjectID}
+          teamStaff={teamStaff}
+          canManageTeam={isPi || isOffice || hasPermission(['BD', 'MasterAdmin'])}
+          canManagePositions={isOffice || hasPermission(['PME', 'HRAdmin', 'MasterAdmin'])}
+        />
+      </Suspense>,
+    },
+    {
       key: 'monitoring',
       label: `Monitoring${file && file.slots.some(s => s.status === 'PENDING' && s.dueDate < today) ? ' •' : ''}`,
       content: <Suspense fallback={tabFallback}>
@@ -456,6 +483,7 @@ export default function ProjectDetail() {
             onChanged={onFileChanged} />
         )}
         {project.track === 'HQ' && <StageGatePanel project={project} canRecord={isOffice || isParty} onChanged={onFileChanged} />}
+        <RisksPanel projectId={project.ProjectID} canEdit={isParty || isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])} />
         <WorkReportsPanel
           projectId={project.ProjectID}
           canReview={isPi || isOffice || hasPermission(['Director', 'HOD', 'DivisionHead'])}
@@ -468,18 +496,33 @@ export default function ProjectDetail() {
         {fileAlert}
         {isOffice && needsLegacyCompletion(project) && <LegacyPanel project={project} onChanged={onFileChanged} />}
         {file && <FundsPanel project={project} file={file} isOffice={isOffice} onChanged={onFileChanged} />}
+        {file && (
+          <CommitmentsUcPanel
+            project={project}
+            file={file}
+            canCreateCommitment={isPi || isOffice || hasPermission(['FinanceAdmin', 'MasterAdmin'])}
+          />
+        )}
         {file && project.track === 'HQ' && (isOffice || isParty) && <PacksPanel project={project} file={file} />}
       </Suspense>,
     },
     {
       key: 'milestones',
-      label: `Milestones${file && file.milestones.length > 0 ? ` (${file.milestones.length})` : ''}`,
+      label: `Plan & Tasks${file && file.milestones.length > 0 ? ` (${file.milestones.length})` : ''}`,
       content: <Suspense fallback={tabFallback}>
         {fileAlert}
         {file && (
           <MilestonesPanel project={project} startDate={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
             milestones={file.milestones} isOffice={isOffice} isParty={isParty} onChanged={onFileChanged} />
         )}
+        <ExecutionWorkbenchPanel
+          projectId={project.ProjectID}
+          projectStart={/^\d{4}-\d{2}-\d{2}$/.test(project.StartDate) ? project.StartDate : null}
+          projectEnd={/^\d{4}-\d{2}-\d{2}$/.test(project.CompletioDate) ? project.CompletioDate : null}
+          milestones={file?.milestones ?? []}
+          canEdit={isParty || isOffice || hasPermission(['BD', 'MasterAdmin'])}
+          canAcceptDeliverables={isOffice || hasPermission(['BD', 'Director', 'MasterAdmin'])}
+        />
       </Suspense>,
     },
     {

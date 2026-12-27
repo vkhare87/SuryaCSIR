@@ -2,7 +2,7 @@
 // (20261111000001_proposal_review_chain.sql) — change both together.
 export type BudgetHead =
   | 'EQUIPMENT' | 'WORKS' | 'MANPOWER' | 'CONSUMABLES' | 'TA_INDIA' | 'TA_ABROAD'
-  | 'CONTINGENCY' | 'OUTSOURCING' | 'OTHER';
+  | 'CONTINGENCY' | 'OUTSOURCING' | 'OVERHEAD' | 'GST_TAXES' | 'OTHER';
 
 export const BUDGET_HEADS: { head: BudgetHead; label: string; capital: boolean }[] = [
   { head: 'EQUIPMENT',   label: 'Equipment',         capital: true },
@@ -12,8 +12,10 @@ export const BUDGET_HEADS: { head: BudgetHead; label: string; capital: boolean }
   { head: 'TA_INDIA',    label: 'Travel (India)',    capital: false },
   { head: 'TA_ABROAD',   label: 'Travel (abroad)',   capital: false },
   { head: 'CONTINGENCY', label: 'Contingency',       capital: false },
-  { head: 'OUTSOURCING', label: 'Outsourcing',       capital: false },
-  { head: 'OTHER',       label: 'Other',             capital: false },
+  { head: 'OUTSOURCING', label: 'Outsourcing',            capital: false },
+  { head: 'OVERHEAD',    label: 'Institutional Overhead', capital: false },
+  { head: 'GST_TAXES',   label: 'GST & Statutory Taxes',  capital: false },
+  { head: 'OTHER',       label: 'Other',                  capital: false },
 ];
 
 export const headLabel = (head: string) => BUDGET_HEADS.find(h => h.head === head)?.label ?? head;

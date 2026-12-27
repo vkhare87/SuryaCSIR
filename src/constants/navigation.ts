@@ -79,6 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Performance',
         items: [
           { path: '/pms', label: 'Performance Mgmt', icon: ClipboardCheck, keywords: ['appraisal', 'awp', 'evaluation'] },
+          { path: '/apar', label: 'Staff APAR (Grp I–III)', icon: FileCheck2, keywords: ['apar', 'acr', 'technical', 'support', 'group 1', 'group 2', 'group 3', 'marking'] },
         ],
       },
     ],
@@ -108,6 +109,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Support',
         items: [
           { path: '/facilities', label: 'Instruments', icon: FlaskRound, keywords: ['equipment', 'labs', 'facilities'] },
+          { path: '/bd', label: 'Business Development', icon: TrendingUp, keywords: ['bd', 'industry', 'licensing', 'commercialization', 'consultancy', 'revenue'] },
           { path: '/partnerships', label: 'Partnerships', icon: Handshake, keywords: ['mou', 'tech transfer', 'industry'] },
           { path: '/publication-files', label: 'Publication Files', icon: FileText, keywords: ['papers', 'clearance'] },
         ],
