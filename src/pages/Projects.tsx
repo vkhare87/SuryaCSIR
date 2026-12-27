@@ -30,7 +30,7 @@ export default function Projects() {
   const { projects, projectStaff, isLoading, error } = useData();
   const { hasPermission } = useAuth();
   const canUpload = hasPermission(['PME', 'HRAdmin', 'SystemAdmin', 'MasterAdmin']);
-  const canEdit = useCanEdit('projects');
+  const canEdit = useCanEdit('projects') || hasPermission(['PME', 'BD', 'MasterAdmin']);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useUrlTab(PROJECT_TABS);
   const { filter, clearFilter } = useChartFilter();

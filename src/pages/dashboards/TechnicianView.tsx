@@ -89,6 +89,9 @@ export function TechnicianView() {
           <Link to="/helpdesk/new?key=safety" className="px-3 py-2.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover text-center">
             Safety / calibration note
           </Link>
+          <Link to="/apar" className="px-3 py-2.5 rounded-lg border border-terracotta/40 bg-terracotta/5 text-xs font-medium text-terracotta hover:bg-terracotta/10 text-center">
+            Fill / Download APAR
+          </Link>
         </div>
       </Card>
 

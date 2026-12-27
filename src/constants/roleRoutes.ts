@@ -16,4 +16,5 @@ export const ROLE_ROUTES: Record<Role, string> = {
   DefaultUser:  '/pending',
   EmpoweredCommittee: '/pms',
   PME:          '/pme',
+  BD:           '/bd-desk',
 };

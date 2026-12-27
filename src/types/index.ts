@@ -74,6 +74,12 @@ export interface ProjectInfo {
   themeCode?: string | null;
   trlTarget?: number | null;
   trlReached?: number | null;
+  /** Optional commercial/BD metadata (Wave 2, 20261227000002). */
+  mouId?: string | null;
+  overheadPct?: number | null;
+  gstApplicable?: boolean;
+  sanctionRef?: string | null;
+  sanctionDate?: string | null;
 }
 
 export type ProjectStage =
@@ -239,7 +245,8 @@ export type Role =
   | 'Guest'
   | 'DefaultUser'
   | 'EmpoweredCommittee'
-  | 'PME';
+  | 'PME'
+  | 'BD';
 
 export interface UserAccount {
   id: string;
@@ -721,4 +728,30 @@ export interface EquipmentUsage {
   userStaffId: string | null;
   purpose: string;
   loggedAt: string;
+}
+
+export type ProjectSchemeGroup = 'INTERNAL' | 'CSIR_HQ' | 'EXTERNAL_GRANT' | 'COMMERCIAL_BD';
+
+export interface ProjectSchemeRecord {
+  code: string;
+  name: string;
+  leader_user_id: string | null;
+  scheme_group: ProjectSchemeGroup;
+  default_overhead_pct: number;
+  requires_bd_vetting: boolean;
+  requires_mou: boolean;
+  active: boolean;
+  justification: string;
+}
+
+export interface ProjectSchemeCategory {
+  code: string;
+  scheme_code: string;
+  name: string;
+  min_months: number | null;
+  max_months: number | null;
+  target_trl: string | null;
+  allows_works_head: boolean;
+  active: boolean;
+  justification: string;
 }

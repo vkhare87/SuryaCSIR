@@ -31,7 +31,8 @@ import {
 import { friendlyError } from '../lib/errors';
 
 const IntelligenceModals = lazy(() => import('../components/intelligence/IntelligenceModals'));
-const INTELLIGENCE_TABS = ['publications', 'ipr'] as const;
+const IpProsecutionPanel = lazy(() => import('../components/bd/IpProsecutionPanel').then((m) => ({ default: m.IpProsecutionPanel })));
+const INTELLIGENCE_TABS = ['publications', 'ipr', 'prosecution'] as const;
 const PUB_PAGE_SIZE = 20;
 const NO_PUBLICATIONS: ScientificOutput[] = [];
 
@@ -383,6 +384,12 @@ export default function Intelligence() {
           >
             IP Intelligence
           </button>
+          <button
+            onClick={() => setActiveTab('prosecution')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'prosecution' ? 'bg-terracotta text-ivory' : 'text-text-muted hover:text-text'}`}
+          >
+            Disclosures &amp; Prosecution
+          </button>
         </div>
       </div>
 
@@ -482,7 +489,13 @@ export default function Intelligence() {
           </div>
         </div>
 
-        {activeTab === 'publications' ? (
+        {activeTab === 'prosecution' ? (
+          <div className="p-4">
+            <Suspense fallback={<div className="p-6 text-sm text-text-muted">Loading IP workflow…</div>}>
+              <IpProsecutionPanel />
+            </Suspense>
+          </div>
+        ) : activeTab === 'publications' ? (
           pubError && pubRows.length === 0 ? (
             <EmptyState
               variant="error"

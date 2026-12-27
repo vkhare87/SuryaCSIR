@@ -21,6 +21,7 @@ const GuestView              = lazy(() => import('./dashboards/GuestView').then(
 const PendingAccessView      = lazy(() => import('./dashboards/PendingAccessView').then(m => ({ default: m.PendingAccessView })));
 const EmpoweredCommitteeView = lazy(() => import('./dashboards/EmpoweredCommitteeView').then(m => ({ default: m.EmpoweredCommitteeView })));
 const PMEView                = lazy(() => import('./dashboards/PMEView').then(m => ({ default: m.PMEView })));
+const BDView                 = lazy(() => import('./dashboards/BDView').then(m => ({ default: m.BDView })));
 
 function ViewFallback() {
   return (
@@ -66,6 +67,7 @@ export default function Dashboard() {
     case 'DefaultUser':         return <Suspense fallback={<ViewFallback />}><PendingAccessView /></Suspense>;
     case 'EmpoweredCommittee':  return withActions(<EmpoweredCommitteeView />);
     case 'PME':                 return withActions(<PMEView />);
+    case 'BD':                  return withActions(<BDView />);
     default:
       return (
         <div className="flex flex-col items-center justify-center h-64 gap-4 text-stone-gray">

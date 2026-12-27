@@ -1,0 +1,68 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { CommercializationRevenuePanel } from './CommercializationRevenuePanel';
+
+const advanceMock = vi.fn().mockResolvedValue(undefined);
+const pushMock = vi.fn();
+
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    hasPermission: () => true,
+  }),
+}));
+
+vi.mock('../../contexts/DataContext', () => ({
+  useData: () => ({
+    staff: [{ ID: 'S1', Name: 'Dr. Inventor' }],
+  }),
+}));
+
+vi.mock('../../contexts/ToastContext', () => ({
+  useToast: () => ({ push: pushMock }),
+}));
+
+vi.mock('../../lib/bd/commercializationApi', () => ({
+  fetchTechTransfersDetailed: () => Promise.resolve([]),
+  fetchTransferMilestones: () => Promise.resolve([]),
+  fetchRevenueDistributions: () => Promise.resolve([
+    {
+      id: 'dist-1',
+      source_kind: 'LICENSING',
+      transfer_id: null,
+      transfer_milestone_id: null,
+      service_request_id: null,
+      fiscal_year: '2026-27',
+      gross_receipt_inr: 1000000,
+      deductions_inr: 0,
+      distributable_inr: 1000000,
+      rule_snapshot: { lab_pct: 40, csir_hq_pct: 20, team_pool_pct: 40 },
+      lab_share_inr: 400000,
+      csir_hq_share_inr: 200000,
+      team_pool_inr: 400000,
+      status: 'DRAFT',
+      disbursement_ref: null,
+      remarks: null,
+      created_at: '2026-12-27T00:00:00Z',
+    },
+  ]),
+  fetchRevenueBeneficiaries: () => Promise.resolve([
+    { id: 'b1', distribution_id: 'dist-1', staff_id: 'S1', beneficiary_name: 'Dr. Inventor', role_label: 'Inventor', share_pct: 100, amount_inr: 400000 },
+  ]),
+  saveTransferMilestone: vi.fn(),
+  recordMilestoneReceipt: vi.fn(),
+  createRevenueDistribution: vi.fn(),
+  setRevenueBeneficiaries: vi.fn(),
+  advanceRevenueDistribution: (...args: unknown[]) => advanceMock(...args),
+}));
+
+describe('CommercializationRevenuePanel', () => {
+  it('displays CSIR revenue shares and invokes BD_VERIFY advance action', async () => {
+    render(<CommercializationRevenuePanel />);
+    expect(await screen.findByText('LICENSING · FY 2026-27')).toBeInTheDocument();
+    expect(screen.getAllByText('₹4,00,000').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('₹2,00,000')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verify (BD)' }));
+    await waitFor(() => expect(advanceMock).toHaveBeenCalledWith('dist-1', 'BD_VERIFY', null));
+  });
+});

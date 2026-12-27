@@ -24,6 +24,8 @@ import {
   setCommentResolved, updateBudgetLine,
 } from '../../lib/proposals/workspaceApi';
 import { HQ_CATEGORIES, durationNote } from '../../lib/proposals/categories';
+import { fetchProjectSchemeCategories, fetchProjectSchemes } from '../../lib/bd/schemesApi';
+import { SCHEMES } from '../../lib/projects/schemes';
 import { fiscalYearsFor, rupees } from '../../lib/projects/heads';
 import { readPending } from '../../lib/proposals/autosave';
 import { RULE, ruleNumber } from '../../lib/rules/csirRules';
@@ -39,12 +41,19 @@ import { friendlyError } from '../../lib/errors';
 import type {
   NoteTarget, Proposal, ProposalBudgetLine, ProposalCoPI, ProposalNote, ReviewComment,
 } from '../../types/proposal';
-import type { StaffMember } from '../../types';
+import type { ProjectSchemeCategory, ProjectSchemeRecord, StaffMember } from '../../types';
 
-const TRACKS = [
-  { code: 'ULIP', label: 'In-house (ULIP)', hint: 'Reviewed by the institute\'s review committee, approved by the Director.' },
-  { code: 'HQ', label: 'CSIR HQ scheme', hint: 'FBR, NCP, FTT, FTC, MMP and the other headquarters-funded categories.' },
-] as const;
+const DEFAULT_TRACKS: { code: string; label: string; hint: string; schemeGroup: string; defaultOverheadPct: number; requiresMou: boolean }[] = [
+  { code: 'ULIP', label: 'In-house (ULIP)', hint: 'Reviewed by the institute\'s review committee, approved by the Director.', schemeGroup: 'INTERNAL', defaultOverheadPct: 0, requiresMou: false },
+  { code: 'OLP', label: 'Lab seed / own project (OLP)', hint: 'Own lab seed project reviewed internally.', schemeGroup: 'INTERNAL', defaultOverheadPct: 0, requiresMou: false },
+  { code: 'HQ', label: 'CSIR HQ scheme', hint: 'FBR, NCP, FTT, FTC, MMP and other headquarters-funded categories.', schemeGroup: 'CSIR_HQ', defaultOverheadPct: 0, requiresMou: false },
+  { code: 'GAP', label: 'Grant-in-Aid Project (GAP)', hint: 'DST, ANRF, DBT, DRDO or Ministry grants.', schemeGroup: 'EXTERNAL_GRANT', defaultOverheadPct: 10, requiresMou: false },
+  { code: 'EFP', label: 'Externally funded project (EFP)', hint: 'Legacy externally funded grant track.', schemeGroup: 'EXTERNAL_GRANT', defaultOverheadPct: 10, requiresMou: false },
+  { code: 'SSP', label: 'Sponsored Project (SSP)', hint: 'Industry/PSU sponsored R&D (includes BD vetting).', schemeGroup: 'COMMERCIAL_BD', defaultOverheadPct: 20, requiresMou: true },
+  { code: 'CLP', label: 'Collaborative Project (CLP)', hint: 'Joint R&D collaboration (includes BD vetting).', schemeGroup: 'COMMERCIAL_BD', defaultOverheadPct: 15, requiresMou: true },
+  { code: 'CNP', label: 'Consultancy Project (CNP)', hint: 'Technical consultancy for external clients (BD vetting).', schemeGroup: 'COMMERCIAL_BD', defaultOverheadPct: 25, requiresMou: false },
+  { code: 'TSP', label: 'Technical Services / Testing (TSP)', hint: 'External testing & analytical services (BD vetting).', schemeGroup: 'COMMERCIAL_BD', defaultOverheadPct: 20, requiresMou: false },
+];
 
 // What an in-house proposal's funding fields almost always say.
 const ULIP_FUNDING = { fundType: 'Internal', sponsorType: 'CSIR-Internal', sponsorName: 'CSIR-AMPRI' } as const;
@@ -84,10 +93,53 @@ function NewIdea() {
 function Workspace({ id }: { id: string }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { staff, divisions } = useData();
+  const { staff, divisions, mous } = useData();
   const { getProposal, saveFields, saveCoPIs } = useProposals();
   const { rules } = useRules();
   const { isMobile } = useUI();
+
+  const [schemeRows, setSchemeRows] = useState<ProjectSchemeRecord[]>([]);
+  const [categoryRows, setCategoryRows] = useState<ProjectSchemeCategory[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectSchemes().then((r) => { if (!cancelled) setSchemeRows(r.filter((x) => x.active)); }, () => {});
+    fetchProjectSchemeCategories().then((r) => { if (!cancelled) setCategoryRows(r.filter((x) => x.active)); }, () => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const tracks = useMemo(() => {
+    if (schemeRows.length === 0) return DEFAULT_TRACKS;
+    return schemeRows.map((s) => {
+      const def = DEFAULT_TRACKS.find((t) => t.code === s.code);
+      const fallbackLabel = SCHEMES.find((x) => x.code === s.code)?.label ?? s.name;
+      return {
+        code: s.code,
+        label: s.name || fallbackLabel,
+        hint: def?.hint ?? `${s.scheme_group.replace(/_/g, ' ').toLowerCase()}${s.requires_bd_vetting ? ' · BD vetting' : ''}${s.default_overhead_pct > 0 ? ` · ${s.default_overhead_pct}% overhead` : ''}`,
+        schemeGroup: s.scheme_group,
+        defaultOverheadPct: s.default_overhead_pct,
+        requiresMou: s.requires_mou,
+      };
+    });
+  }, [schemeRows]);
+
+  const categoriesForTrack = useMemo(() => {
+    if (!draftTrackHelper(schemeRows, categoryRows)) return HQ_CATEGORIES.map((c) => ({
+      code: c.code,
+      name: c.name,
+      trl: c.trl,
+      months: c.months,
+    }));
+    return categoryRows
+      .filter((c) => c.scheme_code === 'HQ')
+      .map((c) => ({
+        code: c.code,
+        name: c.name,
+        trl: c.target_trl ?? '',
+        months: c.min_months && c.max_months ? ([c.min_months, c.max_months] as [number, number]) : null,
+      }));
+  }, [schemeRows, categoryRows]);
 
   const [draft, setDraft] = useState<Proposal | null>(null);
   const [notes, setNotes] = useState<ProposalNote[]>([]);
@@ -195,11 +247,20 @@ function Workspace({ id }: { id: string }) {
 
   function chooseTrack(code: string) {
     if (!draft) return;
+    const info = tracks.find((t) => t.code === code);
     const patch: Partial<Proposal> = { track: code };
-    if (code === 'ULIP') {
+    if (code === 'ULIP' || code === 'OLP') {
       if (!draft.fundType) patch.fundType = ULIP_FUNDING.fundType;
       if (!draft.sponsorType) patch.sponsorType = ULIP_FUNDING.sponsorType;
       if (!draft.sponsorName) patch.sponsorName = ULIP_FUNDING.sponsorName;
+    } else if (info && (info.schemeGroup === 'COMMERCIAL_BD' || info.schemeGroup === 'EXTERNAL_GRANT')) {
+      if (!draft.fundType) patch.fundType = 'External';
+      if (draft.overheadPct == null && info.defaultOverheadPct > 0) {
+        patch.overheadPct = info.defaultOverheadPct;
+      }
+      if (info.schemeGroup === 'COMMERCIAL_BD' && !draft.gstApplicable) {
+        patch.gstApplicable = true;
+      }
     }
     setDraft({ ...draft, ...patch });
     autosave.queue(patch);
@@ -454,9 +515,9 @@ function Workspace({ id }: { id: string }) {
           {section === 'idea' && (
             <>
               <fieldset>
-                <legend className="block text-xs font-medium text-text-muted mb-1">Track</legend>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {TRACKS.map((t) => (
+                <legend className="block text-xs font-medium text-text-muted mb-1">Track / Scheme</legend>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {tracks.map((t) => (
                     <label
                       key={t.code}
                       className={clsx(
@@ -511,7 +572,7 @@ function Workspace({ id }: { id: string }) {
                   <Field label="HQ category">
                     <select className={inputCls} value={draft.categoryCode ?? ''} onChange={(e) => set('categoryCode', e.target.value || null)}>
                       <option value="">Select…</option>
-                      {HQ_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+                      {categoriesForTrack.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
                     </select>
                   </Field>
                 ) : (
@@ -614,6 +675,33 @@ function Workspace({ id }: { id: string }) {
                   <input className={inputCls} value={draft.sponsorName} onChange={(e) => set('sponsorName', e.target.value)} />
                 </Field>
               </div>
+              <div className="grid sm:grid-cols-3 gap-4 border-t border-border pt-4">
+                <Field label="Linked MoU (optional)">
+                  <select className={inputCls} value={draft.mouId ?? ''} onChange={(e) => set('mouId', e.target.value || null)}>
+                    <option value="">None</option>
+                    {mous.map((m) => (
+                      <option key={m.id} value={m.id}>{m.partnerName} ({m.status})</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Institutional overhead %">
+                  <input
+                    type="number" min={0} max={100} step="0.5" className={`${inputCls} font-mono`}
+                    value={draft.overheadPct ?? ''}
+                    onChange={(e) => set('overheadPct', e.target.value === '' ? null : Number(e.target.value))}
+                  />
+                </Field>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 text-sm text-text">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.gstApplicable)}
+                      onChange={(e) => set('gstApplicable', e.target.checked)}
+                    />
+                    GST applicable (commercial)
+                  </label>
+                </div>
+              </div>
             </>
           )}
 
@@ -697,6 +785,10 @@ function Workspace({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+function draftTrackHelper(schemes: ProjectSchemeRecord[], categories: ProjectSchemeCategory[]): boolean {
+  return schemes.length >= 0 && categories.some((c) => c.scheme_code === 'HQ');
 }
 
 function SaveIndicator({ state }: { state: SaveState }) {

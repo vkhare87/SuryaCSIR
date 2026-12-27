@@ -53,6 +53,9 @@ export function mapProposalRow(row: any): Proposal {
     projectId: row.project_id ?? null,
     parentProjectId: row.parent_project_id ?? null,
     submittedVersionId: row.submitted_version_id ?? null,
+    mouId: row.mou_id ?? null,
+    overheadPct: row.overhead_pct != null ? Number(row.overhead_pct) : null,
+    gstApplicable: Boolean(row.gst_applicable),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     submittedAt: row.submitted_at,
@@ -98,10 +101,11 @@ const PATCH_COLUMNS: Partial<Record<keyof Proposal, string>> = {
   requestedBudget: 'requested_budget', piName: 'pi_name', divisionCode: 'division_code',
   abstract: 'abstract', problemStatement: 'problem_statement', objectives: 'objectives',
   expectedOutcomes: 'expected_outcomes', currentTrl: 'current_trl', targetTrl: 'target_trl',
+  mouId: 'mou_id', overheadPct: 'overhead_pct', gstApplicable: 'gst_applicable',
 };
 
 // Columns that are NULL, not '', when empty: a date or number column rejects ''.
-const NULL_WHEN_EMPTY = new Set(['proposed_start_date', 'proposed_duration_months', 'track', 'acronym', 'category_code', 'project_category']);
+const NULL_WHEN_EMPTY = new Set(['proposed_start_date', 'proposed_duration_months', 'track', 'acronym', 'category_code', 'project_category', 'mou_id']);
 
 /** The draft's editable fields as a database row patch. Anything else in the input is ignored. */
 export function toProposalRowPatch(patch: Partial<Proposal>): Record<string, unknown> {

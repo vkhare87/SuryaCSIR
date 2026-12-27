@@ -85,6 +85,10 @@ export interface Proposal {
   parentProjectId: string | null;
   /** The version the reviewers were given; set by proposal_submit. */
   submittedVersionId: string | null;
+  /** Optional BD / commercial metadata (Wave 2, 20261227000002). */
+  mouId?: string | null;
+  overheadPct?: number | null;
+  gstApplicable?: boolean;
 
   createdAt: string;
   updatedAt: string;
@@ -111,6 +115,7 @@ export interface ProposalBudgetLine {
 }
 
 export type ReviewStepKind =
+  | 'BD_VETTING' | 'LEGAL_IP_CHECK'
   | 'PME_VETTING' | 'FINANCE' | 'REVIEW_COMMITTEE' | 'DIRECTOR_APPROVAL'
   | 'DIRECTOR_FORWARD' | 'HQ_SCREENING' | 'HQ_EXPERT' | 'COMPETENT_AUTHORITY';
 

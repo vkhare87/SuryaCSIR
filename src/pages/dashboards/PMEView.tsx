@@ -11,6 +11,7 @@ import { KpiCard } from '../../components/ui/KpiCard';
 import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ProjectFormModal } from '../../components/ProjectFormModal';
 import { pmeDeskItems } from '../../lib/projects/pmeDesk';
 import { complianceCounts, cpdHalfYearly, loadPortfolio, milestonesAwaitingPme, myChangeSteps, myClosureItems } from '../../lib/projects/projectFileApi';
 import { ruleOn } from '../../lib/rules/csirRules';
@@ -84,6 +85,7 @@ export function PMEView() {
   const [changeSteps, setChangeSteps] = useState<MyChangeStep[]>([]);
   const [closure, setClosure] = useState<ClosureItem[]>([]);
   const [compliance, setCompliance] = useState<ComplianceCounts | null>(null);
+  const [onboardOpen, setOnboardOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     milestonesAwaitingPme().then((n) => { if (!cancelled) setMilestones(n); }, () => {});
@@ -105,11 +107,24 @@ export function PMEView() {
 
   return (
     <div className="space-y-8 pb-12">
-      <div>
-        <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">PME Desk</h1>
-        <p className="text-text-muted mt-1 text-sm font-medium">
-          Every project file, from submission to archive
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">PME Desk</h1>
+          <p className="text-text-muted mt-1 text-sm font-medium">
+            Every project file, from submission to archive
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setOnboardOpen(true)}>
+            Onboard project
+          </Button>
+          <Link
+            to="/bd?tab=schemes"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface text-xs font-medium text-text hover:bg-surface-hover"
+          >
+            Manage schemes &amp; category codes
+          </Link>
+        </div>
       </div>
 
       <InsightsStrip cols={3}>
@@ -145,6 +160,7 @@ export function PMEView() {
           </ul>
         )}
       </Card>
+      <ProjectFormModal isOpen={onboardOpen} onClose={() => setOnboardOpen(false)} />
     </div>
   );
 }

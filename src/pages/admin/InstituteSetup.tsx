@@ -5,6 +5,7 @@ import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Card } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
+import { ProjectSchemesPanel } from '../../components/admin/ProjectSchemesPanel';
 import { useUserDirectory } from '../../hooks/useUserDirectory';
 import { friendlyError } from '../../lib/errors';
 import {
@@ -166,21 +167,24 @@ export default function InstituteSetup() {
       )}
 
       {canSchemes && (
-        <Card className="p-5 space-y-3">
-          <h2 className={h2}>Scheme leaders</h2>
-          <ul className="divide-y divide-border">
-            {schemes.map((s) => (
-              <li key={s.code} className="py-2 flex flex-wrap items-center justify-between gap-3 text-sm text-text">
-                <span>{s.name} <span className="font-mono text-xs text-text-muted">{s.code}</span></span>
-                <select value={s.leader_user_id ?? ''} disabled={busy} aria-label={`Leader of ${s.name}`} className={`${input} max-w-56`}
-                  onChange={(e) => { const id = e.target.value || null; void run('Leader saved', () => setSchemeLeader(s.code, id)); }}>
-                  <option value="">No leader</option>
-                  {personOptions}
-                </select>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <>
+          <Card className="p-5 space-y-3">
+            <h2 className={h2}>Scheme leaders</h2>
+            <ul className="divide-y divide-border">
+              {schemes.map((s) => (
+                <li key={s.code} className="py-2 flex flex-wrap items-center justify-between gap-3 text-sm text-text">
+                  <span>{s.name} <span className="font-mono text-xs text-text-muted">{s.code}</span></span>
+                  <select value={s.leader_user_id ?? ''} disabled={busy} aria-label={`Leader of ${s.name}`} className={`${input} max-w-56`}
+                    onChange={(e) => { const id = e.target.value || null; void run('Leader saved', () => setSchemeLeader(s.code, id)); }}>
+                    <option value="">No leader</option>
+                    {personOptions}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <ProjectSchemesPanel />
+        </>
       )}
     </div>
   );

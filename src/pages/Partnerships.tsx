@@ -9,7 +9,7 @@ import { mouEvidence } from '../lib/partnerships/evidence';
 import { addMoU, addTechTransfer } from '../lib/partnerships/write';
 import type { MoU, TechTransfer } from '../types';
 
-const WRITE_ROLES = ['HRAdmin', 'SystemAdmin', 'MasterAdmin'];
+const WRITE_ROLES = ['BD', 'PME', 'MasterAdmin'] as const;
 
 const MOU_STATUS_VARIANT: Record<MoU['status'], 'success' | 'warning' | 'danger' | 'neutral'> = {
   Active: 'success', 'Under Renewal': 'warning', Expired: 'danger', Terminated: 'neutral',
@@ -22,8 +22,8 @@ const TT_STATUS_VARIANT: Record<TechTransfer['status'], 'success' | 'warning' | 
 
 export default function Partnerships() {
   const { mous, techTransfers, projects, refreshSlice } = useData();
-  const { role } = useAuth();
-  const canWrite = role ? WRITE_ROLES.includes(role) : false;
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission([...WRITE_ROLES]);
   const [tab, setTab] = useState<'mous' | 'transfers'>('mous');
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState('');

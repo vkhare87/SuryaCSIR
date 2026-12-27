@@ -7,6 +7,8 @@ import { Pager, usePager } from '../components/ui/Pager';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Gauge } from 'lucide-react';
 import { loadPortfolio } from '../lib/projects/projectFileApi';
+import { fetchProjectSchemes } from '../lib/bd/schemesApi';
+import { SCHEMES } from '../lib/projects/schemes';
 import { fetchPortfolioHealthSnapshot, type PortfolioHealthRow } from '../lib/analytics/snapshotsApi';
 import { DECISION_LABELS, portfolioHealth, type Health } from '../lib/projects/monitoring';
 import { STAGE_LABELS } from '../lib/projects/stage';
@@ -41,14 +43,23 @@ function Bar({ value, label }: { value: number | null; label: string }) {
 export default function Portfolio() {
   const [rows, setRows] = useState<PortfolioRow[] | null>(null);
   const [snapshot, setSnapshot] = useState<PortfolioHealthRow[]>([]);
+  const [schemeOptions, setSchemeOptions] = useState<{ code: string; label: string }[]>([...SCHEMES]);
   const [error, setError] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTrack = searchParams.get('track');
-  const track: 'ALL' | 'ULIP' | 'HQ' | 'NONE' =
-    rawTrack === 'ULIP' || rawTrack === 'HQ' || rawTrack === 'NONE' ? rawTrack : 'ALL';
+  const track = searchParams.get('track') || 'ALL';
   const onlyAttention = searchParams.get('attention') === '1';
 
-  const setTrack = useCallback((nextTrack: 'ALL' | 'ULIP' | 'HQ' | 'NONE') => {
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectSchemes().then((list) => {
+      if (!cancelled && list.length > 0) {
+        setSchemeOptions(list.map((s) => ({ code: s.code, label: s.name })));
+      }
+    }, () => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const setTrack = useCallback((nextTrack: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (nextTrack === 'ALL') next.delete('track');
@@ -154,10 +165,11 @@ export default function Portfolio() {
       )}
 
       <div className="flex flex-wrap gap-3 items-center">
-        <select aria-label="Track" value={track} onChange={(e) => setTrack(e.target.value as typeof track)}
+        <select aria-label="Track" value={track} onChange={(e) => setTrack(e.target.value)}
           className="px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text">
-          <option value="ALL">All tracks</option><option value="ULIP">In-house (ULIP)</option>
-          <option value="HQ">CSIR HQ scheme</option><option value="NONE">Not classified</option>
+          <option value="ALL">All tracks</option>
+          {schemeOptions.map((s) => <option key={s.code} value={s.code}>{s.code} — {s.label}</option>)}
+          <option value="NONE">Not classified</option>
         </select>
         <label className="flex items-center gap-2 text-sm text-text">
           <input type="checkbox" checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} />

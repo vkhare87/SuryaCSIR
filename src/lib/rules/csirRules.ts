@@ -4,6 +4,11 @@ import type { CsirRule } from '../../types';
 export const RULE = {
   majorEquipmentInr: 'project.major_equipment_threshold_inr',
   costOverrunDgLimitPct: 'project.cost_overrun_dg_limit_pct',
+  bdRevenueSplitPct: 'bd.revenue_split_pct',
+  bdOverheadPct: 'bd.overhead_pct',
+  bdGstPct: 'bd.gst_pct',
+  bdMouNoticeDays: 'bd.mou_renewal_notice_days',
+  bdPatentAnnuityNoticeDays: 'bd.patent_annuity_notice_days',
 } as const;
 
 const today = () => new Date().toISOString().slice(0, 10);

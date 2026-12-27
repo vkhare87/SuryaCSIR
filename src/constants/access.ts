@@ -3,7 +3,7 @@ import type { Role } from '../types';
 export const ALL_ROLES: Role[] = [
   'Director', 'DivisionHead', 'HOD', 'Scientist', 'Technician',
   'HRAdmin', 'FinanceAdmin', 'SystemAdmin', 'MasterAdmin',
-  'Student', 'ProjectStaff', 'Guest', 'DefaultUser', 'EmpoweredCommittee', 'PME',
+  'Student', 'ProjectStaff', 'Guest', 'DefaultUser', 'EmpoweredCommittee', 'PME', 'BD',
 ];
 
 // MasterAdmin is the institute superuser and appears on every business page.
@@ -15,6 +15,9 @@ const HR: Role[] = ['HRAdmin', 'MasterAdmin'];
 // PME carries a project file from submission to archive. Not an admin: it
 // holds the project pages only (RLS: 20261110000002).
 const PME: Role[] = ['PME'];
+// BD owns external partnerships, MoUs, licensing, tech transfers, IP and
+// commercial project intake. Not an admin (RLS: 20261227000001).
+const BD: Role[] = ['BD'];
 export const DATA_ADMINS: Role[] = ['HRAdmin', 'SystemAdmin', 'MasterAdmin'];
 const PMS_AUTHORS: Role[] = ['Scientist', 'HOD', 'DivisionHead', 'Director'];
 // Division-scoped managers. Same page access; RLS scopes their rows to their
@@ -44,8 +47,8 @@ export const ACCESS_MAP = {
   '/calendar':                VERIFIED,
   // Help page. Holds no institute data, so people waiting for a role may read it too.
   '/features':                ALL_ROLES,
-  '/intelligence':            ['Director', ...DIV_MANAGERS, ...MASTER] as Role[],
-  '/explore':                 ['Director', ...DIV_MANAGERS, ...MASTER] as Role[],
+  '/intelligence':            ['Director', ...DIV_MANAGERS, ...BD, ...MASTER] as Role[],
+  '/explore':                 ['Director', ...DIV_MANAGERS, ...BD, ...MASTER] as Role[],
   '/staff':                   ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   '/staff/analytics':         ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   '/staff/project':           ['Director', ...DIV_MANAGERS, ...HR, ...PME] as Role[],
@@ -57,7 +60,7 @@ export const ACCESS_MAP = {
   '/staff/posts':             ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   '/staff/planning':          ['Director', ...DIV_MANAGERS, ...HR] as Role[],
   // Expertise finder (20261113000006): team building and nominations.
-  '/expertise':               ['Director', ...DIV_MANAGERS, ...HR, ...PME] as Role[],
+  '/expertise':               ['Director', ...DIV_MANAGERS, ...HR, ...PME, ...BD] as Role[],
   // Publication file (20261113000009): authors open and move papers; HoDs and the Director clear them.
   '/publication-files':       ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', ...MASTER] as Role[],
   // Acting charges (20261113000004): the Director or HR records the order.
@@ -65,17 +68,18 @@ export const ACCESS_MAP = {
   '/phd':                     ['Director', ...DIV_MANAGERS, 'Scientist', ...MASTER] as Role[],
   '/divisions':               ['Director', ...DIV_MANAGERS, ...MASTER] as Role[],
   '/recruitment':             HR,
-  '/projects':                ['Director', ...DIV_MANAGERS, 'Scientist', 'FinanceAdmin', ...PME, ...MASTER] as Role[],
-  '/proposals':               [...PMS_AUTHORS, 'FinanceAdmin', ...PME, ...HR] as Role[],
-  '/reports':                 [...PMS_AUTHORS, ...PME, ...HR] as Role[],
+  '/projects':                ['Director', ...DIV_MANAGERS, 'Scientist', 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
+  '/proposals':               [...PMS_AUTHORS, 'FinanceAdmin', ...PME, ...BD, ...HR] as Role[],
+  '/reports':                 [...PMS_AUTHORS, ...PME, ...BD, ...HR] as Role[],
   '/reports/new':             PMS_AUTHORS,
-  '/facilities':              ['Director', ...DIV_MANAGERS, 'Technician', ...MASTER] as Role[],
-  '/partnerships':            ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...MASTER] as Role[],
-  '/rnd-monitor':             ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...MASTER] as Role[],
-  '/portfolio':               ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...MASTER] as Role[],
+  '/facilities':              ['Director', ...DIV_MANAGERS, 'Technician', ...BD, ...MASTER] as Role[],
+  '/bd':                      ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
+  '/partnerships':            ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
+  '/rnd-monitor':             ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
+  '/portfolio':               ['Director', ...DIV_MANAGERS, 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
   // What closed projects learned is institute memory for everyone doing or
   // steering research (the view behind it is institute-wide).
-  '/lessons':                 ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', 'FinanceAdmin', ...PME, ...MASTER] as Role[],
+  '/lessons':                 ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', 'FinanceAdmin', ...PME, ...BD, ...MASTER] as Role[],
   '/committees':              STAFF,
   '/committees/monitor':      ['Director', ...MASTER] as Role[],
   '/rooms':                   [...PMS_AUTHORS, ...MASTER] as Role[],
@@ -84,6 +88,8 @@ export const ACCESS_MAP = {
   '/verify':                  VERIFIED,
   '/helpdesk':                ALL_ROLES,
   '/pms':                     [...PMS_AUTHORS, 'EmpoweredCommittee', ...HR] as Role[],
+  '/apar':                    ['Director', ...DIV_MANAGERS, 'Scientist', 'Technician', ...HR] as Role[],
+  '/apar/admin':              ['Director', ...HR] as Role[],
   '/pms/cycles':              HR,
   '/pms/evaluation-committees': HR,
   '/pms/reports/new':         PMS_AUTHORS,
@@ -139,6 +145,7 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/reports':                 'Progress Reports',
   '/reports/new':             'Progress Report Authoring',
   '/facilities':              'Instruments',
+  '/bd':                      'Business Development',
   '/partnerships':            'Partnerships',
   '/rnd-monitor':             'R&D Monitor',
   '/portfolio':               'Project Portfolio',
@@ -151,6 +158,8 @@ export const FEATURE_LABELS: Record<AccessPath, string> = {
   '/verify':                  'Verify Signature',
   '/helpdesk':                'Helpdesk',
   '/pms':                     'Performance Mgmt',
+  '/apar':                    'Staff APAR (Grp I–III)',
+  '/apar/admin':              'HR APAR Register',
   '/pms/cycles':              'PMS Cycles',
   '/pms/evaluation-committees': 'PMS Evaluation Committees',
   '/pms/reports/new':         'PMS Report Authoring',
@@ -194,7 +203,8 @@ export const PRIMARY_NAV: Record<Role, AccessPath[]> = {
   SystemAdmin:        ADMIN_NAV,
   MasterAdmin:        ADMIN_NAV,
   PME:                ['/', '/portfolio', '/projects', '/proposals', '/reports', '/calendar'],
-  Technician:         ['/'],
+  BD:                 ['/', '/bd', '/partnerships', '/proposals', '/projects', '/portfolio'],
+  Technician:         ['/', '/apar', '/facilities'],
   Guest:              ['/'],
   DefaultUser:        ['/'],
 };
@@ -215,4 +225,5 @@ export const ROLE_LABELS: Record<Role, string> = {
   DefaultUser:        'Pending access',
   EmpoweredCommittee: 'Empowered Committee',
   PME:                'PME',
+  BD:                 'Business Development',
 };
