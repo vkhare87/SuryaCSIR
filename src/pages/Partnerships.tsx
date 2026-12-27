@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Handshake, ArrowRightLeft, Plus, AlertTriangle } from 'lucide-react';
 import { Card, Badge } from '../components/ui/Cards';
 import { Button } from '../components/ui/Button';
@@ -6,7 +7,10 @@ import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { expiringWithin } from '../lib/partnerships/expiry';
 import { mouEvidence } from '../lib/partnerships/evidence';
-import { addMoU, addTechTransfer } from '../lib/partnerships/write';
+import { fetchBdOrganizations, saveBdMou, type BdOrganization } from '../lib/bd/crmApi';
+import { fetchAllTechnologies, type InstituteTechnology } from '../lib/bd/schemesApi';
+import { createTechTransfer } from '../lib/bd/commercializationApi';
+import { friendlyError } from '../lib/errors';
 import type { MoU, TechTransfer } from '../types';
 
 const WRITE_ROLES = ['BD', 'PME', 'MasterAdmin'] as const;
@@ -28,16 +32,26 @@ export default function Partnerships() {
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [orgs, setOrgs] = useState<BdOrganization[]>([]);
+  const [technologies, setTechnologies] = useState<InstituteTechnology[]>([]);
 
   const [mouForm, setMouForm] = useState({
-    partnerName: '', partnerType: 'Academic' as MoU['partnerType'], purpose: '',
+    organizationId: '', partnerName: '', partnerType: 'Academic' as MoU['partnerType'], purpose: '',
     signedDate: '', validUntil: '', divisionCode: '',
   });
   const [ttForm, setTtForm] = useState({
-    technologyTitle: '', licensee: '', licenseeType: 'Industry' as TechTransfer['licenseeType'],
+    technologyId: '', technologyTitle: '', organizationId: '', licensee: '',
+    licenseeType: 'Industry' as TechTransfer['licenseeType'],
     agreementType: 'License' as TechTransfer['agreementType'], agreementDate: '',
     valueLakhs: '', divisionCode: '',
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchBdOrganizations().then((r) => { if (!cancelled) setOrgs(r); }, () => {});
+    fetchAllTechnologies().then((r) => { if (!cancelled) setTechnologies(r); }, () => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const expiring = useMemo(() => expiringWithin(mous, 90), [mous]);
   const evidenceById = useMemo(
@@ -54,37 +68,62 @@ export default function Partnerships() {
     e.preventDefault();
     setSaving(true);
     setFormError('');
-    const res = tab === 'mous'
-      ? await addMoU({ ...mouForm, status: 'Active' })
-      : await addTechTransfer({
-          ...ttForm,
-          valueLakhs: ttForm.valueLakhs ? parseFloat(ttForm.valueLakhs) : undefined,
+    try {
+      if (tab === 'mous') {
+        await saveBdMou({
+          organization_id: mouForm.organizationId || null,
+          partner_name: mouForm.partnerName,
+          partner_type: mouForm.partnerType,
+          agreement_kind: 'MOU',
+          purpose: mouForm.purpose,
+          signed_date: mouForm.signedDate || null,
+          valid_until: mouForm.validUntil || null,
+          division_code: mouForm.divisionCode || null,
+        });
+      } else {
+        await createTechTransfer({
+          technology_id: ttForm.technologyId || null,
+          technology_title: ttForm.technologyTitle,
+          organization_id: ttForm.organizationId || null,
+          licensee: ttForm.licensee,
+          licensee_type: ttForm.licenseeType,
+          agreement_type: ttForm.agreementType,
+          agreement_date: ttForm.agreementDate || null,
+          value_lakhs: ttForm.valueLakhs ? parseFloat(ttForm.valueLakhs) : null,
+          division_code: ttForm.divisionCode || null,
           status: 'Signed',
         });
-    setSaving(false);
-    if (!res.ok) { setFormError(res.error); return; }
-    setShowForm(false);
-    setMouForm({ partnerName: '', partnerType: 'Academic', purpose: '', signedDate: '', validUntil: '', divisionCode: '' });
-    setTtForm({ technologyTitle: '', licensee: '', licenseeType: 'Industry', agreementType: 'License', agreementDate: '', valueLakhs: '', divisionCode: '' });
-    await refreshSlice('partnerships');
+      }
+      setShowForm(false);
+      setMouForm({ organizationId: '', partnerName: '', partnerType: 'Academic', purpose: '', signedDate: '', validUntil: '', divisionCode: '' });
+      setTtForm({ technologyId: '', technologyTitle: '', organizationId: '', licensee: '', licenseeType: 'Industry', agreementType: 'License', agreementDate: '', valueLakhs: '', divisionCode: '' });
+      await refreshSlice('partnerships');
+    } catch (err) {
+      setFormError(friendlyError(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const inputCls = 'w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted';
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold text-text">
             <Handshake className="h-6 w-6 text-text-muted" /> Partnerships
           </h1>
           <p className="text-sm text-text-muted">
-            MOUs with external organisations and technology-transfer agreements.
+            CRM-linked MOUs and technology-transfer agreements. Manage obligations, renewals, and revenue sharing in the{' '}
+            <Link to={tab === 'mous' ? '/bd?tab=mous' : '/bd?tab=revenue'} className="text-terracotta hover:underline">
+              Business Development Hub
+            </Link>.
           </p>
         </div>
         {canWrite && (
           <Button size="sm" variant="secondary" onClick={() => { setShowForm(v => !v); setFormError(''); }}>
-            <Plus size={14} className="mr-1" /> {showForm ? 'Cancel' : tab === 'mous' ? 'Add MOU' : 'Add Transfer'}
+            <Plus size={14} className="mr-1" /> {showForm ? 'Cancel' : tab === 'mous' ? 'Add MOU (Draft)' : 'Add Transfer'}
           </Button>
         )}
       </div>
@@ -121,16 +160,37 @@ export default function Partnerships() {
 
       {showForm && canWrite && (
         <Card className="p-5">
-          <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+          <form onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {tab === 'mous' ? (
               <>
+                <select
+                  aria-label="CRM partner organization"
+                  className={`${inputCls} sm:col-span-2`}
+                  value={mouForm.organizationId}
+                  onChange={(e) => {
+                    const org = orgs.find((o) => o.id === e.target.value);
+                    const mappedType: MoU['partnerType'] = org?.org_type === 'ACADEMIC' ? 'Academic'
+                      : org?.org_type === 'GOVT_MINISTRY' || org?.org_type === 'PSU' ? 'Government'
+                        : org?.org_type === 'INTERNATIONAL' ? 'International'
+                          : 'Industry';
+                    setMouForm((f) => ({
+                      ...f,
+                      organizationId: e.target.value,
+                      partnerName: org ? org.name : f.partnerName,
+                      partnerType: org ? mappedType : f.partnerType,
+                    }));
+                  }}
+                >
+                  <option value="">Link CRM client / partner (recommended)</option>
+                  {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
                 <input required placeholder="Partner organisation" className={inputCls}
                   value={mouForm.partnerName} onChange={e => setMouForm(f => ({ ...f, partnerName: e.target.value }))} />
                 <select className={inputCls} value={mouForm.partnerType}
                   onChange={e => setMouForm(f => ({ ...f, partnerType: e.target.value as MoU['partnerType'] }))}>
                   {['Academic', 'Industry', 'Government', 'International', 'Other'].map(t => <option key={t}>{t}</option>)}
                 </select>
-                <input placeholder="Purpose / scope" className={`${inputCls} col-span-2`}
+                <input placeholder="Purpose / scope" className={`${inputCls} sm:col-span-2`}
                   value={mouForm.purpose} onChange={e => setMouForm(f => ({ ...f, purpose: e.target.value }))} />
                 <label className="text-xs text-text-muted">Signed date
                   <input type="date" className={inputCls} value={mouForm.signedDate}
@@ -145,6 +205,44 @@ export default function Partnerships() {
               </>
             ) : (
               <>
+                <select
+                  aria-label="Catalog technology"
+                  className={inputCls}
+                  value={ttForm.technologyId}
+                  onChange={(e) => {
+                    const tech = technologies.find((t) => t.id === e.target.value);
+                    setTtForm((f) => ({
+                      ...f,
+                      technologyId: e.target.value,
+                      technologyTitle: tech ? tech.title : f.technologyTitle,
+                      divisionCode: tech ? tech.division_code : f.divisionCode,
+                    }));
+                  }}
+                >
+                  <option value="">Link catalog technology (optional)</option>
+                  {technologies.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+                <select
+                  aria-label="CRM client organization"
+                  className={inputCls}
+                  value={ttForm.organizationId}
+                  onChange={(e) => {
+                    const org = orgs.find((o) => o.id === e.target.value);
+                    const mappedType: TechTransfer['licenseeType'] = org?.org_type === 'STARTUP' ? 'Startup'
+                      : org?.org_type === 'PSU' ? 'PSU'
+                        : org?.org_type === 'GOVT_MINISTRY' ? 'Government'
+                          : 'Industry';
+                    setTtForm((f) => ({
+                      ...f,
+                      organizationId: e.target.value,
+                      licensee: org ? org.name : f.licensee,
+                      licenseeType: org ? mappedType : f.licenseeType,
+                    }));
+                  }}
+                >
+                  <option value="">Link CRM client / licensee (optional)</option>
+                  {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
                 <input required placeholder="Technology title" className={inputCls}
                   value={ttForm.technologyTitle} onChange={e => setTtForm(f => ({ ...f, technologyTitle: e.target.value }))} />
                 <input required placeholder="Licensee / partner firm" className={inputCls}
@@ -167,8 +265,8 @@ export default function Partnerships() {
                   value={ttForm.divisionCode} onChange={e => setTtForm(f => ({ ...f, divisionCode: e.target.value }))} />
               </>
             )}
-            {formError && <p role="alert" className="col-span-2 text-sm text-danger">{formError}</p>}
-            <div className="col-span-2">
+            {formError && <p role="alert" className="sm:col-span-2 text-sm text-danger">{formError}</p>}
+            <div className="sm:col-span-2">
               <Button size="sm" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
             </div>
           </form>

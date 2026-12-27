@@ -10,6 +10,7 @@ import { rupees } from '../../lib/projects/heads';
 import {
   advanceRevenueDistribution,
   createRevenueDistribution,
+  createTechTransfer,
   fetchRevenueBeneficiaries,
   fetchRevenueDistributions,
   fetchServiceRequests,
@@ -29,6 +30,8 @@ import {
   type BdTransferDetailed,
   type BdTransferMilestone,
 } from '../../lib/bd/commercializationApi';
+import { fetchBdOrganizations, type BdOrganization } from '../../lib/bd/crmApi';
+import { fetchAllTechnologies, type InstituteTechnology } from '../../lib/bd/schemesApi';
 
 const inputCls = 'w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-focus-blue';
 
@@ -52,6 +55,7 @@ export function CommercializationRevenuePanel() {
   const { push } = useToast();
 
   const canBd = hasPermission(['BD', 'PME', 'Director', 'MasterAdmin']);
+  const canCreateTransfer = hasPermission(['BD', 'PME', 'MasterAdmin']);
   const canVerifyBd = hasPermission(['BD', 'MasterAdmin']);
   const canFinance = hasPermission(['FinanceAdmin', 'MasterAdmin']);
   const canDirector = hasPermission(['Director', 'MasterAdmin']);
@@ -59,6 +63,24 @@ export function CommercializationRevenuePanel() {
   const [transfers, setTransfers] = useState<BdTransferDetailed[]>([]);
   const [milestones, setMilestones] = useState<BdTransferMilestone[]>([]);
   const [services, setServices] = useState<BdServiceRequest[]>([]);
+  const [orgs, setOrgs] = useState<BdOrganization[]>([]);
+  const [technologies, setTechnologies] = useState<InstituteTechnology[]>([]);
+  const [showAddTransfer, setShowAddTransfer] = useState(false);
+  const [ttForm, setTtForm] = useState({
+    technology_id: '',
+    technology_title: '',
+    organization_id: '',
+    licensee: '',
+    licensee_type: 'Industry',
+    agreement_type: 'License',
+    agreement_date: '',
+    value_lakhs: '',
+    division_code: '',
+    exclusivity: 'NON_EXCLUSIVE' as BdExclusivity,
+    territory: 'India',
+    royalty_pct: '',
+    license_term_years: '',
+  });
   const [distributions, setDistributions] = useState<BdRevenueDistribution[]>([]);
   const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
   const [beneficiaries, setBeneficiaries] = useState<BdRevenueBeneficiary[]>([]);
@@ -109,6 +131,8 @@ export function CommercializationRevenuePanel() {
     } catch (e) {
       push(friendlyError(e), 'error');
     }
+    fetchBdOrganizations().then(setOrgs, () => {});
+    fetchAllTechnologies().then(setTechnologies, () => {});
   }, [push]);
 
   const loadBeneficiaries = useCallback(async (id: string | null) => {
@@ -310,6 +334,42 @@ export function CommercializationRevenuePanel() {
     }
   };
 
+  const handleCreateTransfer = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await createTechTransfer({
+        technology_id: ttForm.technology_id || null,
+        technology_title: ttForm.technology_title,
+        organization_id: ttForm.organization_id || null,
+        licensee: ttForm.licensee,
+        licensee_type: ttForm.licensee_type,
+        agreement_type: ttForm.agreement_type,
+        agreement_date: ttForm.agreement_date || null,
+        value_lakhs: ttForm.value_lakhs ? Number(ttForm.value_lakhs) : null,
+        division_code: ttForm.division_code || null,
+        exclusivity: ttForm.exclusivity,
+        territory: ttForm.territory,
+        royalty_pct: ttForm.royalty_pct ? Number(ttForm.royalty_pct) : null,
+        license_term_years: ttForm.license_term_years ? Number(ttForm.license_term_years) : null,
+        status: 'Signed',
+      });
+      setTtForm({
+        technology_id: '', technology_title: '', organization_id: '', licensee: '',
+        licensee_type: 'Industry', agreement_type: 'License', agreement_date: '',
+        value_lakhs: '', division_code: '', exclusivity: 'NON_EXCLUSIVE', territory: 'India',
+        royalty_pct: '', license_term_years: '',
+      });
+      setShowAddTransfer(false);
+      push('Technology transfer recorded', 'success');
+      await Promise.all([load(), refreshSlice?.('partnerships')]);
+    } catch (err) {
+      push(friendlyError(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card className="p-5 space-y-4">
@@ -322,15 +382,98 @@ export function CommercializationRevenuePanel() {
               Track exclusivity, royalty %, upfront fees, and Finance-confirmed receipts.
             </p>
           </div>
-          {canFinance && (
-            <input
-              placeholder="Receipt / UTR reference"
-              className={`${inputCls} max-w-[220px]`}
-              value={receiptRef}
-              onChange={(e) => setReceiptRef(e.target.value)}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreateTransfer && (
+              <Button size="sm" variant="secondary" onClick={() => setShowAddTransfer((v) => !v)}>
+                <Plus size={14} className="mr-1" /> {showAddTransfer ? 'Cancel' : 'Record Tech Transfer'}
+              </Button>
+            )}
+            {canFinance && (
+              <input
+                placeholder="Receipt / UTR reference"
+                className={`${inputCls} max-w-[220px]`}
+                value={receiptRef}
+                onChange={(e) => setReceiptRef(e.target.value)}
+              />
+            )}
+          </div>
         </div>
+
+        {showAddTransfer && canCreateTransfer && (
+          <form onSubmit={(e) => void handleCreateTransfer(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-lg border border-border bg-surface-hover/50 p-3.5">
+            <select
+              aria-label="Catalog technology"
+              className={inputCls}
+              value={ttForm.technology_id}
+              onChange={(e) => {
+                const tech = technologies.find((t) => t.id === e.target.value);
+                setTtForm((f) => ({
+                  ...f,
+                  technology_id: e.target.value,
+                  technology_title: tech ? tech.title : f.technology_title,
+                  division_code: tech ? tech.division_code : f.division_code,
+                }));
+              }}
+            >
+              <option value="">Link catalog technology (optional)</option>
+              {technologies.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+            <input
+              required
+              placeholder="Technology title"
+              className={inputCls}
+              value={ttForm.technology_title}
+              onChange={(e) => setTtForm((f) => ({ ...f, technology_title: e.target.value }))}
+            />
+            <select
+              aria-label="CRM client organization"
+              className={inputCls}
+              value={ttForm.organization_id}
+              onChange={(e) => {
+                const org = orgs.find((o) => o.id === e.target.value);
+                const mappedType = org?.org_type === 'STARTUP' ? 'Startup'
+                  : org?.org_type === 'PSU' ? 'PSU'
+                    : org?.org_type === 'GOVT_MINISTRY' ? 'Government'
+                      : 'Industry';
+                setTtForm((f) => ({
+                  ...f,
+                  organization_id: e.target.value,
+                  licensee: org ? org.name : f.licensee,
+                  licensee_type: org ? mappedType : f.licensee_type,
+                }));
+              }}
+            >
+              <option value="">Link CRM client (optional)</option>
+              {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+            <input
+              required
+              placeholder="Licensee / partner firm"
+              className={inputCls}
+              value={ttForm.licensee}
+              onChange={(e) => setTtForm((f) => ({ ...f, licensee: e.target.value }))}
+            />
+            <select className={inputCls} value={ttForm.licensee_type} onChange={(e) => setTtForm((f) => ({ ...f, licensee_type: e.target.value }))}>
+              {['Industry', 'Startup', 'PSU', 'Government', 'Other'].map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <select className={inputCls} value={ttForm.agreement_type} onChange={(e) => setTtForm((f) => ({ ...f, agreement_type: e.target.value }))}>
+              {['License', 'Know-how Transfer', 'Joint Development', 'Consultancy', 'Sponsored'].map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <input type="date" aria-label="Agreement date" className={inputCls} value={ttForm.agreement_date} onChange={(e) => setTtForm((f) => ({ ...f, agreement_date: e.target.value }))} />
+            <input type="number" min="0" step="0.01" placeholder="Value (₹ lakhs)" className={inputCls} value={ttForm.value_lakhs} onChange={(e) => setTtForm((f) => ({ ...f, value_lakhs: e.target.value }))} />
+            <select className={inputCls} value={ttForm.exclusivity} onChange={(e) => setTtForm((f) => ({ ...f, exclusivity: e.target.value as BdExclusivity }))}>
+              <option value="NON_EXCLUSIVE">NON_EXCLUSIVE</option>
+              <option value="EXCLUSIVE">EXCLUSIVE</option>
+              <option value="CO_EXCLUSIVE">CO_EXCLUSIVE</option>
+            </select>
+            <input placeholder="Territory" className={inputCls} value={ttForm.territory} onChange={(e) => setTtForm((f) => ({ ...f, territory: e.target.value }))} />
+            <input type="number" min="0" max="100" step="0.1" placeholder="Royalty %" className={inputCls} value={ttForm.royalty_pct} onChange={(e) => setTtForm((f) => ({ ...f, royalty_pct: e.target.value }))} />
+            <input type="number" min="1" placeholder="Term (years)" className={inputCls} value={ttForm.license_term_years} onChange={(e) => setTtForm((f) => ({ ...f, license_term_years: e.target.value }))} />
+            <div className="sm:col-span-3 flex justify-end">
+              <Button size="sm" type="submit" disabled={busy}>Save Tech Transfer</Button>
+            </div>
+          </form>
+        )}
 
         <div className="overflow-x-auto border border-border rounded-lg">
           <table className="w-full text-xs">

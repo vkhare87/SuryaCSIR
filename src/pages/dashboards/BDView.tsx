@@ -15,6 +15,7 @@ import {
   type InstituteOutsideThread,
   type InstituteTechnology,
 } from '../../lib/bd/schemesApi';
+import { fetchBdEcfSummary, type BdEcfSummary } from '../../lib/bd/commercializationApi';
 
 interface RevenueSplitConfig {
   licensing?: { lab_pct?: number; csir_hq_pct?: number; inventor_pool_pct?: number };
@@ -27,12 +28,14 @@ export function BDView() {
   const { rules } = useRules();
   const [technologies, setTechnologies] = useState<InstituteTechnology[]>([]);
   const [threads, setThreads] = useState<InstituteOutsideThread[]>([]);
+  const [ecf, setEcf] = useState<BdEcfSummary | null>(null);
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   useEffect(() => {
     let cancelled = false;
     fetchAllTechnologies().then((r) => { if (!cancelled) setTechnologies(r); }, () => {});
     fetchAllOpenThreads().then((r) => { if (!cancelled) setThreads(r); }, () => {});
+    fetchBdEcfSummary().then((r) => { if (!cancelled) setEcf(r); }, () => {});
     return () => { cancelled = true; };
   }, []);
 
@@ -55,50 +58,61 @@ export function BDView() {
   const gstRule = ruleOn(rules, RULE.bdGstPct);
   const split = (splitRule?.value ?? {}) as RevenueSplitConfig;
 
+  const servicePendingCount = ecf?.pending_service_payments ?? 0;
+  const ipPendingCount = (ecf?.open_idfs ?? 0) + (ecf?.annuities_due_90d ?? 0);
+  const underNegotiationCount = techTransfers.filter((t) => t.status === 'Under Negotiation').length;
+  const revenuePendingCount = (ecf?.revenue_pending_approvals ?? 0) + (ecf?.pending_milestone_receipts ?? 0) + underNegotiationCount;
+
   const queue = useMemo(() => [
     ...(expiringMous.length > 0 ? [{
       key: 'mou-expiring',
-      count: expiringMous.length,
+      count: expiringMous.length as number | null,
       label: 'MoUs expiring within 90 days',
       detail: 'Start renewal review or close out obligations',
       to: '/bd?tab=mous',
     }] : []),
     ...(idleThreads.length > 0 ? [{
       key: 'idle-threads',
-      count: idleThreads.length,
+      count: idleThreads.length as number | null,
       label: 'Outside collaboration threads idle 21d+',
       detail: 'Log follow-up or advance deal stage in BD hub',
       to: '/bd?tab=pipeline',
     }] : []),
     {
-      key: 'schemes',
-      count: 0,
-      label: 'Manage flexible project schemes & category codes',
-      detail: 'Add or update GAP, FTT, FBR, SSP, CNP, CLP, TSP with justification',
-      to: '/bd?tab=schemes',
-    },
-    {
       key: 'services',
-      count: 0,
+      count: servicePendingCount as number | null,
       label: 'Consultancy & testing requests (CNP / TSP)',
-      detail: 'Build cost sheets, generate quotations and confirm receipts',
+      detail: ecf && ecf.service_quoted_inr > 0
+        ? `${servicePendingCount} invoiced awaiting payment · ₹${Math.round(ecf.service_quoted_inr / 1000)}k quoted/active`
+        : 'Build cost sheets, generate quotations and confirm receipts',
       to: '/bd?tab=services',
     },
     {
       key: 'ip',
-      count: 0,
-      label: 'Invention disclosures, prosecution & annuities',
-      detail: 'Screen IDFs, log FER/hearing/grant events and renewals',
+      count: ipPendingCount as number | null,
+      label: 'Invention disclosures & patent annuities',
+      detail: ecf
+        ? `${ecf.open_idfs} open IDF(s) · ${ecf.annuities_due_90d} annuity due within 90d`
+        : 'Screen IDFs, log FER/hearing/grant events and renewals',
       to: '/bd?tab=ip',
     },
     {
       key: 'transfers',
-      count: techTransfers.filter((t) => t.status === 'Under Negotiation').length,
-      label: 'Technology transfers under negotiation',
-      detail: 'Track licensing status, royalty schedule and revenue sharing',
+      count: revenuePendingCount as number | null,
+      label: 'Licensing, transfers & revenue sharing',
+      detail: ecf
+        ? `${underNegotiationCount} under negotiation · ${ecf.pending_milestone_receipts} milestone(s) · ${ecf.revenue_pending_approvals} split(s) pending`
+        : 'Track licensing status, royalty schedule and revenue sharing',
       to: '/bd?tab=revenue',
     },
-  ], [expiringMous.length, idleThreads.length, techTransfers]);
+    {
+      key: 'schemes',
+      count: null as number | null,
+      label: 'Manage flexible project schemes & category codes',
+      detail: 'Add or update GAP, FTT, FBR, SSP, CNP, CLP, TSP with justification',
+      to: '/bd?tab=schemes',
+    },
+  ], [expiringMous.length, idleThreads.length, servicePendingCount, ipPendingCount, revenuePendingCount, underNegotiationCount, ecf]);
 
   return (
     <div className="space-y-8 pb-12">
@@ -153,7 +167,7 @@ export function BDView() {
               <li key={item.key}>
                 <Link to={item.to} className="flex items-center gap-4 px-6 py-4 hover:bg-surface-hover transition-colors">
                   <span className="w-10 text-right text-2xl font-[500] font-serif text-text tabular-nums">
-                    {item.count > 0 ? item.count : '→'}
+                    {item.count !== null ? item.count : '→'}
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-text">{item.label}</span>

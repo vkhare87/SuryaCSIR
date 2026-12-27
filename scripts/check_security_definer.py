@@ -167,6 +167,11 @@ EXEMPT: dict[str, str] = {
         "trigger on staff UPDATE OF user_id; mirrors the link onto pms_awps. "
         "The staff write is authorized by staff RLS; EXECUTE revoked from clients."
     ),
+    "apar_sync_staff_user_link": (
+        "trigger on staff UPDATE OF user_id; mirrors the link onto open apar_* "
+        "mappings/reports/appraisals and notifies newly linked officers. "
+        "The staff write is authorized by staff RLS; EXECUTE revoked from clients (20261229000001)."
+    ),
     "pms_check_evaluation_complete": (
         "trigger on pms_evaluations; the entry point is an RLS-gated write "
         "(evaluations_update: evaluator_id = auth.uid())."

@@ -12,6 +12,7 @@ import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ProjectFormModal } from '../../components/ProjectFormModal';
+import { UcSeQueueCard } from '../../components/projects/UcSeQueueCard';
 import { pmeDeskItems } from '../../lib/projects/pmeDesk';
 import { complianceCounts, cpdHalfYearly, loadPortfolio, milestonesAwaitingPme, myChangeSteps, myClosureItems } from '../../lib/projects/projectFileApi';
 import { ruleOn } from '../../lib/rules/csirRules';
@@ -136,6 +137,8 @@ export function PMEView() {
       <InstituteSummaryStrip />
 
       <CpdReportCard />
+
+      <UcSeQueueCard compact />
 
       <Card className="p-0 overflow-hidden">
         <div className="px-6 py-4 border-b border-border">

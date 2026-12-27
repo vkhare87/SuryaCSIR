@@ -408,16 +408,9 @@ export async function cancelProjectCommitment(id: string, reason: string): Promi
 }
 
 // ── UC / SE ──
-export async function fetchProjectUcSe(projectId: string): Promise<ProjectUcSe[]> {
-  if (!supabase) return [];
-  const { data, error } = await sb()
-    .from('project_uc_se')
-    .select('*')
-    .eq('project_id', projectId)
-    .order('fiscal_year', { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((r) => ({
-    ...r,
+function mapUcSeRow(r: Record<string, unknown>): ProjectUcSe {
+  return {
+    ...(r as unknown as ProjectUcSe),
     opening_balance: Number(r.opening_balance),
     grants_received: Number(r.grants_received),
     interest_earned: Number(r.interest_earned),
@@ -426,7 +419,27 @@ export async function fetchProjectUcSe(projectId: string): Promise<ProjectUcSe[]
     unspent_refunded: Number(r.unspent_refunded),
     closing_balance: Number(r.closing_balance),
     head_breakdown: Array.isArray(r.head_breakdown) ? (r.head_breakdown as UcHeadRow[]) : [],
-  })) as ProjectUcSe[];
+  };
+}
+
+export async function fetchProjectUcSe(projectId: string): Promise<ProjectUcSe[]> {
+  if (!supabase) return [];
+  const { data, error } = await sb()
+    .from('project_uc_se')
+    .select('*')
+    .eq('project_id', projectId)
+    .order('fiscal_year', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => mapUcSeRow(r as Record<string, unknown>));
+}
+
+export async function fetchAllUcSe(statuses?: ProjectUcSe['status'][]): Promise<ProjectUcSe[]> {
+  if (!supabase) return [];
+  let q = sb().from('project_uc_se').select('*').order('updated_at', { ascending: false });
+  if (statuses && statuses.length > 0) q = q.in('status', statuses);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map((r) => mapUcSeRow(r as Record<string, unknown>));
 }
 
 export async function generateProjectUcSe(input: {

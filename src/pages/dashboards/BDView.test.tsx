@@ -41,12 +41,33 @@ vi.mock('../../lib/bd/schemesApi', () => ({
   fetchAllOpenThreads: () => Promise.resolve([]),
 }));
 
+vi.mock('../../lib/bd/commercializationApi', () => ({
+  fetchBdEcfSummary: () => Promise.resolve({
+    fiscal_year: '2026-27',
+    service_quoted_inr: 200000,
+    service_received_inr: 100000,
+    licensing_received_inr: 500000,
+    licensing_pipeline_inr: 250000,
+    grant_receipts_fy_inr: 400000,
+    total_ecf_received_inr: 1000000,
+    revenue_distributed_fy_inr: 500000,
+    revenue_pending_approvals: 2,
+    pending_uc_finance: 1,
+    pending_service_payments: 3,
+    pending_milestone_receipts: 1,
+    open_idfs: 4,
+    annuities_due_90d: 1,
+  }),
+}));
+
 describe('BDView', () => {
-  it('renders KPIs, prescribed CSIR rules, and BD hub links', async () => {
+  it('renders KPIs, live queue counts, prescribed CSIR rules, and BD hub links', async () => {
     render(<MemoryRouter><BDView /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Business Development Desk' })).toBeInTheDocument();
     expect(screen.getByText('₹15 L')).toBeInTheDocument();
     expect(screen.getByText('40/40/20')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open BD Hub' })).toHaveAttribute('href', '/bd');
+    expect(await screen.findByText(/4 open IDF\(s\) · 1 annuity due within 90d/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 invoiced awaiting payment/i)).toBeInTheDocument();
   });
 });

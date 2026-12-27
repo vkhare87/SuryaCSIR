@@ -162,6 +162,12 @@ export default function AparView() {
             Staff ID: {report.staff_id} · Period: {report.period_from ?? '—'} to {report.period_to ?? '—'}
             {report.signed_pdf_path ? ' · Signed PDF attached' : ''}
           </p>
+          {report.entered_on_behalf_by && (
+            <p className="text-xs text-terracotta">
+              Draft entered on behalf of employee by HR/Admin
+              {report.entered_on_behalf_note ? ` — ${report.entered_on_behalf_note}` : ''}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -193,11 +199,13 @@ export default function AparView() {
               Download Signed Copy
             </Button>
           )}
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-sm text-text cursor-pointer">
-            <Upload size={14} />
-            <span>Upload Signed Copy</span>
-            <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => void handleUploadSigned(e)} />
-          </label>
+          {(report.status !== 'FINALIZED' || isHrAdmin) && (
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-sm text-text cursor-pointer">
+              <Upload size={14} />
+              <span>Upload Signed Copy</span>
+              <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => void handleUploadSigned(e)} />
+            </label>
+          )}
         </div>
       </div>
 

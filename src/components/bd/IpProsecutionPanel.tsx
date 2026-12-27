@@ -5,6 +5,7 @@ import { useData } from '../../contexts/DataContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Badge, Card } from '../ui/Cards';
 import { Button } from '../ui/Button';
+import { StaffMultiPicker } from '../ui/StaffPicker';
 import { friendlyError } from '../../lib/errors';
 import { rupees } from '../../lib/projects/heads';
 import {
@@ -63,7 +64,8 @@ export function IpProsecutionPanel() {
     division_code: '',
     ip_kind: 'Patent' as IpKind,
     lead_inventor_staff_id: '',
-    co_inventors: '',
+    co_inventor_staff_ids: [] as string[],
+    external_co_inventors: '',
     summary: '',
     commercial_potential: '',
   });
@@ -122,17 +124,22 @@ export function IpProsecutionPanel() {
     e.preventDefault();
     setBusy(true);
     try {
+      const staffCoInventors = idfForm.co_inventor_staff_ids.map((sid) => {
+        const s = staff.find((m) => m.ID === sid);
+        return s ? `${s.Name} (${s.ID})` : sid;
+      });
+      const extCoInventors = idfForm.external_co_inventors.split(',').map((s) => s.trim()).filter(Boolean);
       await saveIpDisclosure({
         title: idfForm.title,
         division_code: idfForm.division_code || divisions[0]?.divCode || 'GEN',
         ip_kind: idfForm.ip_kind,
         lead_inventor_staff_id: idfForm.lead_inventor_staff_id || null,
-        co_inventors: idfForm.co_inventors.split(',').map((s) => s.trim()).filter(Boolean),
+        co_inventors: [...staffCoInventors, ...extCoInventors],
         summary: idfForm.summary,
         commercial_potential: idfForm.commercial_potential,
         submit: true,
       });
-      setIdfForm({ title: '', division_code: '', ip_kind: 'Patent', lead_inventor_staff_id: '', co_inventors: '', summary: '', commercial_potential: '' });
+      setIdfForm({ title: '', division_code: '', ip_kind: 'Patent', lead_inventor_staff_id: '', co_inventor_staff_ids: [], external_co_inventors: '', summary: '', commercial_potential: '' });
       push('Invention disclosure submitted', 'success');
       await load();
     } catch (err) {
@@ -271,13 +278,25 @@ export function IpProsecutionPanel() {
                 <option value="">Lead inventor (optional)</option>
                 {staff.map((s) => <option key={s.ID} value={s.ID}>{s.Name}</option>)}
               </select>
+              <div className="sm:col-span-2 space-y-1.5">
+                <span className="block text-xs text-text-muted">In-house co-inventors</span>
+                <StaffMultiPicker
+                  values={idfForm.co_inventor_staff_ids}
+                  onChange={(ids) => setIdfForm((f) => ({ ...f, co_inventor_staff_ids: ids }))}
+                  excludeIds={idfForm.lead_inventor_staff_id ? [idfForm.lead_inventor_staff_id] : []}
+                  placeholder="Search co-inventor by name or ID…"
+                  ariaLabel="Search co-inventors"
+                />
+              </div>
               <input
-                placeholder="Co-inventors (comma-separated)"
-                className={`${inputCls} sm:col-span-2`}
-                value={idfForm.co_inventors}
-                onChange={(e) => setIdfForm((f) => ({ ...f, co_inventors: e.target.value }))}
+                placeholder="External co-inventors (optional, comma-separated)"
+                className={inputCls}
+                value={idfForm.external_co_inventors}
+                onChange={(e) => setIdfForm((f) => ({ ...f, external_co_inventors: e.target.value }))}
               />
-              <Button size="sm" type="submit" disabled={busy}><Plus size={13} className="mr-1" /> Submit IDF</Button>
+              <div className="sm:col-span-4 flex justify-end">
+                <Button size="sm" type="submit" disabled={busy}><Plus size={13} className="mr-1" /> Submit IDF</Button>
+              </div>
             </form>
           </Card>
 

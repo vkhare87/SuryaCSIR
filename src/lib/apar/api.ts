@@ -140,13 +140,33 @@ export async function saveAparSection(
   reportId: string,
   sectionKey: string,
   data: Record<string, unknown>,
+  proxyNote?: string,
 ): Promise<void> {
   const { error } = await sb().rpc('apar_section_save', {
     p_report_id: reportId,
     p_section_key: sectionKey,
     p_data: data,
+    p_proxy_note: proxyNote ?? null,
   });
   if (error) throw error;
+}
+
+export async function bulkInitiateAparReports(cycleId: string): Promise<number> {
+  const { data, error } = await sb().rpc('apar_bulk_initiate', { p_cycle_id: cycleId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+export async function bulkCommunicateAparReports(cycleId: string): Promise<number> {
+  const { data, error } = await sb().rpc('apar_bulk_communicate', { p_cycle_id: cycleId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+export async function bulkFinalizeExpiredAparReports(cycleId: string): Promise<number> {
+  const { data, error } = await sb().rpc('apar_bulk_finalize_expired', { p_cycle_id: cycleId });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
 export async function submitAparReport(reportId: string): Promise<void> {

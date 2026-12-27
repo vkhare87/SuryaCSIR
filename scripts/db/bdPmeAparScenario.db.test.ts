@@ -291,3 +291,190 @@ describe('faults found on 2026-12-27', () => {
     await move('bd', bd.tsp, 'INVOICED');
   });
 });
+
+describe('Phase 1 security & APAR integrity hardening (20261229000001)', () => {
+  it('locks down bd-documents storage reads to bd_caller_reads()', async () => {
+    await db.query(`INSERT INTO storage.objects (bucket_id, name) VALUES ('bd-documents', 'mou/confidential-nda.pdf')`);
+    const countFor = async (who: Who) =>
+      (await as(db, U[who], tx => tx.query(`SELECT 1 FROM storage.objects WHERE bucket_id = 'bd-documents'`))).rows.length;
+    expect(await countFor('emp1')).toBe(0);
+    expect(await countFor('hr')).toBe(0);
+    expect(await countFor('bd')).toBeGreaterThan(0);
+    expect(await countFor('pme')).toBeGreaterThan(0);
+    expect(await countFor('fin')).toBeGreaterThan(0);
+    expect(await countFor('dir')).toBeGreaterThan(0);
+  });
+
+  it('freezes apar_attach_signed_pdf after FINALIZED and rejects cross-report paths', async () => {
+    await expect(
+      driver.rpc('emp3', 'apar_attach_signed_pdf', { p_report_id: apar.g3, p_file_path: `${apar.g3}/new.pdf` }),
+    ).rejects.toThrow(/finalized/i);
+    await expect(
+      driver.rpc('hr', 'apar_attach_signed_pdf', { p_report_id: apar.g3, p_file_path: `${apar.g2}/wrong.pdf` }),
+    ).rejects.toThrow(/folder/i);
+    await driver.rpc('hr', 'apar_attach_signed_pdf', { p_report_id: apar.g3, p_file_path: `${apar.g3}/hr-final.pdf` });
+    const row = await one(`SELECT signed_pdf_path FROM apar_reports WHERE id = $1`, [apar.g3]);
+    expect(row.signed_pdf_path).toBe(`${apar.g3}/hr-final.pdf`);
+  });
+
+  it('detects Roman, Arabic, and abbreviated cadre strings without matching Group IV/4', async () => {
+    const check = async (g: string) => (await one(`SELECT public.apar_detect_cadre($1) AS c`, [g])).c;
+    expect(await check('Group 3')).toBe('GROUP_III');
+    expect(await check('Gr. III')).toBe('GROUP_III');
+    expect(await check('Grp-3(2)')).toBe('GROUP_III');
+    expect(await check('Gr. II')).toBe('GROUP_II');
+    expect(await check('Group 2')).toBe('GROUP_II');
+    expect(await check('Grp-1')).toBe('GROUP_I');
+    expect(await check('Gr. 1(a)')).toBe('GROUP_I');
+    expect(await check('Group IV')).toBeNull();
+    expect(await check('Group 4')).toBeNull();
+    expect(await check('Group 10')).toBeNull();
+  });
+
+  it('backfills ro_user_id on late login link and shows employee name + division in my_decisions()', async () => {
+    const lateUser = 'de100000-0000-4000-8000-000000000099';
+    const C3 = CYCLE.replace(/1$/, '3');
+    await db.query(`INSERT INTO auth.users (id, email) VALUES ($1, 'latero@demo.local')`, [lateUser]);
+    await db.query(`DELETE FROM public.user_roles WHERE user_id = $1`, [lateUser]);
+    await db.query(`INSERT INTO public.user_roles (user_id, role, division_code) VALUES ($1, 'Scientist', $2)`, [lateUser, DIV]);
+    await db.query(`UPDATE public.user_profiles SET active_role = 'Scientist' WHERE user_id = $1`, [lateUser]);
+    await db.query(`INSERT INTO public.staff ("ID", "Name", "Division", "Group", user_id) VALUES ('DEMO-RO-LATE', 'Dr. Late Link', $1, 'Group IV', NULL)`, [DIV]);
+    await db.query(`INSERT INTO appraisal_cycles (id, name, start_date, end_date, status) VALUES ($1, 'third', '2023-04-01', '2024-03-31', 'CLOSED')`, [C3]);
+
+    await driver.rpc('hr', 'apar_mapping_save', {
+      p_cycle_id: C3, p_staff_id: 'DEMO-G1', p_cadre_group: 'GROUP_I',
+      p_revo_staff_id: 'DEMO-REVO', p_ro_staff_ids: ['DEMO-RO-LATE'],
+    });
+    const rep = String(await driver.rpc('emp1', 'apar_report_create_or_get', { p_cycle_id: C3 }));
+    await driver.rpc('emp1', 'apar_report_submit', { p_report_id: rep });
+
+    const beforeLink = await one(`SELECT ro_user_id FROM apar_ro_appraisals WHERE report_id = $1 AND ro_staff_id = 'DEMO-RO-LATE'`, [rep]);
+    expect(beforeLink.ro_user_id).toBeNull();
+
+    // Link login after submission
+    await db.query(`UPDATE public.staff SET user_id = $1 WHERE "ID" = 'DEMO-RO-LATE'`, [lateUser]);
+
+    const afterLink = await one(`SELECT ro_user_id FROM apar_ro_appraisals WHERE report_id = $1 AND ro_staff_id = 'DEMO-RO-LATE'`, [rep]);
+    expect(afterLink.ro_user_id).toBe(lateUser);
+
+    const notif = await one(`SELECT title FROM notifications WHERE user_id = $1 AND dedupe_key = $2`, [lateUser, `apar-ro:${rep}:DEMO-RO-LATE`]);
+    expect(notif).toBeTruthy();
+
+    const decisions = await as(db, lateUser, tx => tx.query<Row>(`SELECT kind, title FROM public.my_decisions()`));
+    const aparRow = decisions.rows.find(r => r.kind === 'APAR_RO_MARKING');
+    expect(aparRow).toBeTruthy();
+    const emp = await one(`SELECT "Name" AS name, "Division" AS div FROM staff WHERE "ID" = 'DEMO-G1'`);
+    expect(String(aparRow!.title)).toContain(String(emp.name));
+    expect(String(aparRow!.title)).toContain(String(emp.div));
+    expect(String(aparRow!.title)).not.toContain('DEMO-G1');
+  });
+
+  it('replaces an unsubmitted RO on a SUBMITTED_TO_RO report and notifies the replacement', async () => {
+    const C5 = CYCLE.replace(/1$/, '5');
+    await db.query(`INSERT INTO appraisal_cycles (id, name, start_date, end_date, status) VALUES ($1, 'fifth', '2021-04-01', '2022-03-31', 'CLOSED')`, [C5]);
+    await driver.rpc('hr', 'apar_mapping_save', {
+      p_cycle_id: C5, p_staff_id: 'DEMO-G1', p_cadre_group: 'GROUP_I',
+      p_revo_staff_id: 'DEMO-REVO', p_ro_staff_ids: ['DEMO-RO'],
+    });
+    const rep = String(await driver.rpc('emp1', 'apar_report_create_or_get', { p_cycle_id: C5 }));
+    await driver.rpc('emp1', 'apar_report_submit', { p_report_id: rep });
+
+    await driver.rpc('hr', 'apar_mapping_save', {
+      p_cycle_id: C5, p_staff_id: 'DEMO-G1', p_cadre_group: 'GROUP_I',
+      p_revo_staff_id: 'DEMO-REVO', p_ro_staff_ids: ['DEMO-RO2'],
+    });
+
+    const ros = await db.query<Row>(`SELECT ro_staff_id FROM apar_ro_appraisals WHERE report_id = $1`, [rep]);
+    expect(ros.rows.map(r => r.ro_staff_id)).toEqual(['DEMO-RO2']);
+    const notif = await one(`SELECT id FROM notifications WHERE user_id = $1 AND dedupe_key = $2`, [U.ro2, `apar-ro:${rep}:DEMO-RO2`]);
+    expect(notif).toBeTruthy();
+  });
+});
+
+describe('Phase 2 APAR bulk HR RPCs & proxy entry audit (20261229000002)', () => {
+  const C4 = CYCLE.replace(/1$/, '4');
+  let repId: string;
+
+  beforeAll(async () => {
+    await db.query(`INSERT INTO appraisal_cycles (id, name, start_date, end_date, status) VALUES ($1, 'fourth', '2022-04-01', '2023-03-31', 'CLOSED')`, [C4]);
+    await driver.rpc('hr', 'apar_mapping_save', {
+      p_cycle_id: C4, p_staff_id: 'DEMO-G1', p_cadre_group: 'GROUP_I',
+      p_revo_staff_id: 'DEMO-REVO', p_ro_staff_ids: ['DEMO-RO'],
+    });
+    await driver.rpc('hr', 'apar_mapping_save', {
+      p_cycle_id: C4, p_staff_id: 'DEMO-G2', p_cadre_group: 'GROUP_II',
+      p_revo_staff_id: 'DEMO-REVO', p_ro_staff_ids: ['DEMO-RO2'],
+    });
+  });
+
+  it('refuses bulk HR RPCs from non-HR callers', async () => {
+    await expect(driver.rpc('emp1', 'apar_bulk_initiate', { p_cycle_id: C4 })).rejects.toThrow(/Only HRAdmin/i);
+    await expect(driver.rpc('emp1', 'apar_bulk_communicate', { p_cycle_id: C4 })).rejects.toThrow(/Only HRAdmin/i);
+    await expect(driver.rpc('emp1', 'apar_bulk_finalize_expired', { p_cycle_id: C4 })).rejects.toThrow(/Only HRAdmin/i);
+  });
+
+  it('bulk-initiates drafts for all mapped staff in a cycle and is idempotent', async () => {
+    expect(await driver.rpc('hr', 'apar_bulk_initiate', { p_cycle_id: C4 })).toBe(2);
+    expect(await driver.rpc('hr', 'apar_bulk_initiate', { p_cycle_id: C4 })).toBe(0);
+    const row = await one(`SELECT id FROM apar_reports WHERE cycle_id = $1 AND staff_id = 'DEMO-G1'`, [C4]);
+    repId = String(row.id);
+  });
+
+  it('records entered_on_behalf_by and note when HR edits another employee draft', async () => {
+    await driver.rpc('hr', 'apar_section_save', {
+      p_report_id: repId,
+      p_section_key: 'part1',
+      p_data: { name: 'Demo Helper One', division: DIV },
+      p_proxy_note: 'Entered from signed Hindi paper sheet',
+    });
+    const r = await one(`SELECT entered_on_behalf_by, entered_on_behalf_note FROM apar_reports WHERE id = $1`, [repId]);
+    expect(r.entered_on_behalf_by).toBe(U.hr);
+    expect(r.entered_on_behalf_note).toBe('Entered from signed Hindi paper sheet');
+  });
+
+  it('bulk-communicates reviewed APARs and bulk-finalizes only expired windows without pending representations', async () => {
+    await db.query(`UPDATE apar_reports SET status = 'REVIEWED_PENDING_DISCLOSURE' WHERE cycle_id = $1`, [C4]);
+    expect(await driver.rpc('hr', 'apar_bulk_communicate', { p_cycle_id: C4 })).toBe(2);
+
+    // Expire DEMO-G1 window only; keep DEMO-G2 unexpired
+    await db.query(`UPDATE apar_reports SET representation_due_at = now() - interval '1 day' WHERE cycle_id = $1 AND staff_id = 'DEMO-G1'`, [C4]);
+    await db.query(`UPDATE apar_reports SET representation_due_at = now() + interval '10 days' WHERE cycle_id = $1 AND staff_id = 'DEMO-G2'`, [C4]);
+    expect(await driver.rpc('hr', 'apar_bulk_finalize_expired', { p_cycle_id: C4 })).toBe(1);
+
+    const g1 = await one(`SELECT status FROM apar_reports WHERE cycle_id = $1 AND staff_id = 'DEMO-G1'`, [C4]);
+    const g2 = await one(`SELECT status FROM apar_reports WHERE cycle_id = $1 AND staff_id = 'DEMO-G2'`, [C4]);
+    expect(g1.status).toBe('FINALIZED');
+    expect(g2.status).toBe('COMMUNICATED');
+  });
+});
+
+describe('Phase 4 Go-Live Readiness summary RPC (20261229000003)', () => {
+  it('denies unauthorized callers and returns live readiness counts to HR/Director', async () => {
+    await expect(driver.rpc('emp1', 'go_live_readiness_summary', {})).rejects.toThrow(/Not authorized/i);
+    const s = await driver.rpc('hr', 'go_live_readiness_summary', {}) as Row;
+    expect(n(s, 'desks_total')).toBe(11);
+    expect(n(s, 'staff_total')).toBeGreaterThanOrEqual(4);
+    expect(n(s, 'apar_eligible_staff_count')).toBeGreaterThanOrEqual(3);
+    expect(n(s, 'open_appraisal_cycles_count')).toBeGreaterThanOrEqual(1);
+    expect(n(s, 'apar_mapped_in_open_cycle_count')).toBe(3);
+    expect(typeof s.staff_unlinked_login).toBe('number');
+    expect(typeof s.unverified_csir_rules_count).toBe('number');
+  });
+
+  it('allows an active equipment in-charge technician to log instrument usage and rejects unrelated callers', async () => {
+    await db.query(`INSERT INTO public.equipment ("UInsID", "Name", "Division") VALUES ('DEMO-EQ-1', 'XRD Unit', $1)`, [DIV]);
+    await db.query(`INSERT INTO public.equipment_in_charge (equipment_id, staff_id, from_on) VALUES ('DEMO-EQ-1', 'DEMO-G3', public.ist_today())`);
+    const today = String((await one(`SELECT public.ist_today()::text AS d`)).d);
+
+    await expect(
+      driver.rpc('emp1', 'equipment_log_usage', {
+        p_equipment_id: 'DEMO-EQ-1', p_used_on: today, p_hours: 1, p_user_staff_id: 'DEMO-G1', p_purpose: 'Unauthorized test',
+      }),
+    ).rejects.toThrow(/in-charge/i);
+
+    const logId = await driver.rpc('emp3', 'equipment_log_usage', {
+      p_equipment_id: 'DEMO-EQ-1', p_used_on: today, p_hours: 2, p_user_staff_id: 'DEMO-G3', p_purpose: 'Routine scan',
+    });
+    expect(logId).toBeTruthy();
+  });
+});
