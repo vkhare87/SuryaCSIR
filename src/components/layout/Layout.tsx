@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { NotificationBell } from './NotificationBell';
+import { JobGuide } from './JobGuide';
 import { SkipLink } from './SkipLink';
 import { SavedViewsMenu } from './SavedViewsMenu';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,6 +26,7 @@ import { useEntityBreadcrumb } from '../../hooks/useEntityBreadcrumb';
 import { useNavBadges } from '../../hooks/useNavBadges';
 import { useRecentRoutes } from '../../hooks/useRecentRoutes';
 import { useFocusMode } from '../../hooks/useFocusMode';
+import { useJobGuide } from '../../hooks/useJobGuide';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { ErrorBoundary, PageErrorCard } from '../ErrorBoundary';
 import { SuryaMark } from '../ui/SuryaMark';
@@ -61,6 +63,7 @@ export function Layout() {
   const toast = useToast();
   const { canAccess, controlsDegraded } = useFeatureControls();
   const copilot = useCopilot();
+  const jobGuide = useJobGuide();
   const lastRole = useRef(role);
   const canAsk = canAccess('/ask');
   // The round Ask button unmounts while the chat is open, so the chat cannot
@@ -146,10 +149,10 @@ export function Layout() {
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="p-1 -ml-1 shrink-0 hover:bg-surface-hover rounded-xl transition-colors"
+                  className="p-2 -ml-2 shrink-0 text-text hover:bg-surface-hover rounded-xl transition-colors"
                   aria-label="Open menu"
                 >
-                  <SuryaMark alt="" className="h-9 w-9 rounded-lg p-0.5" />
+                  <Menu size={22} aria-hidden="true" />
                 </button>
               )}
               <nav aria-label="Breadcrumb" className="min-w-0">
@@ -254,6 +257,7 @@ export function Layout() {
               )}
 
               <SavedViewsMenu />
+              <JobGuide guide={jobGuide} />
               <NotificationBell />
 
               {/* Unified Account, Role, Appearance & Density popover */}
