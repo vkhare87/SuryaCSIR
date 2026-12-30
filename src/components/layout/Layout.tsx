@@ -348,6 +348,8 @@ export function Layout() {
             onClose={() => setCommandPaletteOpen(false)}
             recentRoutes={recentRoutes}
             onToggleFocusMode={toggleFocusMode}
+            jobs={jobGuide.jobs}
+            onPickJob={id => { jobGuide.showJob(id); jobGuide.setOpen(true); }}
           />
         </Suspense>
       )}
