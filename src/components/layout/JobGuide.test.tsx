@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESS_MAP, type AccessPath } from '../../constants/access';
 import { useJobGuide } from '../../hooks/useJobGuide';
@@ -14,7 +14,7 @@ vi.mock('../../contexts/FeatureControlContext', () => ({
 }));
 
 function Bar() {
-  return <><JobGuide guide={useJobGuide()} /><p data-testid="at">{useLocation().pathname}</p></>;
+  return <><JobGuide guide={useJobGuide()} /><p data-testid="at">{useLocation().pathname}</p><Link to="/publication-files/1">go deeper</Link></>;
 }
 const show = () => render(<MemoryRouter initialEntries={['/scientist']}><Bar /></MemoryRouter>);
 const symbol = () => screen.getByRole('button', { name: /^How do I…\?/ });
@@ -51,7 +51,7 @@ describe('JobGuide', () => {
     click(/Run a research project/);
     expect(screen.getAllByRole('link', { name: /^Open: / })).toHaveLength(4);
     const review = row('Wait for the review');
-    expect(review.getByText('PME, Finance, Director')).toBeInTheDocument();
+    expect(review.getByText('PME or BD, Finance, committee, Director')).toBeInTheDocument();
     expect(review.queryByRole('link')).toBeNull();
   });
 
@@ -73,12 +73,24 @@ describe('JobGuide', () => {
     expect(screen.getByRole('button', { name: /Run a research project/ })).toBeInTheDocument();
   });
 
+  it('keeps Open when the user is on another page of the present step', () => {
+    show();
+    fireEvent.click(symbol());
+    click(/Send a paper to a journal/);
+    fireEvent.click(screen.getByRole('link', { name: 'Open: Open a file for the paper' }));
+    fireEvent.click(symbol());
+    expect(screen.queryByRole('link', { name: 'Open: Open a file for the paper' })).toBeNull();
+    fireEvent.click(screen.getByText('go deeper'));
+    expect(row('Open a file for the paper').getByText('You are here')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open: Open a file for the paper' })).toBeInTheDocument();
+  });
+
   it('a pick-any job shows no number', () => {
     show();
     fireEvent.click(symbol());
     click(/Book or ask for something/);
-    fireEvent.click(screen.getByRole('link', { name: 'Open: Ask for leave or a letter' }));
-    expect(screen.getByTestId('at')).toHaveTextContent('/desk');
+    fireEvent.click(screen.getByRole('link', { name: 'Open: Ask for leave' }));
+    expect(screen.getByTestId('at')).toHaveTextContent('/helpdesk/new');
     expect(symbol().textContent).not.toMatch(/\d\/\d/);
   });
 

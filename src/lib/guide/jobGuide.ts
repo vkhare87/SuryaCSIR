@@ -29,16 +29,19 @@ export function matchesJob(job: Job, query: string): boolean {
 }
 
 /**
- * Index of the step this page belongs to, or null. The step the user opened
- * wins when the page fits it; else the longest matching address, then the first.
+ * Index of the step this page belongs to, or null: the longest matching address.
+ * On a tie the step the user opened wins, then the first. A step at /new is a
+ * writing step: it fits a /new or /edit page better than a page to read.
  */
 export function stepAt(job: Job, opened: number, pathname: string): number | null {
   const fit = job.steps.map(({ to }) => {
     if (!to) return 0;
     const prefix = to.split('?')[0].replace(/\/new$/, '');
-    return (prefix === '/' ? HOMES.has(pathname) : under(pathname, prefix)) ? prefix.length : 0;
+    if (!(prefix === '/' ? HOMES.has(pathname) : under(pathname, prefix))) return 0;
+    if (!to.split('?')[0].endsWith('/new')) return prefix.length;
+    return prefix.length + (/\/(new|edit)$/.test(pathname) ? 0.5 : -0.5);
   });
-  if (fit[opened]) return opened;
   const best = Math.max(...fit);
-  return best ? fit.indexOf(best) : null;
+  if (!best) return null;
+  return fit[opened] === best ? opened : fit.indexOf(best);
 }

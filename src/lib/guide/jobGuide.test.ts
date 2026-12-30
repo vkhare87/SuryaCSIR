@@ -64,6 +64,15 @@ describe('jobsFor', () => {
   });
 });
 
+it('sends nobody to a wrong form or date', () => {
+  const leave = job('ask').steps.find(s => s.title === 'Ask for leave')!;
+  expect(leave.to).toBe('/helpdesk/new?key=leave'); // the leave form on the desk is for project staff
+  expect(job('appraisal').steps.filter(s => s.help?.includes('15 May')).map(s => s.title)).toEqual(['Write the work plan', 'Write the report']);
+  expect(job('let-in').steps[1].help).toContain('Link unambiguous names');
+  expect(job('decide').steps.map(s => s.to)).toEqual(expect.arrayContaining(['/projects', '/apar']));
+  expect(job('instrument').steps.map(s => s.title)).toContain('Report a fault');
+});
+
 it('finds a job by everyday words', () => {
   expect(JOBS.filter(j => matchesJob(j, ' Money ')).map(j => j.id)).toContain('change-project');
   expect(JOBS.filter(j => matchesJob(j, 'leave')).map(j => j.id)).toContain('ask');
@@ -85,5 +94,8 @@ it('knows which step a page belongs to', () => {
   expect(stepAt(job('run-project'), 0, '/calendar')).toBeNull();
   expect(stepAt(job('run-project'), 0, '/scientist')).toBeNull();
   expect(stepAt(job('appraisal'), 0, '/pms/reports/123/edit')).toBe(2);
+  expect(stepAt(job('appraisal'), 4, '/pms/reports/123/edit')).toBe(2); // a better fit beats the opened step
+  expect(stepAt(job('appraisal'), 2, '/pms/reports/123')).toBe(4); // reading, not writing
+  expect(stepAt(job('excel'), 0, '/data/links')).toBe(1);
   expect(stepAt(job('thesis'), 1, '/student')).toBe(0);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import { ChevronLeft, X } from 'lucide-react';
 import type { Job } from '../../constants/jobs';
@@ -43,6 +43,7 @@ interface StepsProps {
 }
 
 function Steps({ job, step, onStart, onBack }: StepsProps) {
+  const { pathname, search } = useLocation();
   const { canAccess } = useFeatureControls();
   return (
     <>
@@ -76,17 +77,18 @@ function Steps({ job, step, onStart, onBack }: StepsProps) {
               </div>
               {s.to && (!canAccess(accessPathOf(s.to)) ? (
                 <span className="w-24 shrink-0 text-xs text-text-muted">Switched off by the administrator.</span>
-              ) : here ? (
-                <span className="shrink-0 text-xs font-semibold text-terracotta">You are here</span>
               ) : (
-                <Link
+                <div className="shrink-0 flex flex-col items-end gap-1.5">
+                  {here && <span className="text-xs font-semibold text-terracotta">You are here</span>}
+                  {!(here && s.to === pathname + search) && <Link
                   to={s.to}
                   onClick={() => onStart(i)}
                   aria-label={`Open: ${s.title}`}
-                  className="shrink-0 px-3 py-1.5 rounded-lg bg-terracotta text-ivory text-sm font-medium hover:bg-terracotta-hover transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-terracotta text-ivory text-sm font-medium hover:bg-terracotta-hover transition-colors"
                 >
                   Open
-                </Link>
+                </Link>}
+                </div>
               ))}
             </li>
           );

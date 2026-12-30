@@ -96,8 +96,8 @@ panel again at the same job.
   pages it is hidden. It comes back when the user returns.
 - A page belongs to a step when its address starts with the address of the step
   (without `/new`). So `/proposals/123/edit` belongs to "Write the proposal" (`/proposals/new`).
-- If the step that the user opened fits the page, that step counts. If not, the
-  step with the longest matching address counts, and then the first one.
+- The step with the longest matching address counts. If two steps match equally,
+  the step that the user opened counts, and then the first one.
 - It ends when the user goes back to "All jobs", changes role or closes the tab. Another person who signs in on the same tab never sees it.
 - A page reload keeps it.
 - Jobs whose steps have no order show no number.
@@ -160,7 +160,7 @@ First version. "You" is the reader. Other names show who acts.
 
 Master Admin sees the jobs of HR Admin, System Admin, Finance Admin and PME.
 
-The build plan holds the exact texts and the order. "Book or ask for something" is last.
+`src/constants/jobs.ts` holds the exact texts and the order. The code review corrected some steps after this table was written. "Book or ask for something" is last.
 
 ## A mistake found on the way
 

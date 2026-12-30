@@ -30,13 +30,14 @@ const LEADS: Role[] = ['Scientist', ...HEADS];
 
 export const JOBS: Job[] = [
   {
-    id: 'clear-work', title: 'Clear the work of my division', about: 'Everything that needs your yes.',
+    id: 'clear-work', title: 'Clear the work of my division', about: 'The main things that need your yes.',
     words: 'approve decision review inbox', roles: HEADS, pickAny: true,
     steps: [
       { title: 'Work plans', to: '/pms/awp/inbox' },
       { title: 'Progress reports', to: '/reports' },
       { title: 'Papers', to: '/publication-files' },
       { title: 'Staff APAR', to: '/apar' },
+      { title: 'Leave and letters of project staff', to: '/desk?tab=leave' },
     ],
   },
   {
@@ -53,7 +54,7 @@ export const JOBS: Job[] = [
     words: 'proposal start new report closure funding', roles: LEADS,
     steps: [
       { title: 'Write the proposal', help: 'Fill the five parts. Upload the signed copy. Send it.', to: '/proposals/new' },
-      { title: 'Wait for the review', help: 'If it comes back, correct it and send it again.', who: 'PME, Finance, Director' },
+      { title: 'Wait for the review', help: 'If it comes back, correct it and send it again.', who: 'PME or BD, Finance, committee, Director' },
       { title: 'Keep the project file', help: 'Open your project. Use the Plan & Tasks tab for milestones.', to: '/projects' },
       { title: 'Send progress reports', help: 'Write one for each due date.', to: '/reports' },
       { title: 'Close the project', help: 'Open your project. Use the Closure tab.', to: '/projects' },
@@ -72,11 +73,11 @@ export const JOBS: Job[] = [
     id: 'appraisal', title: 'Do my yearly appraisal', about: 'From the work plan to the final result.',
     words: 'pms awp work plan report score', roles: LEADS,
     steps: [
-      { title: 'Write the work plan', help: 'Send it by 15 May.', to: '/pms/awp' },
+      { title: 'Write the work plan', help: 'This is the plan for the new year. Send it by 15 May.', to: '/pms/awp' },
       { title: 'Wait for approval', who: 'Your officers' },
-      { title: 'Write the report', help: 'SURYA can fill it from your records.', to: '/pms/reports/new' },
+      { title: 'Write the report', help: 'This is about the last year. Send it by 15 May too. Do not wait for the plan. SURYA can fill it from your records.', to: '/pms/reports/new' },
       { title: 'Wait for the score', who: 'The committees' },
-      { title: 'Read the result', help: 'You can answer within 15 days.', to: '/pms' },
+      { title: 'Read the result', help: 'You can answer within 15 days.', to: '/pms/reports' },
     ],
   },
   {
@@ -96,7 +97,7 @@ export const JOBS: Job[] = [
       { title: 'Fill the form', to: '/apar' },
       { title: 'Wait for the first marks', who: 'Your Reporting Officer' },
       { title: 'Wait for the second marks', who: 'Your Reviewing Officer' },
-      { title: 'Read the result', to: '/apar' },
+      { title: 'Read the result', help: 'You can object within 4 weeks.', to: '/apar' },
     ],
   },
   {
@@ -104,16 +105,19 @@ export const JOBS: Job[] = [
     words: 'equipment logbook fault calibration', roles: ['Technician'], pickAny: true,
     steps: [
       { title: 'Fill the logbook', help: 'Open the instrument.', to: '/facilities' },
+      { title: 'Report a fault', help: 'Use the button on your home page.', to: '/' },
       { title: 'See the bookings', to: '/desk?tab=instruments' },
     ],
   },
   {
-    id: 'decide', title: 'Take the decisions that wait for me', about: 'Everything that needs your yes.',
+    id: 'decide', title: 'Take the decisions that wait for me', about: 'The main things that need your yes.',
     words: 'approve sign', roles: ['Director'], pickAny: true,
     steps: [
       { title: 'Proposals', to: '/proposals' },
       { title: 'Work plans', to: '/pms/awp/inbox' },
       { title: 'Papers', to: '/publication-files' },
+      { title: 'Project changes and closures', help: 'Open the project. Use the Changes and Closure tabs.', to: '/projects' },
+      { title: 'Staff APAR', to: '/apar' },
     ],
   },
   {
@@ -140,7 +144,7 @@ export const JOBS: Job[] = [
     steps: [
       { title: 'See your contract dates', help: 'They are on your home page.', to: '/' },
       { title: 'Send a work report', help: 'Use the form on your home page.', to: '/' },
-      { title: 'Wait for the review', who: 'Your project leader' },
+      { title: 'Wait for the review', help: 'If it comes back, correct it and send it again.', who: 'Your project leader' },
     ],
   },
   {
@@ -233,7 +237,7 @@ export const JOBS: Job[] = [
     words: 'user login access role', roles: ['SystemAdmin'],
     steps: [
       { title: 'Approve the request', to: '/admin/access-requests' },
-      { title: 'Match the login to the person', to: '/data/links' },
+      { title: 'Match the login to the person', help: 'Press "Link unambiguous names". The login must use the same email as the staff record.', to: '/data/links' },
     ],
   },
   {
@@ -245,7 +249,8 @@ export const JOBS: Job[] = [
     id: 'ask', title: 'Book or ask for something', about: 'Leave, letters, instruments and forms.',
     words: 'leave letter instrument booking form certificate help', roles: VERIFIED, pickAny: true,
     steps: [
-      { title: 'Ask for leave or a letter', to: '/desk?tab=leave' },
+      { title: 'Ask for leave', help: 'Your request goes to HR.', to: '/helpdesk/new?key=leave' },
+      { title: 'Ask for a letter', to: '/desk?tab=leave' },
       { title: 'Book an instrument', to: '/desk?tab=instruments' },
       { title: 'Find a form', to: '/desk' },
       { title: 'Ask for anything else', help: 'It goes to the right office.', to: '/helpdesk/new' },
