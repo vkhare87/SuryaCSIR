@@ -38,7 +38,7 @@ export function stepAt(job: Job, opened: number, pathname: string): number | nul
     if (!to) return 0;
     const prefix = to.split('?')[0].replace(/\/new$/, '');
     if (!(prefix === '/' ? HOMES.has(pathname) : under(pathname, prefix))) return 0;
-    if (!to.split('?')[0].endsWith('/new')) return prefix.length;
+    if (!/\/new$/.test(to.split('?')[0])) return prefix.length;
     return prefix.length + (/\/(new|edit)$/.test(pathname) ? 0.5 : -0.5);
   });
   const best = Math.max(...fit);
