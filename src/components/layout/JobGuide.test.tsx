@@ -82,6 +82,15 @@ describe('JobGuide', () => {
     expect(symbol().textContent).not.toMatch(/\d\/\d/);
   });
 
+  it('a job of one step shows no number', () => {
+    role = 'HRAdmin';
+    show();
+    fireEvent.click(symbol());
+    click(/Run the staff APAR/);
+    fireEvent.click(screen.getByRole('link', { name: 'Open: Set the officers and follow the dates' }));
+    expect(symbol()).not.toHaveTextContent('1/1');
+  });
+
   it('says when a page is switched off', () => {
     off = '/reports';
     show();

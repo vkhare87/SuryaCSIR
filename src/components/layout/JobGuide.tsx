@@ -130,7 +130,7 @@ export function JobGuide({ guide }: { guide: JobGuideState }) {
   }, [open, jobId]);
 
   if (jobs.length === 0) return null;
-  const numbered = job && step !== null && !job.pickAny;
+  const numbered = job && step !== null && !job.pickAny && job.steps.length > 1;
 
   return (
     // The panel is placed against this box, and on a phone against the header:
@@ -144,14 +144,14 @@ export function JobGuide({ guide }: { guide: JobGuideState }) {
         aria-label={`How do I…?${numbered ? `, step ${step + 1} of ${job.steps.length}` : ''}`}
         title="How do I…?"
         className={clsx(
-          'inline-flex items-center gap-1.5 p-1 lg:pr-2.5 rounded-lg border text-xs font-medium text-text whitespace-nowrap transition-colors',
+          'relative inline-flex items-center gap-1.5 p-1 xl:pr-2.5 rounded-lg border text-xs font-medium text-text whitespace-nowrap transition-colors',
           open ? 'border-terracotta/60' : 'border-border hover:border-terracotta/60',
         )}
       >
         <SuryaMark alt="" className="h-7 w-7 rounded-md p-0.5" />
-        <span className="hidden lg:inline">How do I…?</span>
+        <span className="hidden xl:inline">How do I…?</span>
         {numbered && (
-          <span className="px-1.5 py-0.5 rounded-full bg-terracotta text-ivory font-mono tabular-nums text-[10px] font-semibold leading-none">
+          <span className="absolute -top-1.5 -right-2 px-1.5 py-0.5 rounded-full bg-terracotta text-ivory font-mono tabular-nums text-[10px] font-semibold leading-none">
             {step + 1}/{job.steps.length}
           </span>
         )}

@@ -235,7 +235,8 @@ export function Layout() {
                   onClick={() => copilot.openCopilot()}
                   aria-label="Open Ask SURYA Copilot"
                   title="Ask SURYA (⌘J)"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-terracotta/10 border border-terracotta/25 text-terracotta hover:bg-terracotta/15 text-xs font-medium transition-colors"
+                  // A phone has Ask in the bottom bar; the top bar has no room for it.
+                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-terracotta/10 border border-terracotta/25 text-terracotta hover:bg-terracotta/15 text-xs font-medium transition-colors"
                 >
                   <Sparkles size={14} className="shrink-0" />
                   <span className="hidden xl:inline">Ask</span>
