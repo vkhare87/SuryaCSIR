@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CommandPalette from './CommandPalette';
+import { JOBS } from '../constants/jobs';
 
 const mockNavigate = vi.fn();
 const mockSetTheme = vi.fn();
@@ -90,6 +91,24 @@ describe('CommandPalette keyboard-first command center', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
 
     expect(mockSetTheme).toHaveBeenCalledWith('dark');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('finds a job by an everyday word and opens the guide at it', () => {
+    const onClose = vi.fn();
+    const pick = vi.fn();
+    render(
+      <MemoryRouter>
+        <CommandPalette isOpen onClose={onClose} jobs={JOBS} onPickJob={pick} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Ask for more time or money')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Search commands, pages, or records/i), { target: { value: 'money' } });
+    expect(screen.getByText('How do I…?')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Ask for more time or money'));
+
+    expect(pick).toHaveBeenCalledWith('change-project');
     expect(onClose).toHaveBeenCalled();
   });
 });

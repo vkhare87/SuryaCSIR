@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Search, Users, Briefcase, BookOpen, Microscope, Building2,
   Lightbulb, FlaskConical, FileText, Network, Sparkles, X,
-  Clock, Sun, Moon, Layout as LayoutIcon, Maximize2, ArrowRight, Repeat,
+  Clock, Compass, Sun, Moon, Layout as LayoutIcon, Maximize2, ArrowRight, Repeat,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../contexts/AuthContext';
@@ -15,6 +15,8 @@ import { ENTITY_META } from '../lib/entities';
 import { ALL_NAV_ITEMS } from '../constants/navigation';
 import { ROLE_LABELS } from '../constants/access';
 import { ROLE_ROUTES } from '../constants/roleRoutes';
+import type { Job } from '../constants/jobs';
+import { matchesJob } from '../lib/guide/jobGuide';
 import { searchDocuments, getDocumentUrl, openDocumentUrl, type DocumentHit } from '../lib/documents/registry';
 import type { RecentRoute } from '../hooks/useRecentRoutes';
 import type {
@@ -111,10 +113,13 @@ interface CommandPaletteProps {
   onClose: () => void;
   recentRoutes?: RecentRoute[];
   onToggleFocusMode?: () => void;
+  /** Jobs of the job guide; picking one opens the guide at it. */
+  jobs?: Job[];
+  onPickJob?: (id: string) => void;
 }
 
 export default function CommandPalette({
-  isOpen, onClose, recentRoutes = [], onToggleFocusMode,
+  isOpen, onClose, recentRoutes = [], onToggleFocusMode, jobs, onPickJob,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -235,7 +240,20 @@ export default function CommandPalette({
       ? actions.filter(a => `${a.primary} ${a.secondary ?? ''}`.toLowerCase().includes(q))
       : actions.slice(0, 3);
 
-    // 3. Permitted Pages & Navigation
+    // 3. Jobs of the job guide (when typing)
+    if (q) {
+      jobs?.filter(j => matchesJob(j, q)).slice(0, 3).forEach(j => list.push({
+        id: `job:${j.id}`,
+        section: 'How do I…?',
+        icon: <Compass size={15} />,
+        primary: j.title,
+        secondary: j.about,
+        badge: 'Job',
+        run: () => { onPickJob?.(j.id); handleClose(); },
+      }));
+    }
+
+    // 4. Permitted Pages & Navigation
     const permittedNav = ALL_NAV_ITEMS
       .filter(n => canAccess(n.path))
       .map(n => ({ ...n, resolvedPath: n.path === '/' ? dashboardPath : n.path }));
@@ -259,7 +277,7 @@ export default function CommandPalette({
       });
     });
 
-    // 4. Records & Documents (when typing)
+    // 5. Records & Documents (when typing)
     if (q) {
       const results = searchAll(q, {
         staff: canAccess('/staff') ? staff : [],
@@ -378,7 +396,7 @@ export default function CommandPalette({
 
     return list;
   }, [
-    query, role, roles, recentRoutes, theme, density, canAccess, copilot, onToggleFocusMode,
+    query, role, roles, recentRoutes, theme, density, canAccess, copilot, onToggleFocusMode, jobs, onPickJob,
     staff, projects, phDStudents, scientificOutputs, ipIntelligence, equipment, divisions, docHits, meetings,
     go, handleClose, navigate, setActiveRole, setDensity, setTheme,
   ]);

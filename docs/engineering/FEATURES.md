@@ -98,6 +98,15 @@ When you ship a new feature or modify an existing one, copy this block into the 
   - The Role Guide is public, so HR, Finance, System and Master Admin show a one-line summary only, and pages of the Admin menu are never listed.
   - The Features page shows **Open** for what the user can open (role, personal grant, switches), and otherwise who can. People still waiting for a role do not see the Admin section.
 
+### Job Guide ("How do I…?")
+- **What it does:** Shows the common jobs of the active role as short steps: what to do, who acts, and a button that opens the right page.
+- **Who uses it:** Every signed-in user with a role. People still waiting for a role do not see it.
+- **Where to find it:** The SURYA symbol next to the notification bell. `Ctrl+K` also finds jobs by everyday words ("money", "leave").
+- **How it works:**
+  - The jobs live in `src/constants/jobs.ts`; the rules are in `src/lib/guide/jobGuide.ts`. Links only: a switched-off page has no button, and a job with no page the user can open is hidden.
+  - After the user opens a step, the symbol shows the step number (for example 1/5) on the pages of that job. The open job is kept in this browser tab (`sessionStorage`), for this user and role only.
+  - Tests check every address against `ACCESS_MAP` and the routes in `App.tsx`.
+
 ### Navigation, Command Palette, Theme & Accessibility
 - **What it does:** Keeps daily navigation fast across desktop and mobile while enforcing institute accessibility and layout standards.
 - **Who uses it:** All authenticated users.

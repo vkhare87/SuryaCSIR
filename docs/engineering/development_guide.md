@@ -271,6 +271,7 @@ Before requesting review, and again as the reviewer:
 - [ ] All derived data is in `useMemo`
 - [ ] Semantic Tailwind tokens only — no raw `bg-white` / `text-gray-500` / `[#hex]`
 - [ ] New route is in `ACCESS_MAP`, `FEATURE_LABELS`, and `Sidebar`
+- [ ] New page or tab: check whether a job in `src/constants/jobs.ts` should use it
 - [ ] Type-only imports use `import type`
 - [ ] Loading and empty states exist; error path renders `EmptyState` with `error`
 
