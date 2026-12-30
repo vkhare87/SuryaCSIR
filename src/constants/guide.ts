@@ -122,7 +122,7 @@ export const ROLE_GUIDE: Record<Exclude<Role, 'DefaultUser'>, RoleGuideEntry> = 
     summary: 'You lead a group and approve its work.',
     jobs: [
       'See everything that waits for your decision in one list.',
-      'Approve proposals, progress reports and papers.',
+      'Approve progress reports and papers.',
       'Review the work plans of your staff.',
       'See the staff, projects, students and instruments of your own division.',
       'Do your own research work too: proposals, reports and appraisal.',
@@ -132,7 +132,7 @@ export const ROLE_GUIDE: Record<Exclude<Role, 'DefaultUser'>, RoleGuideEntry> = 
     summary: 'You lead a division and approve its work.',
     jobs: [
       'See everything that waits for your decision in one list.',
-      'Approve proposals, progress reports and papers.',
+      'Approve progress reports and papers.',
       'Review the work plans of your staff.',
       'See the staff, projects, students and instruments of your own division.',
       'Plan for retirements and vacant posts.',
