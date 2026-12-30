@@ -1,6 +1,6 @@
 # Job guide: design
 
-Date: 2026-12-30 · Status: waits for the owner's approval
+Date: 2026-12-30 · Status: approved by the owner, with the mock `docs/superpowers/mockups/job-guide-mock.html`
 
 ## Why
 
@@ -16,7 +16,7 @@ We read the audience as staff who get no training (our reading, not yet confirme
 
 ## Goals
 
-1. A new user finds the right page for a common job from the home page, without knowing its name.
+1. A new user finds the right page for a common job from any page, without knowing its name.
 2. Each job shows its steps in order, who does each step, and a button that opens the page or tab.
 3. On a page, the user can see which step it is and what comes next.
 4. It works on day one with no records, and on a phone.
@@ -43,68 +43,69 @@ We read the audience as staff who get no training (our reading, not yet confirme
 | B. Live tracker | Shows exactly where you are. | Own rules for each job. Empty for a new user. Repeats waiting work on the home page. |
 | Pop-up tour | Quick to add. | People close it, and then the help is gone. Dropped. |
 
-The owner picked A on 2026-12-30.
+The owner picked A on 2026-12-30. The first mock put a card on the home page and a line on
+each page. The owner refused both, because they take space from the home page. The guide
+now opens from a SURYA symbol next to the bell, in a floating panel.
 
 ## What the user sees
 
-### 1. Home card: "What do you want to do?"
+### 1. The symbol
 
-At the top of the home page. It shows up to four jobs of the active role, then "See all".
+The SURYA symbol sits in the top bar, just left of the notification bell. On a
+wide screen it also has the words "How do I…?". On a narrow screen it is the symbol only.
 
-```
-What do you want to do?                                   [Hide]
-[Run a research project] [Do my yearly appraisal]
-[Send a paper to a journal] [Book or ask for something]   See all
-```
+Nothing is added to the home page or to any other page.
 
-"Hide" folds it to one line ("What do you want to do? Show"). The browser
-remembers this for that user.
+On a phone, the top left button that opens the menu is a SURYA symbol today. It
+becomes the normal menu sign (three lines), so that there are not two equal symbols.
 
-### 2. The page "How do I…?"
+### 2. The floating panel
 
-The present Features page gets this new name and two tabs: **Jobs** (opens
-first) and **All pages** (what it shows today). The address stays `/features`.
-In the menu it moves from Discover to Home, under "My day". So it is on the
-first list that each user sees, also in the phone menu.
+A click opens a panel over the page. It shows a search box ("What do you want
+to do?"), the jobs of the active role, and a link at the bottom: "See every page
+of SURYA" (the present Features page, not changed).
 
-One job looks like this:
+A click on a job shows its steps in the same panel:
 
 ```
+‹ All jobs
 Run a research project
 From the first idea to a closed project.
 
- 1  Write the proposal              You                        [Open]
+ 1  Write the proposal                        You are here
     Fill the five parts. Upload the signed copy. Send it.
- 2  Wait for the review             PME, Finance, Director
+    You
+ 2  Wait for the review
     If it comes back, correct it and send it again.
- 3  Keep the project file           You                        [Open]
-    Open your project. Use Plan & Tasks for milestones.
- 4  Send progress reports           You                        [Open]
- 5  Close the project               You                        [Open]
-    Open your project. Use the Closure tab.
+    PME, Finance, Director
+ 3  Keep the project file                          [Open]
+    Open your project. Use the Plan & Tasks tab for milestones.
+    You
 ```
 
-Each job has its own address (`/features?job=run-project`), so it can be sent in a message.
+- "Open" goes to the page and closes the panel, so it does not cover the work.
+- A click outside, the x and the Escape key also close it.
 
-### 3. The line at the top of a page
+### 3. The step number
 
-```
-Run a research project · Step 1 of 5 · Next: Wait for the review (PME, Finance, Director)   [All steps] [x]
-```
+After the user opens a step, the symbol shows a small "1/5". A click opens the
+panel again at the same job.
 
-- It shows only after the user opens a step from a job. A daily user who goes
-  through the menu never sees it.
-- It stays while the user is on a page of that job, and changes step with the page.
-- It ends when the user presses x, picks another job, changes role, signs out or closes the tab.
-- On a page that is not in the job, it is not shown. It comes back when the user returns.
-- A page belongs to a step when both have the same access path. So `/proposals/123/edit` belongs to the step "Write the proposal" (`/proposals/new`).
-- When two steps share one page, it shows the step that the user opened. If the user opened neither, it shows the first.
+- A daily user who never opens a step never sees the number.
+- The number shows on the pages of that job and changes with the page. On other
+  pages it is hidden. It comes back when the user returns.
+- A page belongs to a step when its address starts with the address of the step
+  (without `/new`). So `/proposals/123/edit` belongs to "Write the proposal" (`/proposals/new`).
+- If the step that the user opened fits the page, that step counts. If not, the
+  step with the longest matching address counts, and then the first one.
+- It ends when the user goes back to "All jobs", changes role or closes the tab. Another person who signs in on the same tab never sees it.
 - A page reload keeps it.
+- Jobs whose steps have no order show no number.
 
 ### 4. Search
 
-The search box (Ctrl+K) also finds jobs, by title and by everyday words. "leave"
-finds "Ask for leave"; "money" finds "Ask for more time or money".
+The search box in the top bar (Ctrl+K) also finds jobs, by title and by everyday
+words. "money" finds "Ask for more time or money". A click opens the panel at that job.
 
 ## Rules
 
@@ -118,10 +119,9 @@ finds "Ask for leave"; "money" finds "Ask for more time or money".
 - A step cannot open "your" project, because the guide does not read records.
   It opens the project list, and the text names the tab to use.
 - Pages that need a computer keep their present message on a phone.
-- Guest and people who wait for a role get no jobs. Their home page already
-  shows how to ask for access. They see "All pages" only.
-- The Empowered Committee has no home page of its own (it starts at `/pms`), so
-  it gets the page, the line and search, but not the home card.
+- Guest and people who wait for a role get no jobs and no symbol. Their home page
+  already shows how to ask for access.
+- In Focus Mode the top bar is hidden, so the symbol is hidden too.
 
 ## The jobs
 
@@ -155,13 +155,12 @@ First version. "You" is the reader. Other names show who acts.
 | Give the final appraisal score | Empowered Committee | Read and score `/pms/committee` → the scientist may object |
 | Book or ask for something | all approved roles | Leave or a letter `/desk?tab=leave` · instrument `/desk?tab=instruments` · forms `/desk` · anything else `/helpdesk/new` |
 
-`→` means the steps are in order (numbers). `·` means pick any (dots, and the
-line says the job name only, with no step number).
+`→` means the steps are in order (numbers). `·` means pick any (dots, and no step number).
+"Get ready for the thesis" and "Book or ask for something" are also pick-any jobs.
 
-Master Admin sees the jobs of HR Admin, System Admin, Finance Admin and PME, in groups. The home card shows the first job of the first three groups.
+Master Admin sees the jobs of HR Admin, System Admin, Finance Admin and PME.
 
-The home card shows the first four jobs in the order of the table for that role.
-"Book or ask for something" always takes the fourth place.
+The build plan holds the exact texts and the order. "Book or ask for something" is last.
 
 ## A mistake found on the way
 
@@ -171,33 +170,15 @@ committee and the Director. This work corrects that text.
 
 ## For the builder
 
-- One new list, `src/constants/jobs.ts`, next to `guide.ts`. The home card, the
-  page, the line and search all read it. No text about a job lives anywhere else.
-- A step holds its text, who acts (empty means the reader) and an optional address.
-  The access path comes from the address (longest match in `ACCESS_MAP`), not from a second field.
-- Home card: in `src/pages/Dashboard.tsx`, inside `withActions`, so all home pages get it once.
-- Line: in `src/components/layout/Layout.tsx`, above the page. Not in Focus Mode.
-- Use the present parts (`Card`, `Tabs`, `Button`) and DESIGN.md tokens. Terracotta only for the active step.
-- `StageStepper` stays for live progress in forms. The guide does not use its tick marks, because it does not know what is done.
-- Menu name changes in `navigation.ts` and `FEATURE_LABELS`. Regenerate `role_features.md` if its test asks for it. Update `FEATURES.md`.
-- The public role guide (`/guide`) keeps its short texts.
+- One list of jobs, `src/constants/jobs.ts`. The panel and search read it. No text about a job lives anywhere else.
+- The access path of a step comes from its address (longest match in `ACCESS_MAP`), not from a second field.
+- Use the present parts and DESIGN.md tokens.
+- The home pages, the Features page and the menu list do not change.
+- The build plan is `docs/superpowers/plans/2026-12-30-job-guide.md`.
 
 ## Checks
 
-- Test: each own step of each job can be opened by each role of the job. A future access change that breaks a step fails the build.
-- Test: each address in the list matches a real route, and each `?tab=` is a real tab.
-- Test: each role except Guest and Pending has at least one job.
-- Test: the line shows after a step is opened, not from the menu, and x ends it.
-- By hand: walk each job on the practice site, on a computer and a phone width, and correct any step text that does not match the screen.
-
-## Order of work
-
-1. The list, the page and search, with the Scientist jobs.
-2. The home card and the line.
-3. The jobs of the other roles.
-
-## Calls made without asking
-
-- The Features page is renamed, not joined by a second help page.
-- The line shows only after the user starts a job.
-- "Hide" is kept in the browser, not in the database.
+- Each own step of each job can be opened by each role of the job. A later access change that breaks a step fails the test.
+- Each address is a real route, and each `?tab=` is a real tab.
+- Each role except Guest and Pending has at least one job.
+- By hand: walk each job on the practice site, on a computer and a phone width. Correct any step text that does not match the screen.
