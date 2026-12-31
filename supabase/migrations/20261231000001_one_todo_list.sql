@@ -38,7 +38,7 @@ AS $$
 $$;
 
 -- A division head cannot read project_staff_persons; the list needs the name only.
-CREATE OR REPLACE FUNCTION public.project_leave_person_name(p_user_id uuid, p_person_id uuid)
+CREATE OR REPLACE FUNCTION public.project_leave_person_name(p_leave_id uuid)
 RETURNS text
 LANGUAGE sql
 STABLE
@@ -46,15 +46,16 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
     SELECT ps.name
-      FROM public.project_staff_persons ps
+      FROM public.project_leave_requests l
+      JOIN public.project_staff_persons ps ON ps.id = l.person_id OR ps.user_id = l.user_id
      WHERE auth.uid() IS NOT NULL
-       AND public.project_leave_caller_heads(p_user_id, p_person_id)
-       AND (ps.id = p_person_id OR ps.user_id = p_user_id)
-     ORDER BY (ps.id = p_person_id) DESC NULLS LAST
+       AND l.id = p_leave_id
+       AND public.project_leave_caller_heads(l.user_id, l.person_id)
+     ORDER BY (ps.id = l.person_id) DESC NULLS LAST
      LIMIT 1;
 $$;
-REVOKE ALL ON FUNCTION public.project_leave_person_name(uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.project_leave_person_name(uuid, uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.project_leave_person_name(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.project_leave_person_name(uuid) TO authenticated, service_role;
 
 -- ── 2. Instruments: the person in charge, without the Director and admins ──
 
@@ -141,6 +142,8 @@ AS $$
           JOIN public.proposals pr ON pr.id = prs.proposal_id
          WHERE prs.status = 'PENDING'
            AND pr.status IN ('SUBMITTED', 'UNDER_REVIEW', 'RECOMMENDED')
+           -- A party to the proposal may not record its steps (proposal_caller_may_act).
+           AND NOT COALESCE(public.proposal_caller_is_party(pr), false)
            AND prs.round = (SELECT max(m.round) FROM public.proposal_review_steps m WHERE m.proposal_id = prs.proposal_id)
            AND NOT EXISTS (SELECT 1 FROM public.proposal_review_steps e
                             WHERE e.proposal_id = prs.proposal_id AND e.round = prs.round
@@ -188,6 +191,7 @@ AS $$
          WHERE pcs.status = 'PENDING'
            AND pcr.status IN ('SUBMITTED', 'UNDER_REVIEW')
            AND pcs.round = pcr.round
+           AND NOT public.project_caller_is_party(pcr.project_id)
            AND NOT EXISTS (SELECT 1 FROM public.project_change_steps e
                             WHERE e.change_id = pcs.change_id AND e.round = pcs.round
                               AND e.seq < pcs.seq AND e.status = 'PENDING')
@@ -214,6 +218,7 @@ AS $$
          WHERE pcomp.status = 'PENDING'
            AND pcr.status IN ('SUBMITTED', 'UNDER_REVIEW')
            AND pcomp.round = pcr.round
+           AND NOT public.project_caller_is_party(pcr.project_id)
            AND NOT EXISTS (SELECT 1 FROM public.project_completion_steps e
                             WHERE e.report_id = pcomp.report_id AND e.round = pcomp.round
                               AND e.seq < pcomp.seq AND e.status = 'PENDING')
@@ -488,8 +493,10 @@ AS $$
             '/publication-files'::text
           FROM public.publication_files f
          WHERE f.status IN ('ETHICS_CHECK', 'CLEARED')
+           -- publication_consent() needs the staff link; a match by email only cannot consent.
            AND EXISTS (SELECT 1 FROM public.publication_author_consents c
-                        WHERE c.file_id = f.id AND c.consented_at IS NULL AND c.staff_id = public.caller_staff_id())
+                         JOIN public.staff s ON s."ID" = c.staff_id
+                        WHERE c.file_id = f.id AND c.consented_at IS NULL AND s.user_id = (SELECT auth.uid()))
 
         UNION ALL
 
@@ -498,7 +505,7 @@ AS $$
             'STAFF_LEAVE'::text,
             'project_leave'::text,
             l.id::text,
-            'Leave: ' || coalesce(nullif(btrim(public.project_leave_person_name(l.user_id, l.person_id)), ''), 'project staff') || ', ' || l.from_on || ' to ' || l.to_on,
+            'Leave: ' || coalesce(nullif(btrim(public.project_leave_person_name(l.id)), ''), 'project staff') || ', ' || l.from_on || ' to ' || l.to_on,
             l.user_id,
             l.created_at,
             true,

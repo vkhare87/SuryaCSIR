@@ -8,6 +8,9 @@ import { STEP_LABELS, changeKindInfo } from '../projects/changes';
 import { refersToStaff } from '../relations';
 import { retirementDate, yearsUntilRetirement } from '../staff/retirement';
 import { inboxBucket, isReviewer } from '../contributions/state';
+import { PMS_DEADLINES } from '../pms/constants';
+import { isSystemLocked } from '../pms/deadlines';
+import { pmsTrack } from '../pms/permissions';
 
 export interface MyAction {
   id: string;
@@ -38,6 +41,9 @@ const CONTRACT_HORIZON_DAYS = 60;
 const MS_PER_DAY = 86400000;
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+/** Self-appraisals and work plans share one last date: 15 May. */
+const selfAppraisalDue = (year: string) =>
+  `${year.slice(0, 4)}-${String(PMS_DEADLINES.SELF_APPRAISAL.month).padStart(2, '0')}-${PMS_DEADLINES.SELF_APPRAISAL.day}`;
 
 export type DueUrgency = 'overdue' | 'soon' | 'later' | 'none';
 const DUE_SOON_DAYS = 14;
@@ -126,6 +132,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     });
   }
   const now = new Date();
+  const todayIst = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   for (const r of reports) {
     if (r.scientistId === userId && r.status === 'DRAFT') {
@@ -134,21 +141,23 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         kind: 'pms-draft',
         label: 'PMS report in draft',
         detail: 'Complete and submit your appraisal report',
-        due: r.cycle?.endDate ?? null,
+        due: r.cycle ? selfAppraisalDue(r.cycle.endDate) : null,
         link: `/pms/reports/${r.id}/edit`,
       });
     }
   }
 
-  if (APPRAISED.includes(role)) {
+  const designation = staff.find(s => s.ID === ownStaffId)?.Designation;
+  // The report page refuses a designation that has no track, and every write after 30 November.
+  if (APPRAISED.includes(role) && (!designation || pmsTrack(role, designation) !== null)) {
     for (const c of cycles) {
-      if (c.status !== 'OPEN' || reports.some(r => r.scientistId === userId && r.cycleId === c.id)) continue;
+      if (c.status !== 'OPEN' || isSystemLocked(c, now) || reports.some(r => r.scientistId === userId && r.cycleId === c.id)) continue;
       actions.push({
         id: `pms-start-${c.id}`,
         kind: 'pms-draft',
         label: 'Self-appraisal not started',
         detail: c.name,
-        due: c.endDate,
+        due: selfAppraisalDue(c.endDate),
         link: '/pms/reports/new',
       });
     }
@@ -156,13 +165,17 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
 
   for (const w of workPlans) {
     if (!ownStaffId || w.staffId !== ownStaffId || (w.status !== 'DRAFT' && w.status !== 'RETURNED')) continue;
+    // After the last date only HR can forward the plan, and only a returned plan of this year still matters.
+    const due = selfAppraisalDue(w.reportingYear);
+    const past = todayIst > due;
+    if (past && (w.status === 'DRAFT' || todayIst > `${Number(due.slice(0, 4)) + 1}-03-31`)) continue;
     actions.push({
       id: `awp-${w.id}`,
       kind: 'work-plan',
       label: w.status === 'DRAFT' ? 'Work plan not sent yet' : 'Work plan came back for changes',
-      detail: w.reportingYear,
-      due: null,
-      link: '/pms/awp',
+      detail: past ? `${w.reportingYear} · The last date has passed. Ask HR to forward it.` : w.reportingYear,
+      due: past ? null : due,
+      link: `/pms/awp?year=${w.reportingYear}`,
     });
   }
 

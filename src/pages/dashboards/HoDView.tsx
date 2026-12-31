@@ -152,7 +152,7 @@ export function HoDView() {
     ownStaff?.Name ?? user?.email,
     divCodes.join(', ') || primaryDiv,
     projectExceptions.length + downEquipment.length,
-    decisions.length,
+    decisions.length || (todoReady && !todoIncomplete ? 0 : null),
   );
 
   return (

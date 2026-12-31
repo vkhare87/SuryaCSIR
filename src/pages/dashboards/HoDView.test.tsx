@@ -58,6 +58,7 @@ describe('HoDView: waiting on your decision', () => {
     const { unmount } = show();
     expect(card().queryByText(/No approvals or reviews/)).not.toBeInTheDocument();
     expect(card().getByText('Some items did not load')).toBeInTheDocument();
+    expect(screen.queryByText(/is on track today/)).not.toBeInTheDocument();
     unmount();
     home.todoIncomplete = false;
     home.todoReady = false;

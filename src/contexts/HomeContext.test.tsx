@@ -48,6 +48,8 @@ const failed = { data: null, error: { message: 'down' } };
 const setup = () => renderHook(() => useHome(), { wrapper: HomeProvider });
 const ids = (r: { current: ReturnType<typeof useHome> }) => r.current.todo.map((i) => i.id);
 
+const dataAtStart = h.s.data;
+
 describe('HomeContext: one to-do list', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -59,6 +61,7 @@ describe('HomeContext: one to-do list', () => {
     h.s.proposals = { ...h.s.proposals, error: null };
     h.s.awp = { ...h.s.awp, error: null };
     h.s.loadFailed = false;
+    h.s.data = dataAtStart;
   });
 
   it('joins a priority, a decision and a task after ensureLoaded', async () => {
@@ -153,6 +156,30 @@ describe('HomeContext: one to-do list', () => {
     await waitFor(() => expect(result.current.todoReady).toBe(true));
     await act(async () => answer({ data: [decision], error: null }));
     expect(ids(result)).toEqual([]);
+  });
+
+  it('loads the proposals again when a page opens the list again', async () => {
+    const { result } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    h.s.proposals.refresh.mockClear();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(h.s.proposals.refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not say in the greeting that nothing waits before the list has loaded in full', async () => {
+    h.s.data = { ...h.s.data, tickets: [], currentStaff: { ID: 'S1', Name: 'Dr. A', user_id: 'u1' } as never };
+    h.s.tables.work_priorities = { data: [], error: null };
+    h.s.rpc.my_decisions = failed;
+    const { result } = setup();
+    expect(result.current.greeting).toMatch(/, Dr\. A\.$/);
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    expect(result.current.todoIncomplete).toBe(true);
+    expect(result.current.greeting).toMatch(/, Dr\. A\.$/);
+    h.s.rpc.my_decisions = { data: [], error: null };
+    await act(() => result.current.refreshHome());
+    expect(result.current.greeting).toMatch(/Nothing is waiting on you/);
   });
 
   it('does not say "Self-appraisal not started" while the PMS data loads or after it failed', async () => {

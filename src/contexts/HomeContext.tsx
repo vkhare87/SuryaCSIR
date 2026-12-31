@@ -266,6 +266,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   const refreshRef = useRef<() => Promise<void>>(async () => {});
   const retryFailedRef = useRef<() => void>(() => {});
+  const reloadProposalsRef = useRef<() => Promise<void>>(async () => {});
   const refreshHome = useCallback(async () => {
     if (!user) return;
     const seq = ++loadSeqRef.current;
@@ -450,6 +451,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshRef.current = refreshHome;
+    reloadProposalsRef.current = proposalsCtx.refresh;
     // "Try again" must also reach the providers that this list only reads.
     retryFailedRef.current = () => {
       if (pms.error) void pms.refreshData();
@@ -464,7 +466,10 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   // so that work finished on another page leaves the list.
   const ensureLoaded = useCallback(() => {
     setActivated(true);
-    if (loadedForUserRef.current && !loadingRef.current) void refreshRef.current();
+    if (!loadedForUserRef.current || loadingRef.current) return;
+    void refreshRef.current();
+    // Proposal steps are recorded on the server; no page updates the shared proposal list.
+    void reloadProposalsRef.current();
   }, []);
 
   useEffect(() => {
@@ -528,7 +533,8 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   }, [todo]);
 
   const groupCounts = useMemo(() => summarizeByGroup(actions), [actions]);
-  const greeting = useMemo(() => buildGreetingSentence(ownStaff?.Name, todo.length), [ownStaff?.Name, todo.length]);
+  const knownCount = todo.length || (todoReady && !todoIncomplete ? 0 : null);
+  const greeting = useMemo(() => buildGreetingSentence(ownStaff?.Name, knownCount), [ownStaff?.Name, knownCount]);
 
   const snoozeTomorrow = useCallback((action: HomeAction) => {
     if (!userId || !canSnoozeForTomorrow(action, todayIso)) return;

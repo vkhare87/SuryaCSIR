@@ -127,7 +127,7 @@ export function DirectorView() {
   const greeting = directorGreeting(
     ownStaff?.Name ?? user?.email,
     exceptionDivisions.length,
-    waiting.length,
+    waiting.length || (todoReady && !todoIncomplete ? 0 : null),
   );
 
   const onSearchSubmit = (e: FormEvent) => {

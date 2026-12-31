@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { deriveMyActions, dueUrgency, type MyActionsInput } from './myActions';
 import type { AppraisalCycle, PMSAWP, PMSReport, PMSEvaluation } from '../../types/pms';
 import type { Proposal } from '../../types/proposal';
@@ -281,9 +281,12 @@ describe('dueUrgency', () => {
 
 describe('deriveMyActions — work that was missing or already closed', () => {
   const cycle = (over: Partial<AppraisalCycle> = {}): AppraisalCycle => ({
-    id: 'c1', name: '2026', startDate: '2026-04-01', endDate: '2027-01-31', status: 'OPEN', createdAt: '', ...over,
+    id: 'c1', name: '2026', startDate: '2026-04-01', endDate: '2027-03-31', status: 'OPEN', createdAt: '', ...over,
   });
   const plan = (over: Partial<PMSAWP>) => ({ id: 'w1', staffId: 'S1', reportingYear: '2026-27', status: 'DRAFT', ...over }) as PMSAWP;
+
+  beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-05-10T06:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('leaves out closed committee tasks and keeps a blocked one', () => {
     const actionItems = (['Completed', 'Verified', 'Dropped', 'Blocked'] as const).map((status) => actionItem({ id: status, status }));
@@ -300,7 +303,7 @@ describe('deriveMyActions — work that was missing or already closed', () => {
   it('asks for a self-appraisal that is not started', () => {
     expect(deriveMyActions({ ...base, cycles: [cycle(), cycle({ id: 'c0', status: 'CLOSED' })] })).toEqual([
       expect.objectContaining({
-        id: 'pms-start-c1', kind: 'pms-draft', label: 'Self-appraisal not started', due: '2027-01-31', link: '/pms/reports/new',
+        id: 'pms-start-c1', kind: 'pms-draft', label: 'Self-appraisal not started', due: '2027-05-15', link: '/pms/reports/new',
       }),
     ]);
     for (const role of ['HOD', 'DivisionHead'] as const) expect(deriveMyActions({ ...base, role, cycles: [cycle()] })).toHaveLength(1);
@@ -310,14 +313,37 @@ describe('deriveMyActions — work that was missing or already closed', () => {
     expect(deriveMyActions(base)).toEqual([]);
   });
 
+  it('gives the draft report the same last date, 15 May after the year', () => {
+    const [a] = deriveMyActions({ ...base, reports: [report({ cycle: cycle() })] });
+    expect([a.id, a.due]).toEqual(['pms-r1', '2027-05-15']);
+  });
+
+  it('does not ask for a self-appraisal that the person cannot start', () => {
+    const start = (Designation: string) => deriveMyActions({
+      ...base, cycles: [cycle()], ownStaffId: 'S1', staff: [{ ID: 'S1', Name: 'A', Designation } as StaffMember],
+    });
+    expect(start('Senior Scientist')).toHaveLength(1);
+    expect(start('Section Officer')).toEqual([]);
+    vi.setSystemTime(new Date('2027-12-01T06:00:00Z'));
+    expect(start('Senior Scientist')).toEqual([]);
+  });
+
+  it('after 15 May leaves out a draft plan and says what to do with a returned one', () => {
+    const workPlans = [plan({}), plan({ id: 'w2', status: 'RETURNED' }), plan({ id: 'w5', status: 'RETURNED', reportingYear: '2025-26' })];
+    vi.setSystemTime(new Date('2026-05-16T06:00:00Z'));
+    expect(deriveMyActions({ ...base, workPlans, ownStaffId: 'S1' }).map((a) => [a.id, a.due, a.detail])).toEqual([
+      ['awp-w2', null, '2026-27 · The last date has passed. Ask HR to forward it.'],
+    ]);
+  });
+
   it('lists the own work plan in draft or returned, not the plan of another person', () => {
     const workPlans = [
       plan({}), plan({ id: 'w2', status: 'RETURNED' }), plan({ id: 'w3', status: 'WITH_RO' }), plan({ id: 'w4', staffId: 'S2' }),
     ];
     const out = deriveMyActions({ ...base, workPlans, ownStaffId: 'S1' });
     expect(out.map((a) => [a.id, a.kind, a.label, a.link, a.due])).toEqual([
-      ['awp-w1', 'work-plan', 'Work plan not sent yet', '/pms/awp', null],
-      ['awp-w2', 'work-plan', 'Work plan came back for changes', '/pms/awp', null],
+      ['awp-w1', 'work-plan', 'Work plan not sent yet', '/pms/awp?year=2026-27', '2026-05-15'],
+      ['awp-w2', 'work-plan', 'Work plan came back for changes', '/pms/awp?year=2026-27', '2026-05-15'],
     ]);
     expect(deriveMyActions({ ...base, workPlans: [plan({ staffId: '' })], ownStaffId: '' })).toEqual([]);
     expect(deriveMyActions({ ...base, workPlans })).toEqual([]);

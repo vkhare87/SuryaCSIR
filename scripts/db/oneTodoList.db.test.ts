@@ -163,6 +163,16 @@ describe('my_decisions: every item that waits for the caller', () => {
     expect(await kinds(U.piA, draftPaper)).toEqual([]);
   });
 
+  it('consent does not show to a login that is matched by email only, because it cannot consent', async () => {
+    await db.exec(`UPDATE public.staff SET user_id = NULL, "Email" = 'f7-4@x' WHERE "ID" = 'F7-PI';
+      UPDATE public.publication_author_consents SET consented_at = NULL WHERE file_id = '${paperOfSci}'`);
+    const byEmail = await as(db, U.piA, (tx) => tx.query<{ kind: string }>(
+      `SELECT kind FROM public.my_decisions() WHERE subject_id = '${paperOfSci}'`), { email: 'f7-4@x' });
+    expect(byEmail.rows).toEqual([]);
+    await db.exec(`UPDATE public.staff SET user_id = '${U.piA}' WHERE "ID" = 'F7-PI'`);
+    expect(await kinds(U.piA, paperOfSci)).toEqual(['PAPER_CONSENT']);
+  });
+
   it('leave shows to the project leader and the division head only', async () => {
     expect(await kinds(U.piA, leave)).toEqual(['STAFF_LEAVE']);
     expect(await kinds(U.hodA, leave)).toEqual(['STAFF_LEAVE']);
@@ -170,7 +180,7 @@ describe('my_decisions: every item that waits for the caller', () => {
       title: 'Leave: Ps One, 2027-01-04 to 2027-01-05', link: '/desk?tab=leave', quick: true, requester_user_id: U.projStaff });
     for (const x of [U.projStaff, U.hodB, U.dir]) expect(await kinds(x, leave)).toEqual([]);
     const nameFor = async (uid: string) => (await as(db, uid, (tx) => tx.query<{ n: string | null }>(
-      `SELECT public.project_leave_person_name('${U.projStaff}', '${PERSON}') AS n`))).rows[0].n;
+      `SELECT public.project_leave_person_name('${leave}') AS n`))).rows[0].n;
     expect([await nameFor(U.hodA), await nameFor(U.hodB)]).toEqual(['Ps One', null]);
     await as(db, U.piA, (tx) => tx.query(`SELECT public.project_leave_decide('${leave}', 'APPROVED')`));
     expect(await kinds(U.hodA, leave)).toEqual([]);
@@ -208,6 +218,22 @@ describe('my_decisions: every item that waits for the caller', () => {
       UPDATE public.project_change_requests SET status = 'REJECTED' WHERE id = '${change}';
       UPDATE public.project_completion_reports SET status = 'RETURNED' WHERE id = '${completion}'`);
     for (const s of subjects) expect(await kinds(U.dir, s)).toEqual([]);
+  });
+
+  it('a step does not show to a person who is a party to the proposal or project', async () => {
+    const [ownProposal, ownChange, ownCompletion] = [u('f5'), u('f6'), u('f7')];
+    await db.exec(`
+      INSERT INTO public.projects ("ProjectID", "ProjectNo", pi_staff_id, "DivisionCode") VALUES ('F7-P2', 'F7-P2', 'F7-DIR', 'D1');
+      INSERT INTO public.proposals (id, title, pi_user_id, pi_name, created_by, status, division_code)
+        VALUES ('${ownProposal}', 'Own', '${U.dir}', 'Dir', '${U.dir}', 'UNDER_REVIEW', 'D1');
+      INSERT INTO public.project_change_requests (id, project_id, kind, status, round, created_by)
+        VALUES ('${ownChange}', 'F7-P2', 'REPHASING', 'UNDER_REVIEW', 1, '${U.dir}');
+      INSERT INTO public.project_completion_reports (id, project_id, status, round, created_by)
+        VALUES ('${ownCompletion}', 'F7-P2', 'UNDER_REVIEW', 1, '${U.dir}');
+      INSERT INTO public.proposal_review_steps (proposal_id, round, seq, kind) VALUES ('${ownProposal}', 1, 1, 'DIRECTOR_APPROVAL');
+      INSERT INTO public.project_change_steps (change_id, round, seq, kind) VALUES ('${ownChange}', 1, 1, 'DIRECTOR_APPROVAL');
+      INSERT INTO public.project_completion_steps (report_id, round, seq, kind) VALUES ('${ownCompletion}', 1, 1, 'DIRECTOR_APPROVAL')`);
+    for (const s of [ownProposal, ownChange, ownCompletion]) expect(await kinds(U.dir, s)).toEqual([]);
   });
 
   it('a progress report goes to the head and the Director, not to PME', async () => {

@@ -46,6 +46,7 @@ describe('home/greeting', () => {
     const morning = new Date(2026, 10, 22, 9, 0, 0);
     expect(buildGreetingSentence(null, 0, morning)).toMatch(/not linked to a staff record/);
     expect(buildGreetingSentence('Dr. Rao', 3, morning)).toBe('Good morning, Dr. Rao. 3 things wait for you.');
+    expect(buildGreetingSentence('Dr. Rao', null, morning)).toBe('Good morning, Dr. Rao.');
     expect(buildGreetingSentence('Dr. Rao', 0, morning)).toBe('Good morning, Dr. Rao. Nothing is waiting on you right now.');
   });
 });

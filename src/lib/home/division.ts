@@ -45,12 +45,13 @@ export function divisionGreeting(
   headName: string | null | undefined,
   divCode: string | null | undefined,
   exceptionCount: number,
-  pendingCount: number,
+  pendingCount: number | null,
   now: Date = new Date(),
 ): string {
   const greet = timeOfDayGreeting(now);
   const name = headName?.trim() || 'Head of Division';
   const scope = divCode ? ` in ${divCode}` : '';
+  if (pendingCount === null) return `${greet}, ${name}.`;
   if (pendingCount === 0 && exceptionCount === 0) {
     return `${greet}, ${name}. Everything${scope} is on track today.`;
   }
@@ -60,11 +61,12 @@ export function divisionGreeting(
 export function directorGreeting(
   directorName: string | null | undefined,
   divisionExceptions: number,
-  pendingDecisions: number,
+  pendingDecisions: number | null,
   now: Date = new Date(),
 ): string {
   const greet = timeOfDayGreeting(now);
   const name = directorName?.trim() || 'Director';
+  if (pendingDecisions === null) return `${greet}, ${name}.`;
   if (pendingDecisions === 0 && divisionExceptions === 0) {
     return `${greet}, ${name}. No pending approvals or division exceptions today.`;
   }
