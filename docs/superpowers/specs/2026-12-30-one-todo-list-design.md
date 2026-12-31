@@ -1,6 +1,6 @@
 # One true to-do list: design
 
-Date: 2026-12-30 · Status: waiting for the owner's approval
+Date: 2026-12-30 · Status: approved by the owner
 
 ## Why
 
