@@ -25,6 +25,7 @@ const ACTION_META: Record<
   'project-closure': { group: 'research',  minutes: 2,  quickWin: true,  consequence: 'Completion dossier waits on your sign-off.' },
   'retirement':      { group: 'admin',     minutes: 2,  quickWin: true,  consequence: 'Superannuation transition falls within 6 months.' },
   'contract-end':    { group: 'admin',     minutes: 2,  quickWin: true,  consequence: 'Contract end date falls within 60 days.' },
+  'work-plan':       { group: 'admin',     minutes: 15, quickWin: false, consequence: 'Your Reporting Officer cannot review it until you send it.' },
   'contribution':    { group: 'admin',     minutes: 2,  quickWin: true,  consequence: 'Data update request stays open in My Work.' },
 };
 

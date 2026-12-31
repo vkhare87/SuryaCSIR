@@ -27,6 +27,7 @@ const KIND_BADGE: Record<string, { label: string; variant: 'info' | 'warning' | 
   'project-closure': { label: 'Closure', variant: 'info' },
   'retirement':     { label: 'Workforce', variant: 'warning' },
   'contract-end':   { label: 'Contract',  variant: 'warning' },
+  'work-plan':      { label: 'Work plan', variant: 'warning' },
   'contribution':   { label: 'Request',   variant: 'info' },
 };
 

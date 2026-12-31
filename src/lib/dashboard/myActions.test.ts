@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { deriveMyActions, dueUrgency, type MyActionsInput } from './myActions';
-import type { PMSReport, PMSEvaluation } from '../../types/pms';
+import type { AppraisalCycle, PMSAWP, PMSReport, PMSEvaluation } from '../../types/pms';
 import type { Proposal } from '../../types/proposal';
 import type { ProjectReport } from '../../types/projectReport';
-import type { ActionItem, Ticket, StaffMember, ContractStaff, ContributionRequest } from '../../types';
+import type { ActionItem, Meeting, Ticket, StaffMember, ContractStaff, ContributionRequest } from '../../types';
 
 const base: MyActionsInput = {
   userId: 'u1',
@@ -276,5 +276,75 @@ describe('dueUrgency', () => {
     ['2026-11-15', 'later'],
   ] as const)('%s → %s', (due, expected) => {
     expect(dueUrgency(due, now)).toBe(expected);
+  });
+});
+
+describe('deriveMyActions — work that was missing or already closed', () => {
+  const cycle = (over: Partial<AppraisalCycle> = {}): AppraisalCycle => ({
+    id: 'c1', name: '2026', startDate: '2026-04-01', endDate: '2027-01-31', status: 'OPEN', createdAt: '', ...over,
+  });
+  const plan = (over: Partial<PMSAWP>) => ({ id: 'w1', staffId: 'S1', reportingYear: '2026-27', status: 'DRAFT', ...over }) as PMSAWP;
+
+  it('leaves out closed committee tasks and keeps a blocked one', () => {
+    const actionItems = (['Completed', 'Verified', 'Dropped', 'Blocked'] as const).map((status) => actionItem({ id: status, status }));
+    expect(deriveMyActions({ ...base, actionItems }).map((a) => a.id)).toEqual(['ai-Blocked']);
+  });
+
+  it('links a committee task to its meeting when the meeting is known', () => {
+    const meetings = [{ id: 'm1', committee_id: 'c1' } as Meeting];
+    const links = (meeting_id: string | null) =>
+      deriveMyActions({ ...base, meetings, actionItems: [actionItem({ meeting_id })] })[0].link;
+    expect([links('m1'), links('m2'), links(null)]).toEqual(['/committees/c1/meetings/m1', '/committees', '/committees']);
+  });
+
+  it('asks for a self-appraisal that is not started', () => {
+    expect(deriveMyActions({ ...base, cycles: [cycle(), cycle({ id: 'c0', status: 'CLOSED' })] })).toEqual([
+      expect.objectContaining({
+        id: 'pms-start-c1', kind: 'pms-draft', label: 'Self-appraisal not started', due: '2027-01-31', link: '/pms/reports/new',
+      }),
+    ]);
+    for (const role of ['HOD', 'DivisionHead'] as const) expect(deriveMyActions({ ...base, role, cycles: [cycle()] })).toHaveLength(1);
+    for (const role of ['Director', 'Technician', 'HRAdmin'] as const) expect(deriveMyActions({ ...base, role, cycles: [cycle()] })).toEqual([]);
+    expect(deriveMyActions({ ...base, cycles: [cycle()], reports: [report({ status: 'FINALIZED' })] })).toEqual([]);
+    expect(deriveMyActions({ ...base, cycles: [cycle()], reports: [report({ scientistId: 'u2' })] })).toHaveLength(1);
+    expect(deriveMyActions(base)).toEqual([]);
+  });
+
+  it('lists the own work plan in draft or returned, not the plan of another person', () => {
+    const workPlans = [
+      plan({}), plan({ id: 'w2', status: 'RETURNED' }), plan({ id: 'w3', status: 'WITH_RO' }), plan({ id: 'w4', staffId: 'S2' }),
+    ];
+    const out = deriveMyActions({ ...base, workPlans, ownStaffId: 'S1' });
+    expect(out.map((a) => [a.id, a.kind, a.label, a.link, a.due])).toEqual([
+      ['awp-w1', 'work-plan', 'Work plan not sent yet', '/pms/awp', null],
+      ['awp-w2', 'work-plan', 'Work plan came back for changes', '/pms/awp', null],
+    ]);
+    expect(deriveMyActions({ ...base, workPlans: [plan({ staffId: '' })], ownStaffId: '' })).toEqual([]);
+    expect(deriveMyActions({ ...base, workPlans })).toEqual([]);
+  });
+
+  it('does not repeat a due report that the user already writes', () => {
+    const dueSlots = [{ slotId: 's1', projectId: 'P1', projectNo: 'P1', kind: 'PROGRESS_REPORT' as const, body: 'Progress report', periodLabel: 'Q1 2026-27', dueDate: '2026-08-01' }];
+    const idsFor = (over: Partial<ProjectReport>) =>
+      deriveMyActions({ ...base, dueSlots, progressReports: [progressReport(over)] }).map((a) => a.id);
+    expect(idsFor({})).toEqual(['pr-g1']);
+    expect(idsFor({ status: 'REVISION_REQUESTED' })).toEqual(['pr-g1']);
+    expect(idsFor({ periodLabel: 'Q2 2026-27' })).toContain('slot-s1');
+    expect(idsFor({ projectNo: 'P2' })).toContain('slot-s1');
+  });
+
+  it('gives a subject key to review tasks only', () => {
+    const out = deriveMyActions({
+      ...base, role: 'MasterAdmin',
+      proposals: [
+        proposal({}), proposal({ id: 'p3', piUserId: 'u2', status: 'SUBMITTED' }), proposal({ id: 'p5', piUserId: 'u2', status: 'APPROVED' }),
+      ],
+      progressReports: [progressReport({}), progressReport({ id: 'g3', submittedBy: 'u2', status: 'SUBMITTED' })],
+      changeSteps: [{ stepId: 'c1', changeId: 'r1', projectId: 'P1', projectNo: 'F1', changeKind: 'REAPPROPRIATION', stepKind: 'FINANCE', submittedAt: null }],
+    });
+    expect(Object.fromEntries(out.map((a) => [a.id, a.subjectKey]))).toEqual({
+      'prop-p1': undefined, 'prop-review-p3': 'proposal:p3', 'prop-sanction-p5': undefined,
+      'pr-g1': undefined, 'pr-review-g3': 'project_report:g3', 'change-c1': 'project_change:r1',
+    });
   });
 });

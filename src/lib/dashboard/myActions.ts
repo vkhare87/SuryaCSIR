@@ -1,5 +1,5 @@
-import type { ActionItem, Ticket, Role, StaffMember, ContractStaff, ContributionRequest, DataSteward } from '../../types';
-import type { PMSReport, PMSEvaluation } from '../../types/pms';
+import type { ActionItem, Meeting, Ticket, Role, StaffMember, ContractStaff, ContributionRequest, DataSteward } from '../../types';
+import type { AppraisalCycle, PMSAWP, PMSReport, PMSEvaluation } from '../../types/pms';
 import type { Proposal } from '../../types/proposal';
 import type { ProjectReport } from '../../types/projectReport';
 import type { ChangeStepKind, ClosureItem, DueSlot, MyChangeStep } from '../../types/projectFile';
@@ -12,11 +12,13 @@ import { inboxBucket, isReviewer } from '../contributions/state';
 export interface MyAction {
   id: string;
   kind: 'pms-draft' | 'pms-evaluation' | 'proposal' | 'action-item' | 'ticket' | 'progress-report' | 'project-review'
-      | 'project-change' | 'project-closure' | 'retirement' | 'contract-end' | 'contribution';
+      | 'project-change' | 'project-closure' | 'retirement' | 'contract-end' | 'contribution' | 'work-plan';
   label: string;
   detail: string;
   due: string | null;
   link: string;
+  /** `<subject_type>:<subject_id>` of the my_decisions() row for the same work. */
+  subjectKey?: string;
 }
 
 // Who picks a proposal up at each stage (20261111000001). The step list on
@@ -27,6 +29,8 @@ const PROGRESS_REVIEWERS: Role[] = ['HOD', 'DivisionHead', 'Director', 'HRAdmin'
 // division-scoped by RLS, so a DivisionHead only sees their own division's
 // retirees — no extra client filter needed here.
 const RETIREMENT_WATCHERS: Role[] = ['Director', 'DivisionHead', 'HOD', 'HRAdmin', 'MasterAdmin'];
+const APPRAISED: Role[] = ['Scientist', 'HOD', 'DivisionHead'];
+const CLOSED_ACTION_ITEMS: ActionItem['status'][] = ['Completed', 'Verified', 'Dropped'];
 const CONTRACT_WATCHERS: Role[] = ['HRAdmin', 'MasterAdmin'];
 
 const RETIREMENT_HORIZON_YEARS = 0.5; // alert when superannuation is within 6 months
@@ -68,6 +72,12 @@ export interface MyActionsInput {
   changeSteps?: MyChangeStep[];
   /** Completion steps waiting on the user, and reports the user owes (my_closure_items). */
   closureItems?: ClosureItem[];
+  /** Appraisal cycles, given only when the PMS data has loaded, so that a missing report is a fact. */
+  cycles?: AppraisalCycle[];
+  workPlans?: PMSAWP[];
+  ownStaffId?: string;
+  /** Used to open a committee task at its meeting. */
+  meetings?: Meeting[];
 }
 
 /** Pending items requiring the current user's action, most urgent first (nulls-last by due date). */
@@ -75,10 +85,15 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
   const {
     userId, staffName, role, reports, evaluations, proposals, progressReports, actionItems, tickets, staff,
     contractStaff, roles, contributions, stewards, dueSlots = [], changeSteps = [], closureItems = [],
+    cycles = [], workPlans = [], ownStaffId = '', meetings = [],
   } = input;
   const actions: MyAction[] = [];
 
   for (const s of dueSlots) {
+    const inWork = s.kind === 'PROGRESS_REPORT' && progressReports.some(pr =>
+      pr.submittedBy === userId && (pr.status === 'DRAFT' || pr.status === 'REVISION_REQUESTED')
+      && pr.projectNo === s.projectNo && pr.periodLabel === s.periodLabel);
+    if (inWork) continue;
     actions.push({
       id: `slot-${s.slotId}`,
       kind: 'project-review',
@@ -96,6 +111,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
       detail: `${changeKindInfo(c.changeKind).label} · ${STEP_LABELS[c.stepKind]}`,
       due: null,
       link: `/projects/${encodeURIComponent(c.projectId)}?tab=changes`,
+      subjectKey: `project_change:${c.changeId}`,
     });
   }
   for (const c of closureItems) {
@@ -122,6 +138,32 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         link: `/pms/reports/${r.id}/edit`,
       });
     }
+  }
+
+  if (APPRAISED.includes(role)) {
+    for (const c of cycles) {
+      if (c.status !== 'OPEN' || reports.some(r => r.scientistId === userId && r.cycleId === c.id)) continue;
+      actions.push({
+        id: `pms-start-${c.id}`,
+        kind: 'pms-draft',
+        label: 'Self-appraisal not started',
+        detail: c.name,
+        due: c.endDate,
+        link: '/pms/reports/new',
+      });
+    }
+  }
+
+  for (const w of workPlans) {
+    if (!ownStaffId || w.staffId !== ownStaffId || (w.status !== 'DRAFT' && w.status !== 'RETURNED')) continue;
+    actions.push({
+      id: `awp-${w.id}`,
+      kind: 'work-plan',
+      label: w.status === 'DRAFT' ? 'Work plan not sent yet' : 'Work plan came back for changes',
+      detail: w.reportingYear,
+      due: null,
+      link: '/pms/awp',
+    });
   }
 
   for (const e of evaluations) {
@@ -159,7 +201,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     } else if (PROPOSAL_DESK.includes(role) && p.status === 'SUBMITTED') {
       actions.push({
         id: `prop-review-${p.id}`, kind: 'proposal', label: 'Proposal awaiting vetting',
-        detail: p.title, due: null, link: `/proposals/${p.id}`,
+        detail: p.title, due: null, link: `/proposals/${p.id}`, subjectKey: `proposal:${p.id}`,
       });
     } else if (PROPOSAL_DESK.includes(role) && (p.status === 'APPROVED' || p.status === 'OM_ISSUED')) {
       actions.push({
@@ -169,7 +211,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     } else if (role === 'Director' && p.status === 'RECOMMENDED' && p.track === 'ULIP') {
       actions.push({
         id: `prop-review-${p.id}`, kind: 'proposal', label: 'Recommended — awaiting your approval',
-        detail: p.title, due: null, link: `/proposals/${p.id}`,
+        detail: p.title, due: null, link: `/proposals/${p.id}`, subjectKey: `proposal:${p.id}`,
       });
     }
   }
@@ -192,20 +234,22 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         detail: `${pr.projectName} · ${pr.periodLabel}`,
         due: pr.dueDate,
         link: `/reports/${pr.id}`,
+        subjectKey: `project_report:${pr.id}`,
       });
     }
   }
 
   const me = { ID: staff.find(s => s.user_id === userId)?.ID ?? '', Name: staffName };
   for (const a of actionItems) {
-    if (a.status !== 'Completed' && refersToStaff(a.assigned_staff_id, a.assigned_to, me)) {
+    const meeting = a.meeting_id ? meetings.find(m => m.id === a.meeting_id) : undefined;
+    if (!CLOSED_ACTION_ITEMS.includes(a.status) && refersToStaff(a.assigned_staff_id, a.assigned_to, me)) {
       actions.push({
         id: `ai-${a.id}`,
         kind: 'action-item',
         label: 'Committee action item',
         detail: a.task,
         due: a.deadline || null,
-        link: '/committees',
+        link: meeting ? `/committees/${meeting.committee_id}/meetings/${meeting.id}` : '/committees',
       });
     }
   }
