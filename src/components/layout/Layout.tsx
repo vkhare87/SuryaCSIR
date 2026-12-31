@@ -56,7 +56,7 @@ export function Layout() {
   usePageTitle(currentTitle ?? 'Dashboard');
   const recentRoutes = useRecentRoutes(pathname, currentTitle);
   const navBadges = useNavBadges();
-  const pendingCount = (navBadges['/work'] ?? 0) + (navBadges['/proposals'] ?? 0) + (navBadges['/pms'] ?? 0);
+  const pendingCount = navBadges['/work'] ?? 0;
   const { focusMode, canOfferFocusButton, toggleFocusMode, exitFocusMode } = useFocusMode(pathname);
   const { isMobile, deviceType, slashShortcut } = useUI();
   const { error } = useData();
@@ -179,15 +179,15 @@ export function Layout() {
             </div>
 
             <div className="flex items-center gap-2 md:gap-2.5 shrink-0">
-              {/* Persistent Pending Approvals pill */}
+              {/* To-do list, once it has loaded */}
               {pendingCount > 0 && canAccess('/work') && (
                 <Link
                   to="/work"
-                  title="Open pending actions and approvals"
+                  title="Open my to-do list"
                   className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-badge-warning-bg text-badge-warning-fg border border-border text-xs font-medium hover:opacity-90 transition-opacity"
                 >
                   <CheckSquare size={13} className="shrink-0" aria-hidden="true" />
-                  <span>Approvals</span>
+                  <span>To do</span>
                   <span className="font-mono tabular-nums font-semibold">({pendingCount > 99 ? '99+' : pendingCount})</span>
                 </Link>
               )}

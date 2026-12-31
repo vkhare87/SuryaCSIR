@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Building2, Check, CheckCircle2, Clock, FolderKanban, Lightbulb,
+  ArrowRight, Building2, CheckCircle2, Clock, FolderKanban, Lightbulb,
   Plus, Search,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,6 +11,7 @@ import { useProposals } from '../../contexts/ProposalsContext';
 import { Card } from '../../components/ui/Cards';
 import { LivingBriefHeader } from '../../components/dashboard/LivingBriefHeader';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { TodoIncomplete } from '../../components/home/common/TodoIncomplete';
 import { MyTeamBlock } from '../../components/home/roles/MyTeamBlock';
 import { canSnoozeForTomorrow } from '../../lib/home/doNext';
 import { timerRingRatio } from '../../lib/home/division';
@@ -35,8 +36,8 @@ export function ScientistView() {
   } = useData();
   const { proposals } = useProposals();
   const {
-    ownStaff, ownStaffId, todayIso, actions, doNext, quickWins, groupCounts,
-    todayProgress, greeting, snoozeTomorrow, markDoneToday, registerClaimedKeys,
+    ownStaff, ownStaffId, todayIso, actions, doNext, nextUp, todoReady, todoIncomplete, groupCounts,
+    greeting, snoozeTomorrow, registerClaimedKeys,
     coPiProposalIds, milestonesByProject, reportTimers: liveReportTimers, onTimeRecord,
   } = useHome();
 
@@ -61,10 +62,10 @@ export function ScientistView() {
   useEffect(() => {
     const keys: string[] = [];
     if (doNext) keys.push(doNext.id);
-    for (const q of quickWins.slice(0, 5)) keys.push(q.id);
+    for (const i of nextUp) keys.push(i.id);
     for (const m of ownMeetings) keys.push(`meeting-${m.id}`);
     registerClaimedKeys(keys);
-  }, [doNext, quickWins, ownMeetings, registerClaimedKeys]);
+  }, [doNext, nextUp, ownMeetings, registerClaimedKeys]);
 
   const ownProjects = useMemo(() => {
     if (!ownName) return [];
@@ -116,10 +117,6 @@ export function ScientistView() {
     [todayIso, weekEvents],
   );
 
-  const ringRadius = 18;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashOffset = ringCircumference * (1 - todayProgress.pct / 100);
-
   const onSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
@@ -129,7 +126,7 @@ export function ScientistView() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* 1. Editorial brief + Today ring */}
+      {/* 1. Editorial brief */}
       <LivingBriefHeader
         kicker={ownStaff ? `${ownStaff.Designation} · Division ${ownStaff.Division}` : 'Researcher Workspace'}
         sentence={greeting}
@@ -140,35 +137,6 @@ export function ScientistView() {
             ? [{ label: `${onTimeRecord.on_time_count}/${onTimeRecord.total_count} reports on time`, tone: 'positive' as const, to: '/reports' }]
             : []),
         ]}
-        actions={
-          <div
-            className="relative w-12 h-12 shrink-0 flex items-center justify-center"
-            aria-label={`Today progress: ${todayProgress.done} of ${todayProgress.total} complete`}
-          >
-            <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
-              <circle
-                cx="22" cy="22" r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3.5"
-                className="text-border"
-              />
-              <circle
-                cx="22" cy="22" r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringDashOffset}
-                className="text-archive-green transition-all"
-              />
-            </svg>
-            <span className="absolute text-[11px] font-mono tabular-nums font-semibold text-text">
-              {todayProgress.done}/{todayProgress.total}
-            </span>
-          </div>
-        }
       />
 
       {/* 2. Ask SURYA & quick starts */}
@@ -208,20 +176,32 @@ export function ScientistView() {
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 text-xs text-text-muted font-mono tabular-nums">
                 <span className="uppercase tracking-wider font-sans font-semibold">Do this next</span>
-                <span>·</span>
-                <span>~{doNext.minutes} min</span>
+                {doNext.action && (
+                  <>
+                    <span>·</span>
+                    <span>~{doNext.action.minutes} min</span>
+                  </>
+                )}
+                {doNext.daysWaiting !== undefined && (
+                  <>
+                    <span>·</span>
+                    <span className={doNext.late ? 'text-danger font-semibold' : ''}>
+                      Waiting {doNext.daysWaiting} day{doNext.daysWaiting === 1 ? '' : 's'}
+                    </span>
+                  </>
+                )}
                 {doNext.due && (
                   <>
                     <span>·</span>
-                    <span className={doNext.due < todayIso ? 'text-danger font-semibold' : ''}>
-                      {doNext.due < todayIso ? `Overdue (${doNext.due})` : `Due ${doNext.due}`}
+                    <span className={doNext.late ? 'text-danger font-semibold' : ''}>
+                      {doNext.late ? `Overdue (${doNext.due})` : `Due ${doNext.due}`}
                     </span>
                   </>
                 )}
               </div>
               <p className="text-base font-semibold text-text">{doNext.label}</p>
               <p className="text-xs text-text-muted">
-                {doNext.detail} — {doNext.consequence}
+                {[doNext.detail, doNext.action?.consequence].filter(Boolean).join(' — ')}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -231,10 +211,10 @@ export function ScientistView() {
               >
                 Open <ArrowRight size={15} />
               </Link>
-              {canSnoozeForTomorrow(doNext, todayIso) && (
+              {doNext.action && canSnoozeForTomorrow(doNext.action, todayIso) && (
                 <button
                   type="button"
-                  onClick={() => snoozeTomorrow(doNext)}
+                  onClick={() => doNext.action && snoozeTomorrow(doNext.action)}
                   className="px-3 py-2 rounded-lg border border-border text-xs font-medium text-text-muted hover:text-text hover:bg-surface-hover"
                 >
                   Tomorrow
@@ -242,6 +222,10 @@ export function ScientistView() {
               )}
             </div>
           </Card>
+        ) : todoIncomplete ? (
+          <Card className="p-5"><TodoIncomplete /></Card>
+        ) : !todoReady ? (
+          <Card className="p-5 text-sm text-text-muted">Loading your list…</Card>
         ) : (
           <Card className="p-5 flex items-center gap-3 text-sm text-text-muted">
             <CheckCircle2 size={18} className="text-archive-green shrink-0" />
@@ -250,32 +234,29 @@ export function ScientistView() {
         )}
       </section>
 
-      {/* 4. Quick wins + This week */}
+      {/* 4. Next in my list + This week */}
       <div className="grid cols-fit-80 gap-4">
-        <Card className="p-4 space-y-3">
+        <Card role="region" aria-label="Next in my list" className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Quick wins (≤ 2 min)
+              Next in my list
             </h2>
-            <span className="text-xs font-mono tabular-nums text-text-muted">{quickWins.length}</span>
+            <Link to="/work" className="text-xs text-text-muted hover:text-text hover:underline">See all</Link>
           </div>
-          {quickWins.length === 0 ? (
-            <p className="text-xs text-text-muted">No quick confirmations waiting right now.</p>
+          {nextUp.length === 0 ? (
+            <p className="text-xs text-text-muted">{todoReady && !todoIncomplete ? 'Nothing more after that.' : 'Not loaded yet.'}</p>
           ) : (
             <ul className="divide-y divide-border">
-              {quickWins.slice(0, 5).map((item) => (
+              {nextUp.map((item) => (
                 <li key={item.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
-                  <Link to={item.link} className="text-xs font-medium text-text hover:underline truncate">
+                  <Link to={item.link} className="text-xs font-medium text-text hover:underline truncate" title={item.detail || undefined}>
                     {item.label}
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => markDoneToday(item.id)}
-                    aria-label={`Mark ${item.label} done today`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-[11px] font-medium text-text-muted hover:text-text hover:bg-surface-hover shrink-0"
-                  >
-                    <Check size={12} /> Done
-                  </button>
+                  {(item.due || item.daysWaiting !== undefined) && (
+                    <span className={`font-mono tabular-nums text-[11px] shrink-0 ${item.late ? 'text-danger' : 'text-text-muted'}`}>
+                      {item.due ?? `${item.daysWaiting}d`}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

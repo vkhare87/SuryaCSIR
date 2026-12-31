@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Card } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { decisionKey } from '../../lib/home/claimedKeys';
 import { InstrumentQueueBlock } from '../../components/home/roles/InstrumentQueueBlock';
 import { logUsage } from '../../lib/compliance/api';
 import { addDaysIso, fetchInChargeIds, recordCalibration, reportFault } from '../../lib/home/roleHomesApi';
@@ -20,6 +21,7 @@ export function TechnicianView() {
   const { user } = useAuth();
   const { equipment, refreshSlice } = useData();
   const { ownStaffId, greeting, doNext, todayIso, registerClaimedKeys } = useHome();
+  const [pendingBookings, setPendingBookings] = useState<string[]>([]);
   const { push } = useToast();
 
   const [inChargeIds, setInChargeIds] = useState<Set<string>>(new Set());
@@ -31,8 +33,11 @@ export function TechnicianView() {
   const [calForm, setCalForm] = useState({ equipmentId: '', nextDue: addDaysIso(todayIso, 180) });
 
   useEffect(() => {
-    registerClaimedKeys(doNext ? [doNext.id] : []);
-  }, [doNext, registerClaimedKeys]);
+    registerClaimedKeys([
+      ...(doNext ? [doNext.id] : []),
+      ...pendingBookings.map((id) => decisionKey({ subject_type: 'instrument_booking', subject_id: id })),
+    ]);
+  }, [doNext, pendingBookings, registerClaimedKeys]);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,7 +163,7 @@ export function TechnicianView() {
         </div>
       )}
 
-      <InstrumentQueueBlock instruments={inChargeOf} />
+      <InstrumentQueueBlock instruments={inChargeOf} onPending={setPendingBookings} />
 
       {/* Phone-first inline bench quick entry */}
       <Card className="p-4 space-y-3">

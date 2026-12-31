@@ -47,12 +47,13 @@ interface AWPContextType {
 
 const AWPContext = createContext<AWPContextType | undefined>(undefined);
 
-export function useAWP() {
+/** `load` false: read what is there, without starting the load. */
+export function useAWP(load = true) {
   const ctx = useContext(AWPContext);
   if (ctx === undefined) throw new Error('useAWP must be used within an AWPProvider');
   useEffect(() => {
-    ctx.ensureLoaded();
-  }, [ctx]);
+    if (load) ctx.ensureLoaded();
+  }, [ctx, load]);
   return ctx;
 }
 

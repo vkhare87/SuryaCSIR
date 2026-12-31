@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useHome } from '../contexts/HomeContext';
 import { usePMS } from '../contexts/PMSContext';
-import { inboxBucket, isReviewer } from '../lib/contributions/state';
 
 /**
  * Computes lightweight urgency badge counts for sidebar navigation items
@@ -10,23 +10,15 @@ import { inboxBucket, isReviewer } from '../lib/contributions/state';
  */
 export function useNavBadges(): Record<string, number> {
   const { user } = useAuth();
-  const { contributionRequests, dataStewards, tickets } = useData();
+  const { tickets } = useData();
+  const { todo, todoReady } = useHome();
   const { notifications } = usePMS();
 
   return useMemo(() => {
     const counts: Record<string, number> = {};
     const userId = user?.id ?? '';
-    const roles = user?.roles ?? [];
 
-    if (userId && contributionRequests.length > 0) {
-      let actionable = 0;
-      for (const req of contributionRequests) {
-        const reviewer = isReviewer(req, userId, roles, dataStewards);
-        const bucket = inboxBucket(req, userId, reviewer);
-        if (bucket === 'todo' || bucket === 'review') actionable += 1;
-      }
-      if (actionable > 0) counts['/work'] = actionable;
-    }
+    if (todoReady && todo.length > 0) counts['/work'] = todo.length;
 
     const unreadPms = notifications.filter(n => !n.read).length;
     if (unreadPms > 0) counts['/pms'] = unreadPms;
@@ -40,5 +32,5 @@ export function useNavBadges(): Record<string, number> {
     }
 
     return counts;
-  }, [user, contributionRequests, dataStewards, notifications, tickets]);
+  }, [user, todo, todoReady, notifications, tickets]);
 }

@@ -248,7 +248,7 @@ export async function loadPortfolio(): Promise<PortfolioRow[]> {
 /** Reports and called reviews the caller owes on projects they lead, due within 30 days or past. */
 export async function myDueSlots(): Promise<DueSlot[]> {
   const { data, error } = await client().rpc('my_due_project_slots');
-  if (error) return [];
+  if (error) throw error;
   return ((data ?? []) as any[]).map((x): DueSlot => ({
     slotId: x.slot_id, projectId: x.project_id, projectNo: x.project_no, kind: x.kind,
     body: x.body, periodLabel: x.period_label, dueDate: x.due_date,
@@ -282,11 +282,11 @@ export function recordChangeStep(stepId: string, decision: ChangeDecision, notes
   });
 }
 
-/** Change-request steps waiting on the caller (20261112000001); empty until applied. */
+/** Change-request steps waiting on the caller (20261112000001). */
 export async function myChangeSteps(): Promise<MyChangeStep[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('my_change_steps');
-  if (error) return [];
+  if (error) throw error;
   return (data ?? []).map((x: any) => ({
     stepId: x.step_id, changeId: x.change_id, projectId: x.project_id, projectNo: x.project_no,
     changeKind: x.change_kind, stepKind: x.step_kind, submittedAt: x.submitted_at,
@@ -321,11 +321,11 @@ export async function loadLessons(): Promise<Lesson[]> {
   }));
 }
 
-/** Completion steps waiting on the caller, and reports the caller owes; empty until applied. */
+/** Completion steps waiting on the caller, and reports the caller owes. */
 export async function myClosureItems(): Promise<ClosureItem[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('my_closure_items');
-  if (error) return [];
+  if (error) throw error;
   return (data ?? []).map((x: any) => ({
     item: x.item, projectId: x.project_id, projectNo: x.project_no, stepId: x.step_id, stepKind: x.step_kind, endDate: x.end_date,
   }));
