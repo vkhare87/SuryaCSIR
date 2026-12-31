@@ -14,13 +14,16 @@ const GROUPS: { id: TodoGroup; label: string }[] = [
   { id: 'task', label: 'My own tasks' },
 ];
 
-const shortDay = (iso: string) =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** "15 Oct", or "15 Oct 2025" for a past year. */
+const shortDay = (iso: string, todayIso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', timeZone: 'UTC', year: iso.slice(0, 4) < todayIso.slice(0, 4) ? 'numeric' : undefined,
+  });
 
-function whenText(i: TodoItem): string {
+function whenText(i: TodoItem, todayIso: string): string {
   if (i.daysWaiting !== undefined) return `${i.daysWaiting} day${i.daysWaiting === 1 ? '' : 's'}`;
   if (!i.due) return '';
-  return `by ${shortDay(i.due)}${i.late ? ' · late' : ''}`;
+  return `by ${shortDay(i.due, todayIso)}${i.late ? ' · late' : ''}`;
 }
 
 /** Everything that waits for the user: the same list as on the home pages. */
@@ -55,9 +58,9 @@ export function TodoList() {
                       {i.detail && <p className="text-xs text-text-muted break-words">{i.detail}</p>}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {whenText(i) && (
+                      {whenText(i, todayIso) && (
                         <span className={clsx('font-mono tabular-nums text-xs', i.late ? 'text-danger font-semibold' : 'text-text-muted')}>
-                          {whenText(i)}
+                          {whenText(i, todayIso)}
                         </span>
                       )}
                       {i.action && canSnoozeForTomorrow(i.action, todayIso) && (

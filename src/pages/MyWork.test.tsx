@@ -192,6 +192,13 @@ describe('MyWork: the to-do list', () => {
     expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
   });
 
+  it('adds the year to a date of a past year', () => {
+    home.todo = [task('t3', 'Very late', '2025-10-15', true), task('t4', 'This year', '2026-10-15', true)];
+    renderAt('/work');
+    expect(rowOf('Very late').getByText('by 15 Oct 2025 · late')).toBeInTheDocument();
+    expect(rowOf('This year').getByText('by 15 Oct · late')).toBeInTheDocument();
+  });
+
   it('offers "Tomorrow" only for a task that can wait', () => {
     renderAt('/work');
     const buttons = screen.getAllByRole('button', { name: /^Tomorrow/ });
