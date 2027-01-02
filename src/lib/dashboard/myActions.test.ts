@@ -374,3 +374,46 @@ describe('deriveMyActions — work that was missing or already closed', () => {
     });
   });
 });
+
+describe('MasterAdmin and covered roles', () => {
+  const input: MyActionsInput = {
+    ...base, userId: 'boss', role: 'MasterAdmin', roles: ['MasterAdmin', 'HRAdmin', 'SystemAdmin'],
+    proposals: [proposal({ id: 'p1', status: 'SUBMITTED' }), proposal({ id: 'p2', status: 'APPROVED' })],
+    progressReports: [progressReport({ id: 'g1', status: 'SUBMITTED' })],
+    staff: [staffMember({ ID: 's1' })],
+    contractStaff: [contractStaff({ id: 'cs1' })],
+  };
+  const all = ['contract-cs1', 'pr-review-g1', 'prop-review-p1', 'prop-sanction-p2', 'retire-s1'];
+  const ids = (over: Partial<MyActionsInput>) => deriveMyActions({ ...input, ...over }).map(a => a.id).sort();
+
+  it('keeps every task while nothing is known about the cover', () => {
+    expect(ids({})).toEqual(all);
+    expect(ids({ coveredRoles: [] })).toEqual(all);
+  });
+
+  it.each([
+    ['PME', ['contract-cs1', 'pr-review-g1', 'retire-s1']],
+    ['Director', ['contract-cs1', 'prop-review-p1', 'prop-sanction-p2']],
+    ['HRAdmin', ['prop-review-p1', 'prop-sanction-p2']],
+  ] as const)('leaves out the work of %s when that role is covered', (role, left) => {
+    expect(ids({ coveredRoles: [role] })).toEqual(left);
+  });
+
+  it('leaves a data update to HR Admin, but not one that they asked for', () => {
+    const contributions = [
+      contribution({ id: 'k1', requestedBy: 'u5', assigneeId: 'u2', status: 'submitted' }),
+      contribution({ id: 'k2', requestedBy: 'boss', assigneeId: 'u2', status: 'submitted' }),
+    ];
+    const own = { proposals: [], progressReports: [], staff: [], contractStaff: [], contributions };
+    expect(ids(own)).toEqual(['cr-k1', 'cr-k2']);
+    expect(ids({ ...own, coveredRoles: ['HRAdmin'] })).toEqual(['cr-k2']);
+  });
+
+  it('changes nothing for the person who has the role', () => {
+    expect(ids({ role: 'PME', roles: ['PME'], coveredRoles: ['PME'] })).toEqual(['prop-review-p1', 'prop-sanction-p2']);
+  });
+
+  it('keeps a task of their own', () => {
+    expect(ids({ proposals: [proposal({ id: 'p9', piUserId: 'boss', status: 'DRAFT' })], coveredRoles: ['PME', 'HRAdmin'] })).toEqual(['prop-p9']);
+  });
+});
