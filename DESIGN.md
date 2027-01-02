@@ -51,6 +51,12 @@
 - **Approach:** Intentional-minimal — unchanged. `framer-motion` page-transition fades already correct; `prefers-reduced-motion` already honored in `src/index.css`.
 - **Easing/duration:** existing values are fine — no changes proposed.
 
+## Phone
+- **Bottom bar:** `Home`, `Work` (with the pending count in a terracotta pill), `Calendar`, and `Menu` (`src/components/layout/MobileNav.tsx`).
+- **Safe swipes:** a swipe always has a visible button next to it and never approves, rejects, or sends (`src/components/work/SwipeRow.tsx`). Swiping right opens; swiping left postpones own eligible tasks to tomorrow, followed by a 6-second Undo message.
+- **Bottom-sheet filters:** list filters move into a draggable bottom sheet (`src/components/ui/FilterSheet.tsx` on `Sheet side="bottom"`) with pill buttons for 6 or fewer options and a native `<select>` for longer lists.
+- **Touch targets:** interactive controls on a phone are at least 44 px tall (`min-h-11`).
+
 ## Implementation status (2026-07-25)
 
 The 2026-07-25 audit found this document describing adopted risks as though
@@ -97,4 +103,5 @@ These are the deliberate departures from gov-software convention this session ap
 | 2026-07-18 | Memorable thing set: "An institute that remembers" | User-selected over "serious instrument" and "sun at the center" alternatives — matches existing serif+ivory+Devanagari cues already in the login page. |
 | 2026-07-18 | Adopted R1, R2, R3, R5, R6; deferred R4 | User selected via AskUserQuestion — full risk set except the Inter body-font swap, judged highest-churn-lowest-value. |
 | 2026-12-26 | Sidebar split in two: areas, then the pages of one area | User picked design A over one regrouped list: all areas stay in view, and nobody scrolls past open groups. |
+| 2027-01-02 | Phone flow: Work in bottom bar, safe swipes, bottom-sheet filters | Gives phone users one-tap access to My Work with count, Undo after Tomorrow, swipe-to-open/Tomorrow with visible buttons, and thumb-reachable filters without changing desktop or tablet views. |
 | 2026-07-18 | Terracotta scope narrowed to ceremonial/CTA use | Subagent design voice ("Ledger Illuminated") argued scarcity makes the accent meaningful; adopted as R2. |

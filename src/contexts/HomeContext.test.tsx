@@ -20,17 +20,18 @@ const h = vi.hoisted(() => {
     },
     loadFailed: false,
   };
+  const toast = { push: vi.fn(), dismiss: vi.fn() };
   const empty = { data: [], error: null };
   const supabase = {
     rpc: (fn: string) => { s.calls.push(fn); return Promise.resolve(s.rpc[fn] ?? empty); },
     from: (table: string) => {
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'gt']) b[m] = () => b;
+      for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'gt', 'delete']) b[m] = () => b;
       b.then = (ok: (v: unknown) => unknown) => Promise.resolve(s.tables[table] ?? empty).then(ok);
       return b;
     },
   };
-  return { s, supabase };
+  return { s, supabase, toast };
 });
 
 vi.mock('../utils/supabaseClient', () => ({ supabase: h.supabase, isProvisioned: () => true }));
@@ -40,6 +41,7 @@ vi.mock('./PMSContext', () => ({ usePMS: () => h.s.pms }));
 vi.mock('./AWPContext', () => ({ useAWP: () => h.s.awp }));
 vi.mock('./ProposalsContext', () => ({ useProposals: () => h.s.proposals }));
 vi.mock('./ProjectReportsContext', () => ({ useProjectReports: () => h.s.reports }));
+vi.mock('./ToastContext', () => ({ useToast: () => h.toast }));
 
 const decision = { kind: 'WORK_PLAN_RO', subject_type: 'work_plan', subject_id: 'w1', title: 'Work plan: Dr. A', days_waiting: 3, link: '/pms/awp/inbox' };
 const priority = { id: 'p1', assignee_user_id: 'u1', asked_by: 'u2', title: 'Send fund statement', reason: '', wanted_by: '2099-01-02', link: '/projects', status: 'OPEN' };
@@ -62,6 +64,8 @@ describe('HomeContext: one to-do list', () => {
     h.s.awp = { ...h.s.awp, error: null };
     h.s.loadFailed = false;
     h.s.data = dataAtStart;
+    h.toast.push.mockClear();
+    h.toast.dismiss.mockClear();
   });
 
   it('joins a priority, a decision and a task after ensureLoaded', async () => {
@@ -223,5 +227,47 @@ describe('HomeContext: one to-do list', () => {
     const { result } = setup();
     act(() => result.current.ensureLoaded());
     await waitFor(() => expect(ids(result)).toContain('pms-start-c1'));
+  });
+
+  it('puts a task off, then Undo brings it back', async () => {
+    h.s.rpc.home_snooze_tomorrow = { data: '2099-01-01', error: null };
+    const { result } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    const item = result.current.todo.find((i) => i.action)!;
+    act(() => result.current.snoozeTomorrow(item.action!));
+    expect(ids(result)).not.toContain(item.id);
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith(`Moved to tomorrow: ${item.action!.label} · ${item.action!.detail}`, 'info', expect.objectContaining({ label: 'Undo' })));
+    const action = h.toast.push.mock.calls[0][2] as { label: string; onClick: () => void };
+    h.s.tables.home_snoozes = { data: [{ item_key: item.id }], error: null };
+    act(() => action.onClick());
+    await waitFor(() => expect(ids(result)).toContain(item.id));
+  });
+
+  it('brings the item back and says so when the save fails', async () => {
+    h.s.rpc.home_snooze_tomorrow = failed;
+    const { result } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    const item = result.current.todo.find((i) => i.action)!;
+    act(() => result.current.snoozeTomorrow(item.action!));
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith('Could not move it to tomorrow. Try again.', 'error'));
+    expect(ids(result)).toContain(item.id);
+    expect(h.toast.push).not.toHaveBeenCalledWith(expect.stringContaining('Moved to tomorrow'), 'info', expect.anything());
+  });
+
+  it('keeps the item hidden and says so when Undo fails', async () => {
+    h.s.rpc.home_snooze_tomorrow = { data: '2099-01-01', error: null };
+    const { result } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    const item = result.current.todo.find((i) => i.action)!;
+    act(() => result.current.snoozeTomorrow(item.action!));
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith(`Moved to tomorrow: ${item.action!.label} · ${item.action!.detail}`, 'info', expect.objectContaining({ label: 'Undo' })));
+    const action = h.toast.push.mock.calls[0][2] as { label: string; onClick: () => void };
+    h.s.tables.home_snoozes = failed;
+    act(() => action.onClick());
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith('Could not undo. The item comes back tomorrow.', 'error'));
+    expect(ids(result)).not.toContain(item.id);
   });
 });

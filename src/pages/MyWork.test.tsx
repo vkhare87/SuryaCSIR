@@ -18,6 +18,9 @@ vi.mock('../components/ui/UserPicker', () => ({ UserPicker: () => <div>picker</d
 const push = vi.fn();
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => ({ push }) }));
 
+let isMobile = false;
+vi.mock('../contexts/UIContext', () => ({ useUI: () => ({ isMobile }) }));
+
 let roles: Role[] = ['Scientist'];
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1', roles, activeRole: roles[0] } }),
@@ -51,6 +54,7 @@ function renderAt(path: string) {
 describe('MyWork', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isMobile = false;
     roles = ['Scientist'];
     requests = [
       base,
@@ -165,6 +169,7 @@ describe('MyWork: the to-do list', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    isMobile = false;
     requests = [base];
     Object.assign(home, { todo: [senior, decision, task('t1', 'Late task', '2026-12-20', true), task('t2', 'Next month', '2027-01-20')], todoReady: true, todoIncomplete: false });
   });
@@ -236,5 +241,18 @@ describe('MyWork: the to-do list', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Data requests' }));
     expect(screen.getByText('Confirm SEM status')).toBeInTheDocument();
     expect(screen.queryByText('Late task')).not.toBeInTheDocument();
+  });
+
+  it('on a phone keeps the buttons, and Tomorrow only on a task that can wait', () => {
+    isMobile = true;
+    renderAt('/work');
+    expect(screen.getAllByTestId('swipe-row')).toHaveLength(4);
+    expect(screen.getAllByRole('link', { name: /^Open / })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Tomorrow/ })).toHaveLength(1);
+  });
+
+  it('has no swipe rows on a computer', () => {
+    renderAt('/work');
+    expect(screen.queryByTestId('swipe-row')).not.toBeInTheDocument();
   });
 });

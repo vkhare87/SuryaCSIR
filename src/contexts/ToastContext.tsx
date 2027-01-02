@@ -5,14 +5,20 @@ import clsx from 'clsx';
 
 export type ToastKind = 'success' | 'error' | 'warning' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface Toast {
   id: number;
   message: string;
   kind: ToastKind;
+  action?: ToastAction;
 }
 
 interface ToastContextType {
-  push: (message: string, kind?: ToastKind) => void;
+  push: (message: string, kind?: ToastKind, action?: ToastAction) => void;
   dismiss: (id: number) => void;
 }
 
@@ -40,14 +46,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((cur) => cur.filter((t) => t.id !== id));
   }, []);
 
-  const push = useCallback((message: string, kind: ToastKind = 'info') => {
+  const push = useCallback((message: string, kind: ToastKind = 'info', action?: ToastAction) => {
     const id = ++counter.current;
-    setToasts((cur) => [...cur, { id, message, kind }]);
+    setToasts((cur) => [...cur, { id, message, kind, action }]);
   }, []);
 
   useEffect(() => {
     if (toasts.length === 0) return;
-    const timers = toasts.map((t) => window.setTimeout(() => dismiss(t.id), 4000));
+    const timers = toasts.map((t) => window.setTimeout(() => dismiss(t.id), t.action ? 6000 : 4000));
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [toasts, dismiss]);
 
@@ -60,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         aria-atomic="false"
         data-toast-region="true"
-        className="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-sm"
+        className="fixed top-4 right-4 max-md:left-4 z-[1000] flex flex-col gap-2 max-w-sm max-md:ml-auto"
       >
         {toasts.map((t) => {
           const { bg, icon: Icon } = KIND_STYLES[t.kind];
@@ -76,6 +82,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             >
               <Icon className="w-4 h-4 mt-0.5 shrink-0" />
               <span className="flex-1">{t.message}</span>
+              {t.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const run = t.action!.onClick;
+                    dismiss(t.id);
+                    run();
+                  }}
+                  className="min-h-11 px-2 -my-2 font-semibold underline underline-offset-2 shrink-0"
+                >
+                  {t.action.label}
+                </button>
+              )}
               <button
                 onClick={() => dismiss(t.id)}
                 className="opacity-70 hover:opacity-100"

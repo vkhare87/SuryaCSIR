@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
-  Search, Menu, AlertCircle, ChevronRight, LayoutDashboard,
-  Sparkles, Calendar as CalendarIcon, Maximize2, Minimize2, Plus, CheckSquare, Shield,
+  Search, Menu, AlertCircle, ChevronRight,
+  Sparkles, Maximize2, Minimize2, Plus, CheckSquare, Shield,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
+import { MobileNav } from './MobileNav';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { NotificationBell } from './NotificationBell';
 import { JobGuide } from './JobGuide';
@@ -291,7 +292,7 @@ export function Layout() {
         )}
 
         {/* Scrollable Content Viewport — instant non-blocking route enter (zero 400ms wait) */}
-        <main id="main-content" tabIndex={-1} className={clsx('flex-1 overflow-auto p-4 md:p-8 bg-background relative outline-none', isMobile && !focusMode && 'pb-24')}>
+        <main id="main-content" tabIndex={-1} className={clsx('flex-1 overflow-auto p-4 md:p-8 bg-background relative outline-none', isMobile && !focusMode && 'pb-36')}>
           <div className={clsx('mx-auto w-full', focusMode ? 'max-w-5xl' : 'max-w-7xl')}>
             <motion.div
               key={pathname}
@@ -309,42 +310,13 @@ export function Layout() {
 
         {/* Phone: frosted check-and-approve bar */}
         {isMobile && !focusMode && role && (
-          <nav
-            aria-label="Quick navigation"
-            className="fixed inset-x-0 bottom-0 z-30 bg-surface/90 backdrop-blur-md border-t border-border grid grid-flow-col auto-cols-fr pb-[env(safe-area-inset-bottom)]"
-          >
-            {[
-              { to: ROLE_ROUTES[role], label: 'Home', icon: LayoutDashboard, show: true },
-              { to: '/ask', label: 'Ask', icon: Sparkles, show: canAsk },
-              { to: '/calendar', label: 'Calendar', icon: CalendarIcon, show: canAccess('/calendar') },
-            ].filter(i => i.show).map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end
-                className={({ isActive }) => clsx(
-                  'relative flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-terracotta' : 'text-text-muted',
-                )}
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive && <span className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-terracotta" aria-hidden="true" />}
-                    <Icon size={20} />
-                    {label}
-                  </>
-                )}
-              </NavLink>
-            ))}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="flex flex-col items-center justify-center gap-0.5 py-2 min-h-14 text-[11px] font-medium text-text-muted"
-            >
-              <Menu size={20} />
-              Menu
-            </button>
-          </nav>
+          <MobileNav
+            homePath={ROLE_ROUTES[role]}
+            workCount={pendingCount}
+            canWork={canAccess('/work')}
+            canCalendar={canAccess('/calendar')}
+            onOpenMenu={() => setMobileMenuOpen(true)}
+          />
         )}
       </div>
 
