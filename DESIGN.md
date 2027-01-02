@@ -93,6 +93,7 @@ These are the deliberate departures from gov-software convention this session ap
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-07-18 | Initial DESIGN.md created via `/design-consultation` | Codify + evolve the existing ivory/terracotta identity rather than replace it — audit same day scored current system B+/A. Scope = "build upon the current codebase" per user request. |
+| 2027-01-02 | Logo is a plain sun with turning rays and a glow that breathes, on every page | Owner request; replaces the flask-and-bars mark. Always use `SuryaMark` (`src/assets/surya-sun.svg`); phones show it in the top bar because the sidebar is hidden. |
 | 2026-07-18 | Memorable thing set: "An institute that remembers" | User-selected over "serious instrument" and "sun at the center" alternatives — matches existing serif+ivory+Devanagari cues already in the login page. |
 | 2026-07-18 | Adopted R1, R2, R3, R5, R6; deferred R4 | User selected via AskUserQuestion — full risk set except the Inter body-font swap, judged highest-churn-lowest-value. |
 | 2026-12-26 | Sidebar split in two: areas, then the pages of one area | User picked design A over one regrouped list: all areas stay in view, and nobody scrolls past open groups. |

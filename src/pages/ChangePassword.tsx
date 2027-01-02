@@ -119,7 +119,7 @@ export default function ChangePassword() {
 
         <div className="relative z-10 flex flex-col gap-4 py-20 lg:py-0">
           <div className="flex items-center gap-3 lg:gap-6">
-            <SuryaMark alt="" className="h-16 w-16 rounded-xl p-1 lg:h-24 lg:w-24 lg:rounded-2xl lg:p-2" />
+            <SuryaMark alt="" className="h-16 w-16 lg:h-24 lg:w-24" />
             <h1 className="text-7xl lg:text-[clamp(4.5rem,10vw,9rem)] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
           </div>
           <p className="text-warm-silver text-base max-w-md mt-4 leading-relaxed">

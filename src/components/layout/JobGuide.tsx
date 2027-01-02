@@ -150,7 +150,7 @@ export function JobGuide({ guide }: { guide: JobGuideState }) {
           open ? 'border-terracotta/60' : 'border-border hover:border-terracotta/60',
         )}
       >
-        <SuryaMark alt="" className="h-7 w-7 rounded-md p-0.5" />
+        <SuryaMark alt="" className="h-7 w-7" />
         <span className="hidden xl:inline">How do I…?</span>
         {numbered && (
           <span className="absolute -top-1.5 -right-2 px-1.5 py-0.5 rounded-full bg-terracotta text-ivory font-mono tabular-nums text-[10px] font-semibold leading-none">
@@ -168,7 +168,7 @@ export function JobGuide({ guide }: { guide: JobGuideState }) {
           className="absolute z-50 inset-x-2 top-full mt-2 md:inset-x-auto md:right-0 md:w-[390px] max-h-[calc(100dvh-13.5rem)] md:max-h-[calc(100dvh-10rem)] flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-[var(--shadow-e4)] outline-none"
         >
           <header className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-border">
-            <SuryaMark alt="" className="h-7 w-7 rounded-md p-0.5" />
+            <SuryaMark alt="" className="h-7 w-7" />
             <h2 className="flex-1 text-lg font-[500] font-serif text-text">How do I…?</h2>
             <button type="button" onClick={() => { setOpen(false); button.current?.focus(); }} aria-label="Close" className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-hover">
               <X size={16} />

@@ -63,7 +63,7 @@ export function WorkspaceMenu({ onOpenSettings }: WorkspaceMenuProps) {
         )}
         <ChevronDown
           size={13}
-          className={clsx('text-text-muted transition-transform', open && 'rotate-180')}
+          className={clsx('hidden sm:block text-text-muted transition-transform', open && 'rotate-180')}
         />
       </button>
 
