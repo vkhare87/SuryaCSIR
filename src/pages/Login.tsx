@@ -13,9 +13,6 @@ import { resolvePostLoginPath } from '../lib/auth/postLogin';
 import { NetworkCanvas } from '../components/NetworkCanvas';
 import { useCountUp } from '../utils/useCountUp';
 import { SuryaMark } from '../components/ui/SuryaMark';
-import csirLogo from '../assets/csir-logo.png';
-import ampriLogo from '../assets/ampri-logo.png';
-import suryaLogo from '../assets/surya-logo.png';
 
 const TAGLINE =
   'One living record of the institute — its people, its work, and what it makes possible.';
@@ -98,6 +95,8 @@ function greeting() {
 const SLIDE_COUNT = 5;
 const SLIDE_INTERVAL_MS = 9000;
 
+const WIDE_SCREEN = '(min-width: 1024px)';
+
 const SLIDE_TITLES = ['SURYA', 'The Concept', 'The Leverage', 'The Road Ahead', 'CSIR Today'];
 
 export default function Login() {
@@ -112,6 +111,7 @@ export default function Login() {
   const [paused, setPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  const [wide, setWide] = useState(() => window.matchMedia?.(WIDE_SCREEN).matches ?? true);
   const { login, isAuthenticated, role, mfaPending, idleSignedOut } = useAuth();
   usePageTitle('Sign in');
   const navigate = useNavigate();
@@ -130,12 +130,21 @@ export default function Login() {
     return () => { clearInterval(interval); clearTimeout(fade); setTickerVisible(true); };
   }, [paused, userPaused, reducedMotion]);
 
-  // Auto-advance slides; including `slide` in deps resets the timer after a manual jump
   useEffect(() => {
-    if (paused || userPaused || reducedMotion) return;
+    const query = window.matchMedia?.(WIDE_SCREEN);
+    if (!query) return;
+    const sync = () => setWide(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  // Auto-advance slides; including `slide` in deps resets the timer after a manual jump.
+  // Not on a narrow screen: there each slide has its own height, and the page would jump.
+  useEffect(() => {
+    if (paused || userPaused || reducedMotion || !wide) return;
     const t = setInterval(() => setSlide(s => (s + 1) % SLIDE_COUNT), SLIDE_INTERVAL_MS);
     return () => clearInterval(t);
-  }, [paused, userPaused, reducedMotion, slide]);
+  }, [paused, userPaused, reducedMotion, slide, wide]);
 
   // Navigate to role-specific dashboard once auth and role are both resolved
   useEffect(() => {
@@ -168,19 +177,11 @@ export default function Login() {
 
   const slideContent = [
     /* ---- Slide 1: SURYA hero ---- */
-    <div key="hero" className="relative min-h-full flex flex-col justify-center">
-      <NetworkCanvas paused={userPaused} className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />
-      <div className="relative z-10 flex flex-col gap-6">
-        <div className="relative flex items-center gap-3 lg:gap-6">
-          <div
-            className={`absolute -left-16 top-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full pointer-events-none ${userPaused ? '' : 'animate-amber-glow'}`}
-            style={{ background: 'radial-gradient(circle, rgba(201,100,66,0.45) 0%, rgba(201,100,66,0.12) 35%, transparent 70%)' }}
-          />
-          <SuryaMark alt="" className="relative h-16 w-16 rounded-xl p-1 lg:h-24 lg:w-24 lg:rounded-2xl lg:p-2" />
-          <h1 className="relative text-7xl lg:text-[clamp(4.5rem,10vw,9rem)] font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
-        </div>
+    <div key="hero" className="min-h-full flex flex-col justify-center">
+      <div className="flex flex-col gap-6">
+        <h1 className="text-7xl lg:text-[clamp(4.5rem,9vw,8rem)] leading-none font-[500] text-ivory tracking-tight font-serif">SURYA</h1>
 
-        <p className="relative max-w-2xl text-sm lg:text-base text-warm-silver leading-relaxed font-medium border-l-2 border-terracotta pl-4">
+        <p className="max-w-2xl text-sm lg:text-base text-warm-silver leading-relaxed font-medium border-l-2 border-terracotta pl-4">
           {TAGLINE}
         </p>
 
@@ -204,9 +205,8 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 2: The concept — an institute that remembers ---- */
-    <div key="concept" className="relative min-h-full flex flex-col justify-center">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-terracotta/5 pointer-events-none" />
-      <div className="relative z-10 max-w-3xl">
+    <div key="concept" className="min-h-full flex flex-col justify-center">
+      <div className="max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Concept</div>
         <h2 className="text-3xl lg:text-4xl font-[500] text-ivory font-serif mb-3">An institute that remembers</h2>
         <p className="text-sm text-warm-silver leading-relaxed mb-8 max-w-2xl">
@@ -234,9 +234,8 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 3: The leverage ---- */
-    <div key="leverage" className="relative min-h-full flex flex-col justify-center">
-      <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-terracotta/5 rounded-full -translate-x-1/3 translate-y-1/3 pointer-events-none" />
-      <div className="relative z-10 max-w-3xl">
+    <div key="leverage" className="min-h-full flex flex-col justify-center">
+      <div className="max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Leverage</div>
         <h2 className="text-3xl lg:text-4xl font-[500] text-ivory font-serif mb-3">What one trusted record makes possible</h2>
         <p className="text-sm text-warm-silver leading-relaxed mb-8">
@@ -265,9 +264,8 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 4: Future possibilities for CSIR ---- */
-    <div key="future" className="relative min-h-full flex flex-col justify-center">
-      <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-terracotta/5 rounded-full translate-x-1/3 -translate-y-1/3 pointer-events-none" />
-      <div className="relative z-10 max-w-3xl">
+    <div key="future" className="min-h-full flex flex-col justify-center">
+      <div className="max-w-3xl">
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">The Road Ahead</div>
         <h2 className="text-3xl lg:text-4xl font-[500] text-ivory font-serif mb-3">What one lab starts, thirty-eight can share</h2>
         <p className="text-sm text-warm-silver leading-relaxed mb-8">
@@ -296,9 +294,8 @@ export default function Login() {
     </div>,
 
     /* ---- Slide 5: CSIR today + launchpad ---- */
-    <div key="csir" className="relative min-h-full flex flex-col justify-center">
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-terracotta/5 pointer-events-none" />
-      <div className="relative z-10">
+    <div key="csir" className="min-h-full flex flex-col justify-center">
+      <div>
         <div className="text-[10px] font-semibold text-coral tracking-widest uppercase mb-1">Council of Scientific & Industrial Research</div>
         <h2 className="text-3xl lg:text-4xl font-[500] text-ivory font-serif mb-2">A Nation’s Research Backbone</h2>
         <p className="max-w-2xl text-sm text-warm-silver leading-relaxed">
@@ -376,49 +373,44 @@ export default function Login() {
   ];
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-parchment font-sans lg:h-screen lg:overflow-hidden">
+    <div className="min-h-dvh w-full flex flex-col lg:flex-row bg-parchment font-sans lg:h-dvh lg:overflow-hidden">
 
       {/* ============ LEFT: auto-running slide deck ============ */}
       <div
-        className="flex-1 bg-near-black flex flex-col min-h-[720px] lg:h-screen overflow-hidden"
+        className="relative flex-1 min-w-0 bg-near-black flex flex-col overflow-hidden lg:h-full"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
-        {/* Persistent chrome: branding */}
-        <div className="flex items-stretch gap-6 relative z-20 p-10 pb-0 lg:p-12 lg:pb-0">
-          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-32 scale-90 lg:scale-100">
-            <img src={csirLogo} alt="CSIR" className="h-20 object-contain mix-blend-multiply" />
-            <div className="text-[8px] font-semibold leading-tight text-center text-charcoal-warm uppercase">Council of Scientific & Industrial Research</div>
-          </div>
+        {/* Behind the whole panel, so that no edge shows inside it */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: 'radial-gradient(ellipse at 20% 35%, rgba(201,100,66,0.28) 0%, rgba(201,100,66,0.08) 40%, transparent 70%)' }}
+        />
+        {slide === 0 && <NetworkCanvas paused={userPaused} className="absolute inset-0 w-full h-full pointer-events-none opacity-50" />}
 
-          <div className="bg-ivory p-3 rounded-xl flex flex-col items-center gap-2 w-32 scale-90 lg:scale-100">
-            <img src={ampriLogo} alt="CSIR-AMPRI" className="h-20 object-contain mix-blend-multiply" />
-            <div className="text-[8px] font-semibold leading-tight text-center text-charcoal-warm uppercase">Advanced Materials & Processes Research Institute</div>
-          </div>
-
-          <div className="ml-4 pt-2 hidden md:block">
-            <div className="text-[10px] font-semibold text-coral tracking-widest uppercase">Digital Sun Initiative</div>
-            <div className="text-[10px] font-medium text-warm-silver tracking-wider">CSIR-AMPRI BHOPAL</div>
-          </div>
+        <div className="relative px-6 pt-8 sm:px-10 lg:px-12">
+          <div className="text-[10px] font-semibold text-coral tracking-widest uppercase">Digital Sun Initiative</div>
+          <div className="text-[10px] font-medium text-warm-silver tracking-wider">CSIR-AMPRI BHOPAL</div>
         </div>
 
         {/* Slide viewport — key remount replays the CSS slide-in animation */}
         <div className="relative flex-1 min-h-0">
           <div
             key={slide}
-            className="absolute inset-0 overflow-y-auto overflow-x-hidden scrollbar-hide p-10 pt-6 lg:p-12 lg:pt-6 animate-slide-in"
+            className="overflow-x-hidden px-6 py-8 sm:px-10 lg:absolute lg:inset-0 lg:overflow-y-auto lg:px-12 lg:py-6 animate-slide-in"
           >
             {slideContent[slide]}
           </div>
         </div>
 
         {/* Persistent chrome: footer + dot navigation */}
-        <div className="relative z-20 flex items-end justify-between gap-6 border-t border-ivory/10 p-10 pt-5 lg:px-12 lg:py-5">
+        <div className="relative flex items-center justify-between gap-4 border-t border-ivory/10 px-6 py-5 sm:px-10 lg:px-12">
           <div className="flex items-start gap-4">
             <div className="h-10 w-1 bg-terracotta" />
             <div>
               <div className="text-2xl font-[500] text-coral leading-tight font-serif">सूर्य</div>
-              <div className="text-[10px] font-semibold text-warm-silver tracking-[0.4em] uppercase">The Digital Sun</div>
+              <div className="text-[10px] font-semibold text-warm-silver tracking-[0.2em] sm:tracking-[0.4em] uppercase whitespace-nowrap">The Digital Sun</div>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -448,26 +440,19 @@ export default function Login() {
       </div>
 
       {/* ============ RIGHT: fixed auth panel ============ */}
-      <div className="order-first lg:order-none lg:w-[500px] lg:h-screen bg-ivory flex flex-col items-center justify-center-safe p-8 lg:px-16 lg:py-10 relative lg:overflow-y-auto">
-        <div className="w-full max-w-sm space-y-10">
+      <div className="order-first lg:order-none shrink-0 lg:w-[420px] xl:w-[480px] lg:h-full bg-ivory flex flex-col items-center justify-center-safe px-6 py-8 sm:px-8 lg:px-12 lg:py-6 lg:overflow-y-auto">
+        <div className="w-full max-w-sm space-y-6">
 
           {/* Header */}
           <div className="flex flex-col items-center text-center">
-            <div className="w-full mb-6 flex items-center justify-between">
-              <img src={csirLogo} alt="CSIR" className="h-24 object-contain mix-blend-multiply" />
-              <img src={suryaLogo} alt="SURYA" className="h-32 object-contain" />
-              <img src={ampriLogo} alt="CSIR-AMPRI" className="h-24 object-contain mix-blend-multiply" />
-            </div>
+            <SuryaMark alt="" className="h-24 w-24 mb-3" />
             <h2 className="text-2xl lg:text-[1.75rem] font-[500] text-near-black tracking-tight mb-2 font-serif leading-tight">Sign in to SURYA</h2>
             <div className="flex flex-col items-center">
               <span className="text-[10px] font-semibold tracking-[0.2em] text-stone-gray uppercase">Authorized Institutional Access</span>
               <div className="h-1 w-24 bg-terracotta mt-2 rounded-full" />
             </div>
 
-            {/* Contextual greeting */}
-            <div className="mt-6 w-full rounded-xl border border-border-cream bg-parchment px-4 py-3">
-              <div className="text-sm font-semibold text-near-black">{greeting()}</div>
-            </div>
+            <p className="mt-4 text-sm font-semibold text-near-black">{greeting()}</p>
           </div>
 
           {idleSignedOut && !mfaPending && !magicLinkSent && (
@@ -506,8 +491,8 @@ export default function Login() {
               </button>
             </div>
           ) : (
-          <form onSubmit={handleLogin} className="space-y-8">
-            <div className="space-y-6">
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div className="space-y-4">
               <div className="space-y-2">
                 <label htmlFor="login-email" className="text-[10px] font-semibold text-stone-gray uppercase tracking-widest ml-1">Institutional Email</label>
                 <div className="relative group">
@@ -520,7 +505,7 @@ export default function Login() {
                     autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-12 pr-4 py-4 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-terracotta focus:border-terracotta outline-none text-near-black font-medium transition-all placeholder:text-warm-silver"
+                    className="w-full pl-12 pr-4 py-3 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-terracotta focus:border-terracotta outline-none text-near-black font-medium transition-all placeholder:text-warm-silver"
                     placeholder="Institutional Email"
                     required
                   />
@@ -539,7 +524,7 @@ export default function Login() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-12 pr-4 py-4 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-terracotta focus:border-terracotta outline-none text-near-black font-medium transition-all placeholder:text-warm-silver"
+                    className="w-full pl-12 pr-4 py-3 bg-parchment border border-border-cream rounded-[12px] focus:ring-2 focus:ring-terracotta focus:border-terracotta outline-none text-near-black font-medium transition-all placeholder:text-warm-silver"
                     placeholder="Password"
                     required
                   />
@@ -556,7 +541,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-4 [background:var(--gradient-brand)] hover:brightness-105 text-ivory rounded-lg font-semibold text-sm uppercase tracking-widest flex items-center justify-center gap-3 shadow-[var(--shadow-e2)] transition-all active:scale-[0.98] disabled:opacity-70 group"
+              className="w-full py-3.5 [background:var(--gradient-brand)] hover:brightness-105 text-ivory rounded-lg font-semibold text-sm uppercase tracking-widest flex items-center justify-center gap-3 shadow-[var(--shadow-e2)] transition-all active:scale-[0.98] disabled:opacity-70 group"
             >
               {isLoading ? 'Signing in…' : 'Sign In'}
               <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
@@ -565,11 +550,11 @@ export default function Login() {
           )}
 
           {/* Footer Branding */}
-          <div className="pt-6 flex flex-col items-center">
-            <Link to="/guide" className="mb-6 p-2 -m-2 text-sm font-semibold text-terracotta underline underline-offset-4">
+          <div className="flex flex-col items-center">
+            <Link to="/guide" className="mb-3 p-2 text-sm font-semibold text-terracotta underline underline-offset-4">
               What can I do in SURYA?
             </Link>
-            <div className="text-[10px] font-semibold text-stone-gray tracking-[0.25em] uppercase mb-4">Institutional Reflective Service</div>
+            <div className="text-[10px] font-semibold text-stone-gray tracking-[0.25em] uppercase mb-2">Institutional Reflective Service</div>
             <p className="text-[10px] text-stone-gray leading-relaxed text-center font-medium px-4">
               Access to this system is restricted to verified CSIR-AMPRI officials.
               Unauthorized attempts are logged under Govt IT policy.
@@ -586,7 +571,7 @@ export default function Login() {
                   window.location.reload();
                 }
               }}
-              className="mt-6 p-2 -m-2 text-xs text-warm-silver hover:text-terracotta transition-colors underline underline-offset-2"
+              className="mt-2 p-2 text-xs text-stone-gray hover:text-terracotta transition-colors underline underline-offset-2"
             >
               Reset App
             </button>
