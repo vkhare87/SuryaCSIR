@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AccessRequests from './AccessRequests';
 
-const h = vi.hoisted(() => ({ activeRole: 'SystemAdmin', rpc: vi.fn(), push: vi.fn() }));
+const h = vi.hoisted(() => ({ activeRole: 'SystemAdmin', roles: undefined as string[] | undefined, rpc: vi.fn(), push: vi.fn() }));
 vi.mock('../utils/supabaseClient', () => {
   const row = {
     id: 'r1', email: 'new@x', created_at: '2027-01-01T05:00:00Z', requested_roles: ['Scientist', 'HRAdmin'],
@@ -14,7 +14,7 @@ vi.mock('../utils/supabaseClient', () => {
   q.order = () => Promise.resolve({ data: [row], error: null });
   return { supabase: { from: () => q, rpc: h.rpc } };
 });
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ activeRole: h.activeRole }) }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ activeRole: h.activeRole, roles: h.roles ?? [h.activeRole] }) }));
 vi.mock('../contexts/DataContext', () => {
   const data = { staff: [], divisions: [] };
   return { useData: () => data };
@@ -29,6 +29,7 @@ const show = (at = '/admin/access-requests') => render(<MemoryRouter initialEntr
 
 beforeEach(() => {
   h.activeRole = 'SystemAdmin';
+  h.roles = undefined;
   h.rpc.mockReset().mockResolvedValue({ data: null, error: null });
 });
 
@@ -49,6 +50,14 @@ describe('AccessRequests', () => {
     fireEvent.click(screen.getByRole('button', { name: /Approve/ }));
     await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('approve_access_request', expect.objectContaining({ p_roles: ['Scientist'] })));
     await waitFor(() => expect(h.push).toHaveBeenCalledWith('Access granted. The other roles wait for the Master Admin.', 'success'));
+  });
+
+  it('a Master Admin who works as IT Admin still grants every role, so none is lost', async () => {
+    h.roles = ['MasterAdmin', 'HRAdmin', 'SystemAdmin'];
+    show();
+    expect(await screen.findByRole('checkbox', { name: 'HR Admin' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Approve/ }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('approve_access_request', expect.objectContaining({ p_roles: ['Scientist', 'HRAdmin'] })));
   });
 
   it('Master Admin can grant all requested roles', async () => {

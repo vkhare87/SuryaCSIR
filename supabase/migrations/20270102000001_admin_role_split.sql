@@ -368,7 +368,7 @@ AS $$
             rep.submitted_by AS requester_user_id,
             COALESCE(rep.submitted_at, rep.created_at) AS waiting_since,
             false AS quick,
-            '/reports/' || rep.id::text || '/edit' AS link
+            '/reports/' || rep.id::text AS link
           FROM public.project_reports rep
          WHERE rep.status IN ('SUBMITTED', 'UNDER_REVIEW')
            AND (

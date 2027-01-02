@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ManageUsersTab } from './ManageUsersTab';
 
-const h = vi.hoisted(() => ({ activeRole: 'MasterAdmin', rpc: vi.fn(), push: vi.fn(), users: [] as unknown[] }));
+const h = vi.hoisted(() => ({ activeRole: 'MasterAdmin', roles: undefined as string[] | undefined, rpc: vi.fn(), push: vi.fn(), users: [] as unknown[] }));
 vi.mock('../../utils/supabaseClient', () => ({ supabase: { rpc: h.rpc } }));
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ activeRole: h.activeRole }) }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ activeRole: h.activeRole, roles: h.roles ?? [h.activeRole] }) }));
 vi.mock('../../contexts/DataContext', () => {
   const data = { staff: [], divisions: [] };
   return { useData: () => data };
@@ -24,6 +24,7 @@ const savedRoles = () => h.rpc.mock.calls.find(([fn]) => fn === 'admin_set_user_
 
 beforeEach(() => {
   h.activeRole = 'MasterAdmin';
+  h.roles = undefined;
   h.users = [user(['Scientist'])];
   h.push.mockReset();
   h.rpc.mockReset();
@@ -43,6 +44,14 @@ describe('ManageUsersTab', () => {
     for (const name of ['Director', 'HR Admin', 'Finance Admin', 'IT Admin', 'Master Admin']) expect(box(name)).toBeDisabled();
     expect(box('HOD')).toBeEnabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
+  });
+
+  it('a Master Admin who works as IT Admin can still tick the admin roles', async () => {
+    h.activeRole = 'SystemAdmin';
+    h.roles = ['MasterAdmin', 'HRAdmin', 'SystemAdmin'];
+    await open();
+    expect(box('Director')).toBeEnabled();
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 
   it('Master Admin brings HR Admin and IT Admin, and takes them away', async () => {

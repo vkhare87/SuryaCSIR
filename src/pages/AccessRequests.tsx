@@ -15,7 +15,7 @@ import { GUARDED_ROLES, ROLE_LABELS } from '../constants/access';
 export default function AccessRequests() {
   const { staff, divisions } = useData();
   const { push } = useToast();
-  const isMaster = useAuth().activeRole === 'MasterAdmin';
+  const isMaster = useAuth().roles.includes('MasterAdmin');
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'users' ? 'users' : 'pending';
   const [requests, setRequests] = useState<AccessRequest[]>([]);

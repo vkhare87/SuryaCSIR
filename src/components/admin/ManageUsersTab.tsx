@@ -30,7 +30,7 @@ interface Draft {
 }
 
 export function ManageUsersTab() {
-  const isMaster = useAuth().activeRole === 'MasterAdmin';
+  const isMaster = useAuth().roles.includes('MasterAdmin');
   const { staff, divisions } = useData();
   const { push } = useToast();
   const [users, setUsers] = useState<ManagedUser[]>([]);
