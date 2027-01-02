@@ -48,6 +48,14 @@ psql ... -f supabase/seed/02_appraisal_cycle.sql
 #      UPDATE user_profiles SET active_role = 'MasterAdmin' WHERE user_id = '<uuid>';
 ```
 
+## Staff logins
+
+A staff record is not a login. `python scripts/create_staff_logins.py` previews, and with
+`--apply` makes, a login for every current staff member who has none: a temporary password
+each (CSV in `Documents/surya-logins`, delete it once handed out), a role from the staff
+group, and the staff link. Admin and CCO staff get the waiting page until an admin grants
+their role on **Access & Roles**. Safe to run again, for example after new staff are added.
+
 ## Adopting the consolidated baseline on an existing (already-live) project
 
 If a live Supabase project already ran the previous 93 migrations (now under
