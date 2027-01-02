@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CommonDesk } from './CommonDesk';
 import { ScientistView } from '../../pages/dashboards/ScientistView';
@@ -30,14 +30,15 @@ const mockState = {
     ownStaffId: 'ST-RAO',
     todayIso: '2026-11-22',
     actions: [],
-    rankedActions: [],
+    todo: [] as unknown[],
+    todoReady: true,
+    todoIncomplete: false,
+    refreshHome: vi.fn(),
     doNext: null as unknown,
-    quickWins: [] as unknown[],
+    nextUp: [] as unknown[],
     groupCounts: { research: 0, admin: 0, committee: 0 },
-    todayProgress: { done: 0, total: 1, pending: 1, pct: 0 },
-    greeting: 'Good morning, Dr. A. Rao. 1 thing is left today.',
+    greeting: 'Good morning, Dr. A. Rao. 1 thing waits for you.',
     snoozeTomorrow: vi.fn(),
-    markDoneToday: vi.fn(),
     claimedKeys: new Set<string>(),
     registerClaimedKeys: vi.fn(),
     commonDeskCollapsed: false,
@@ -79,7 +80,7 @@ vi.mock('../../contexts/HomeContext', () => ({
 describe('CommonDesk (CD0)', () => {
   beforeEach(() => {
     mockState.home.claimedKeys = new Set();
-    mockState.home.rankedActions = [];
+    mockState.home.todo = [];
     mockState.home.commonDeskCollapsed = false;
   });
 
@@ -95,10 +96,10 @@ describe('CommonDesk (CD0)', () => {
 
   it('omits claimed items from right-column blocks (One item, one place)', () => {
     mockState.home.claimedKeys = new Set(['ticket-t1', 'act-1']);
-    mockState.home.rankedActions = [
-      { id: 'act-1', kind: 'ticket', label: 'Claimed item', detail: '', due: null, link: '/work', group: 'admin', minutes: 5, quickWin: false, consequence: '' },
-      { id: 'act-2', kind: 'ticket', label: 'Unclaimed item', detail: '', due: '2026-11-25', link: '/work', group: 'admin', minutes: 5, quickWin: false, consequence: '' },
-    ] as never[];
+    mockState.home.todo = [
+      { id: 'act-1', group: 'task', label: 'Claimed item', detail: '', due: null, late: false, link: '/work' },
+      { id: 'act-2', group: 'task', label: 'Unclaimed item', detail: '', due: '2026-11-25', late: false, link: '/work' },
+    ];
 
     render(<MemoryRouter><CommonDesk /></MemoryRouter>);
     expect(screen.getByText('+1 on the left.')).toBeTruthy();
@@ -107,24 +108,62 @@ describe('CommonDesk (CD0)', () => {
   });
 });
 
+const taskItem = (over: Record<string, unknown> = {}) => {
+  const action = {
+    id: 'pr-1', kind: 'progress-report', label: 'Send progress report GAP-01', detail: 'Q3 due', due: '2026-11-28', link: '/reports/new',
+    group: 'research', minutes: 15, consequence: 'At 7 days overdue, the HoD is notified.', ...over,
+  };
+  return { id: action.id, group: 'task', label: action.label, detail: action.detail, due: action.due, late: false, link: action.link, action };
+};
+
 describe('ScientistView (SH1)', () => {
-  it('renders unlinked fallback sentence without error and triggers markDoneToday on quick win', () => {
+  const show = () => render(<MemoryRouter><ScientistView /></MemoryRouter>);
+  beforeEach(() => {
+    mockState.home.doNext = null;
+    mockState.home.nextUp = [];
+    mockState.home.todoIncomplete = false;
+    mockState.home.todoReady = true;
+  });
+
+  it('renders the unlinked sentence, the next items and "See all", and has no "Done" button', () => {
     mockState.home.ownStaff = null;
     mockState.home.greeting = 'Good morning. Your login is not linked to a staff record yet — ask an administrator to link it under People Links.';
-    mockState.home.doNext = {
-      id: 'pr-1', kind: 'progress-report', label: 'Send progress report GAP-01',
-      detail: 'Q3 due', due: '2026-11-28', link: '/reports/new',
-      group: 'research', minutes: 15, quickWin: false, consequence: 'At 7 days overdue, the HoD is notified.',
-    };
-    mockState.home.quickWins = [
-      { id: 'qw-1', kind: 'action-item', label: 'Confirm lab checklist', detail: '', due: null, link: '/committees', group: 'committee', minutes: 2, quickWin: true, consequence: '' },
-    ];
-
-    render(<MemoryRouter><ScientistView /></MemoryRouter>);
+    mockState.home.doNext = taskItem();
+    mockState.home.nextUp = [taskItem({ id: 'qw-1', label: 'Confirm lab checklist' })];
+    show();
     expect(screen.getByText(/not linked to a staff record/)).toBeTruthy();
     expect(screen.getByText('Send progress report GAP-01')).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'Next in my list' });
+    expect(within(card).getByRole('link', { name: 'Confirm lab checklist' })).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/work');
+    expect(screen.queryByRole('button', { name: /done/i })).toBeNull();
+    expect(screen.queryByLabelText(/Today progress/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
+    expect(mockState.home.snoozeTomorrow).toHaveBeenCalledWith(expect.objectContaining({ id: 'pr-1' }));
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Confirm lab checklist done today' }));
-    expect(mockState.home.markDoneToday).toHaveBeenCalledWith('qw-1');
+  it('can put a decision first, without "Tomorrow"', () => {
+    mockState.home.doNext = {
+      id: 'decision:project_leave:l1', group: 'decision', label: 'Leave: Ps One', detail: '', due: null, late: true, link: '/desk?tab=leave', daysWaiting: 9,
+    };
+    show();
+    expect(screen.getByText('Leave: Ps One')).toBeTruthy();
+    expect(screen.getByText(/9 days/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tomorrow' })).toBeNull();
+  });
+
+  it('says "caught up" only when the list loaded in full', () => {
+    const { unmount } = show();
+    expect(screen.getByText(/You are caught up/)).toBeTruthy();
+    unmount();
+    mockState.home.todoIncomplete = true;
+    const second = show();
+    expect(screen.queryByText(/You are caught up/)).toBeNull();
+    expect(screen.getByText(/Some items did not load/)).toBeTruthy();
+    second.unmount();
+    mockState.home.todoIncomplete = false;
+    mockState.home.todoReady = false;
+    show();
+    expect(screen.queryByText(/You are caught up/)).toBeNull();
   });
 });

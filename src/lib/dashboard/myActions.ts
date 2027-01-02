@@ -1,5 +1,5 @@
-import type { ActionItem, Ticket, Role, StaffMember, ContractStaff, ContributionRequest, DataSteward } from '../../types';
-import type { PMSReport, PMSEvaluation } from '../../types/pms';
+import type { ActionItem, Meeting, Ticket, Role, StaffMember, ContractStaff, ContributionRequest, DataSteward } from '../../types';
+import type { AppraisalCycle, PMSAWP, PMSReport, PMSEvaluation } from '../../types/pms';
 import type { Proposal } from '../../types/proposal';
 import type { ProjectReport } from '../../types/projectReport';
 import type { ChangeStepKind, ClosureItem, DueSlot, MyChangeStep } from '../../types/projectFile';
@@ -8,15 +8,20 @@ import { STEP_LABELS, changeKindInfo } from '../projects/changes';
 import { refersToStaff } from '../relations';
 import { retirementDate, yearsUntilRetirement } from '../staff/retirement';
 import { inboxBucket, isReviewer } from '../contributions/state';
+import { PMS_DEADLINES } from '../pms/constants';
+import { isSystemLocked } from '../pms/deadlines';
+import { pmsTrack } from '../pms/permissions';
 
 export interface MyAction {
   id: string;
   kind: 'pms-draft' | 'pms-evaluation' | 'proposal' | 'action-item' | 'ticket' | 'progress-report' | 'project-review'
-      | 'project-change' | 'project-closure' | 'retirement' | 'contract-end' | 'contribution';
+      | 'project-change' | 'project-closure' | 'retirement' | 'contract-end' | 'contribution' | 'work-plan';
   label: string;
   detail: string;
   due: string | null;
   link: string;
+  /** `<subject_type>:<subject_id>` of the my_decisions() row for the same work. */
+  subjectKey?: string;
 }
 
 // Who picks a proposal up at each stage (20261111000001). The step list on
@@ -27,6 +32,8 @@ const PROGRESS_REVIEWERS: Role[] = ['HOD', 'DivisionHead', 'Director', 'HRAdmin'
 // division-scoped by RLS, so a DivisionHead only sees their own division's
 // retirees — no extra client filter needed here.
 const RETIREMENT_WATCHERS: Role[] = ['Director', 'DivisionHead', 'HOD', 'HRAdmin', 'MasterAdmin'];
+const APPRAISED: Role[] = ['Scientist', 'HOD', 'DivisionHead'];
+const CLOSED_ACTION_ITEMS: ActionItem['status'][] = ['Completed', 'Verified', 'Dropped'];
 const CONTRACT_WATCHERS: Role[] = ['HRAdmin', 'MasterAdmin'];
 
 const RETIREMENT_HORIZON_YEARS = 0.5; // alert when superannuation is within 6 months
@@ -34,6 +41,9 @@ const CONTRACT_HORIZON_DAYS = 60;
 const MS_PER_DAY = 86400000;
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+/** Self-appraisals and work plans share one last date: 15 May. */
+const selfAppraisalDue = (year: string) =>
+  `${year.slice(0, 4)}-${String(PMS_DEADLINES.SELF_APPRAISAL.month).padStart(2, '0')}-${PMS_DEADLINES.SELF_APPRAISAL.day}`;
 
 export type DueUrgency = 'overdue' | 'soon' | 'later' | 'none';
 const DUE_SOON_DAYS = 14;
@@ -68,6 +78,12 @@ export interface MyActionsInput {
   changeSteps?: MyChangeStep[];
   /** Completion steps waiting on the user, and reports the user owes (my_closure_items). */
   closureItems?: ClosureItem[];
+  /** Appraisal cycles, given only when the PMS data has loaded, so that a missing report is a fact. */
+  cycles?: AppraisalCycle[];
+  workPlans?: PMSAWP[];
+  ownStaffId?: string;
+  /** Used to open a committee task at its meeting. */
+  meetings?: Meeting[];
 }
 
 /** Pending items requiring the current user's action, most urgent first (nulls-last by due date). */
@@ -75,10 +91,15 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
   const {
     userId, staffName, role, reports, evaluations, proposals, progressReports, actionItems, tickets, staff,
     contractStaff, roles, contributions, stewards, dueSlots = [], changeSteps = [], closureItems = [],
+    cycles = [], workPlans = [], ownStaffId = '', meetings = [],
   } = input;
   const actions: MyAction[] = [];
 
   for (const s of dueSlots) {
+    const inWork = s.kind === 'PROGRESS_REPORT' && progressReports.some(pr =>
+      pr.submittedBy === userId && (pr.status === 'DRAFT' || pr.status === 'REVISION_REQUESTED')
+      && pr.projectNo === s.projectNo && pr.periodLabel === s.periodLabel);
+    if (inWork) continue;
     actions.push({
       id: `slot-${s.slotId}`,
       kind: 'project-review',
@@ -96,6 +117,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
       detail: `${changeKindInfo(c.changeKind).label} · ${STEP_LABELS[c.stepKind]}`,
       due: null,
       link: `/projects/${encodeURIComponent(c.projectId)}?tab=changes`,
+      subjectKey: `project_change:${c.changeId}`,
     });
   }
   for (const c of closureItems) {
@@ -110,6 +132,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     });
   }
   const now = new Date();
+  const todayIst = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   for (const r of reports) {
     if (r.scientistId === userId && r.status === 'DRAFT') {
@@ -118,10 +141,42 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         kind: 'pms-draft',
         label: 'PMS report in draft',
         detail: 'Complete and submit your appraisal report',
-        due: r.cycle?.endDate ?? null,
+        due: r.cycle ? selfAppraisalDue(r.cycle.endDate) : null,
         link: `/pms/reports/${r.id}/edit`,
       });
     }
+  }
+
+  const designation = staff.find(s => s.ID === ownStaffId)?.Designation;
+  // The report page refuses a designation that has no track, and every write after 30 November.
+  if (APPRAISED.includes(role) && (!designation || pmsTrack(role, designation) !== null)) {
+    for (const c of cycles) {
+      if (c.status !== 'OPEN' || isSystemLocked(c, now) || reports.some(r => r.scientistId === userId && r.cycleId === c.id)) continue;
+      actions.push({
+        id: `pms-start-${c.id}`,
+        kind: 'pms-draft',
+        label: 'Self-appraisal not started',
+        detail: c.name,
+        due: selfAppraisalDue(c.endDate),
+        link: '/pms/reports/new',
+      });
+    }
+  }
+
+  for (const w of workPlans) {
+    if (!ownStaffId || w.staffId !== ownStaffId || (w.status !== 'DRAFT' && w.status !== 'RETURNED')) continue;
+    // After the last date only HR can forward the plan, and only a returned plan of this year still matters.
+    const due = selfAppraisalDue(w.reportingYear);
+    const past = todayIst > due;
+    if (past && (w.status === 'DRAFT' || todayIst > `${Number(due.slice(0, 4)) + 1}-03-31`)) continue;
+    actions.push({
+      id: `awp-${w.id}`,
+      kind: 'work-plan',
+      label: w.status === 'DRAFT' ? 'Work plan not sent yet' : 'Work plan came back for changes',
+      detail: past ? `${w.reportingYear} · The last date has passed. Ask HR to forward it.` : w.reportingYear,
+      due: past ? null : due,
+      link: `/pms/awp?year=${w.reportingYear}`,
+    });
   }
 
   for (const e of evaluations) {
@@ -159,7 +214,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     } else if (PROPOSAL_DESK.includes(role) && p.status === 'SUBMITTED') {
       actions.push({
         id: `prop-review-${p.id}`, kind: 'proposal', label: 'Proposal awaiting vetting',
-        detail: p.title, due: null, link: `/proposals/${p.id}`,
+        detail: p.title, due: null, link: `/proposals/${p.id}`, subjectKey: `proposal:${p.id}`,
       });
     } else if (PROPOSAL_DESK.includes(role) && (p.status === 'APPROVED' || p.status === 'OM_ISSUED')) {
       actions.push({
@@ -169,7 +224,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     } else if (role === 'Director' && p.status === 'RECOMMENDED' && p.track === 'ULIP') {
       actions.push({
         id: `prop-review-${p.id}`, kind: 'proposal', label: 'Recommended — awaiting your approval',
-        detail: p.title, due: null, link: `/proposals/${p.id}`,
+        detail: p.title, due: null, link: `/proposals/${p.id}`, subjectKey: `proposal:${p.id}`,
       });
     }
   }
@@ -192,20 +247,22 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         detail: `${pr.projectName} · ${pr.periodLabel}`,
         due: pr.dueDate,
         link: `/reports/${pr.id}`,
+        subjectKey: `project_report:${pr.id}`,
       });
     }
   }
 
   const me = { ID: staff.find(s => s.user_id === userId)?.ID ?? '', Name: staffName };
   for (const a of actionItems) {
-    if (a.status !== 'Completed' && refersToStaff(a.assigned_staff_id, a.assigned_to, me)) {
+    const meeting = a.meeting_id ? meetings.find(m => m.id === a.meeting_id) : undefined;
+    if (!CLOSED_ACTION_ITEMS.includes(a.status) && refersToStaff(a.assigned_staff_id, a.assigned_to, me)) {
       actions.push({
         id: `ai-${a.id}`,
         kind: 'action-item',
         label: 'Committee action item',
         detail: a.task,
         due: a.deadline || null,
-        link: '/committees',
+        link: meeting ? `/committees/${meeting.committee_id}/meetings/${meeting.id}` : '/committees',
       });
     }
   }

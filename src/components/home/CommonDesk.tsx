@@ -12,7 +12,7 @@ import { MyBookingsBlock } from './common/MyBookingsBlock';
 import { ReportInputsBlock } from './common/ReportInputsBlock';
 
 export function CommonDesk() {
-  const { commonDeskCollapsed, toggleCommonDesk, rankedActions } = useHome();
+  const { commonDeskCollapsed, toggleCommonDesk, todo } = useHome();
 
   if (commonDeskCollapsed) {
     return (
@@ -35,7 +35,7 @@ export function CommonDesk() {
           </span>
           <span title="Waiting on me" className="flex flex-col items-center gap-0.5">
             <Inbox size={15} />
-            <span>{rankedActions.length}</span>
+            <span>{todo.length}</span>
           </span>
           <span title="People" className="flex flex-col items-center gap-0.5">
             <Users size={15} />

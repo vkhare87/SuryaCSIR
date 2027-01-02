@@ -10,7 +10,7 @@ import { ALL_NAV_ITEMS, NAV_SECTIONS, type NavItem } from './navigation';
 export const FEATURE_GUIDE: Record<AccessPath, string> = {
   '/':                        'Your home page. It shows what needs your attention today.',
   '/ask':                     'Ask a question in plain words. SURYA answers from institute records and documents, and shows the source.',
-  '/work':                    'Requests to check or update a record, and the ones you sent to others.',
+  '/work':                    'Everything that waits for you, in one list. Data requests are in the second tab.',
   '/me':                      'Your research profile: projects, papers, patents and students. You can print a CV from it.',
   '/calendar':                'Holidays, meetings, events and due dates in one calendar.',
   '/features':                'This list of everything SURYA can do.',

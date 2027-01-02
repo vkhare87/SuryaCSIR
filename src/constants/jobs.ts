@@ -33,6 +33,7 @@ export const JOBS: Job[] = [
     id: 'clear-work', title: 'Clear the work of my division', about: 'The main things that need your yes.',
     words: 'approve decision review inbox', roles: HEADS, pickAny: true,
     steps: [
+      { title: 'See everything that waits', to: '/work' },
       { title: 'Work plans', to: '/pms/awp/inbox' },
       { title: 'Progress reports', to: '/reports' },
       { title: 'Papers', to: '/publication-files' },

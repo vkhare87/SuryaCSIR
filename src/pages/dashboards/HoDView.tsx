@@ -9,6 +9,7 @@ import { useHome } from '../../contexts/HomeContext';
 import { supabase } from '../../utils/supabaseClient';
 import { Card } from '../../components/ui/Cards';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { TodoIncomplete } from '../../components/home/common/TodoIncomplete';
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { DivisionUpwardReportCard } from '../../components/home/stage5/Stage5Cards';
 import { ExplainButton } from '../../components/ExplainButton';
@@ -35,7 +36,7 @@ export function HoDView() {
   const { user, activeRole } = useAuth();
   const { staff, projects, equipment, meetings, committeeMembers } = useData();
   const {
-    ownStaff, ownStaffId, todayIso, rankedActions, todayProgress, registerClaimedKeys,
+    ownStaff, ownStaffId, todayIso, todoReady, todoIncomplete, registerClaimedKeys,
     decisions, answerTime, askedPriorities, refreshHome,
   } = useHome();
   const [askSubject, setAskSubject] = useState<{ type: string; id: string; to: string; title: string } | null>(null);
@@ -135,16 +136,11 @@ export function HoDView() {
     [meetings, todayIso],
   );
 
-  const topDecision = rankedActions[0] ?? null;
-
   useEffect(() => {
     if (mode === 'division') {
-      registerClaimedKeys([
-        ...(topDecision ? [topDecision.id] : []),
-        ...decisions.slice(0, 6).map(decisionKey),
-      ]);
+      registerClaimedKeys(decisions.slice(0, 6).map(decisionKey));
     }
-  }, [mode, topDecision, decisions, registerClaimedKeys]);
+  }, [mode, decisions, registerClaimedKeys]);
 
   const onSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -156,7 +152,7 @@ export function HoDView() {
     ownStaff?.Name ?? user?.email,
     divCodes.join(', ') || primaryDiv,
     projectExceptions.length + downEquipment.length,
-    rankedActions.length,
+    decisions.length || (todoReady && !todoIncomplete ? 0 : null),
   );
 
   return (
@@ -168,7 +164,7 @@ export function HoDView() {
             {mode === 'division' ? greeting : 'My own work'}
           </h1>
           <p className="text-xs text-text-muted font-mono tabular-nums">
-            {divStaff.length} staff · {divProjects.length} projects · {todayProgress.done} cleared today
+            {divStaff.length} staff · {divProjects.length} projects
           </p>
         </div>
 
@@ -216,7 +212,7 @@ export function HoDView() {
           <InstituteSummaryStrip />
 
           {/* Waiting on your decision — oldest first, single terracotta CTA */}
-          <Card className="p-5 space-y-3">
+          <Card role="region" aria-label="Waiting on your decision" className="p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
                 Waiting on your decision
@@ -225,18 +221,22 @@ export function HoDView() {
                 {answerTime && answerTime.decision_count > 0 && (
                   <span>Median answer: {answerTime.median_days}d</span>
                 )}
-                <span>{decisions.length > 0 ? decisions.length : rankedActions.length} open</span>
+                <span>{decisions.length} open</span>
+                <Link to="/work" className="font-sans hover:text-text hover:underline">See all</Link>
               </div>
             </div>
 
             {stage3Err && <p className="text-xs text-error-crimson">{stage3Err}</p>}
 
-            {decisions.length === 0 && rankedActions.length === 0 ? (
+            <TodoIncomplete />
+            {decisions.length === 0 && todoIncomplete ? null : decisions.length === 0 && !todoReady ? (
+              <p className="text-xs text-text-muted">Loading your list…</p>
+            ) : decisions.length === 0 ? (
               <div className="flex items-center gap-2 text-xs text-text-muted">
                 <CheckCircle2 size={16} className="text-archive-green shrink-0" />
                 <span>No approvals or reviews are waiting on you right now.</span>
               </div>
-            ) : decisions.length > 0 ? (
+            ) : (
               <ul className="divide-y divide-border">
                 {decisions.slice(0, 6).map((item, idx) => {
                   const pre = runDecisionPrecheck(item.kind, {});
@@ -279,30 +279,6 @@ export function HoDView() {
                   </li>
                   );
                 })}
-              </ul>
-            ) : (
-              <ul className="divide-y divide-border">
-                {rankedActions.slice(0, 6).map((item, idx) => (
-                  <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text truncate">{item.label}</p>
-                      <p className="text-xs text-text-muted truncate">
-                        {item.detail}
-                        {item.due ? ` · due ${item.due}` : ''}
-                      </p>
-                    </div>
-                    <Link
-                      to={item.link}
-                      className={
-                        idx === 0
-                          ? 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-hover text-ivory text-xs font-semibold shrink-0'
-                          : 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text hover:bg-surface-hover shrink-0'
-                      }
-                    >
-                      Open <ArrowRight size={13} />
-                    </Link>
-                  </li>
-                ))}
               </ul>
             )}
 

@@ -5,10 +5,10 @@ export function timeOfDayGreeting(now: Date = new Date()): 'Good morning' | 'Goo
   return 'Good evening';
 }
 
+/** `pendingCount` is null while the list is not known in full: then the sentence makes no claim about it. */
 export function buildGreetingSentence(
   staffName: string | null | undefined,
-  pendingCount: number,
-  doneTodayCount: number,
+  pendingCount: number | null,
   now: Date = new Date(),
 ): string {
   const greet = timeOfDayGreeting(now);
@@ -16,11 +16,9 @@ export function buildGreetingSentence(
   if (!cleanName) {
     return `${greet}. Your login is not linked to a staff record yet — ask an administrator to link it under People Links.`;
   }
+  if (pendingCount === null) return `${greet}, ${cleanName}.`;
   if (pendingCount <= 0) {
-    if (doneTodayCount > 0) {
-      return `${greet}, ${cleanName}. All ${doneTodayCount} item${doneTodayCount === 1 ? '' : 's'} cleared today.`;
-    }
     return `${greet}, ${cleanName}. Nothing is waiting on you right now.`;
   }
-  return `${greet}, ${cleanName}. ${pendingCount} thing${pendingCount === 1 ? ' is' : 's are'} left today.`;
+  return `${greet}, ${cleanName}. ${pendingCount} thing${pendingCount === 1 ? ' waits' : 's wait'} for you.`;
 }

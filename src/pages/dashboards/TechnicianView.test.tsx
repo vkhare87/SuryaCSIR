@@ -18,13 +18,19 @@ vi.mock('../../contexts/DataContext', () => ({
   }),
 }));
 
+const { registerClaimedKeys, refreshHome, decide, queue } = vi.hoisted(() => ({
+  registerClaimedKeys: vi.fn(), refreshHome: vi.fn().mockResolvedValue(undefined), decide: vi.fn().mockResolvedValue(undefined),
+  queue: { inCharge: [] as string[], bookings: [] as unknown[] },
+}));
+vi.mock('../../lib/home/stage5Api', () => ({ decideInstrumentBooking: decide }));
 vi.mock('../../contexts/HomeContext', () => ({
   useHome: () => ({
+    refreshHome,
     ownStaffId: 'S-TECH',
     greeting: 'Good morning',
     doNext: null,
     todayIso: '2026-12-27',
-    registerClaimedKeys: vi.fn(),
+    registerClaimedKeys,
   }),
 }));
 
@@ -38,8 +44,8 @@ vi.mock('../../lib/compliance/api', () => ({
 
 vi.mock('../../lib/home/roleHomesApi', () => ({
   addDaysIso: () => '2027-06-25',
-  fetchInChargeIds: () => Promise.resolve([]),
-  fetchInstrumentQueue: () => Promise.resolve({ bookings: [], calibrations: [] }),
+  fetchInChargeIds: () => Promise.resolve(queue.inCharge),
+  fetchInstrumentQueue: () => Promise.resolve({ bookings: queue.bookings, calibrations: [] }),
   fetchOpenFaults: () => Promise.resolve([]),
   recordCalibration: (...a: unknown[]) => recordCalibrationMock(...a),
   reportFault: (...a: unknown[]) => reportFaultMock(...a),
@@ -73,5 +79,18 @@ describe('TechnicianView', () => {
     fireEvent.change(screen.getByLabelText('Fault summary'), { target: { value: 'Cooling fan rattle' } });
     fireEvent.click(screen.getByRole('button', { name: 'Report Fault' }));
     await waitFor(() => expect(reportFaultMock).toHaveBeenCalledWith('EQ-1', 'Cooling fan rattle', 'MINOR'));
+  });
+
+  it('claims the pending bookings in the queue only, and loads the list again after a decision', async () => {
+    queue.inCharge = ['EQ-1'];
+    const booking = { equipment_id: 'EQ-1', starts_at: '2026-12-28T05:00:00Z', ends_at: '2026-12-28T06:00:00Z', purpose: 'Scan' };
+    queue.bookings = [{ ...booking, id: 'b1', status: 'PENDING' }, { ...booking, id: 'b2', status: 'APPROVED' }];
+    render(<MemoryRouter><TechnicianView /></MemoryRouter>);
+    await waitFor(() => expect(registerClaimedKeys).toHaveBeenLastCalledWith(['decision:instrument_booking:b1']));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(refreshHome).toHaveBeenCalled());
+    expect(decide).toHaveBeenCalledWith('b1', 'APPROVED');
+    queue.inCharge = [];
+    queue.bookings = [];
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MyWork from './MyWork';
 import { actOnContributionRequest } from '../lib/contributions/api';
@@ -17,6 +17,9 @@ vi.mock('../lib/data/entityWrite', async (importOriginal) => ({
 vi.mock('../components/ui/UserPicker', () => ({ UserPicker: () => <div>picker</div> }));
 const push = vi.fn();
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => ({ push }) }));
+
+let isMobile = false;
+vi.mock('../contexts/UIContext', () => ({ useUI: () => ({ isMobile }) }));
 
 let roles: Role[] = ['Scientist'];
 vi.mock('../contexts/AuthContext', () => ({
@@ -38,6 +41,12 @@ vi.mock('../contexts/DataContext', () => ({
   useDataLoadFailed: () => false,
 }));
 
+const home = vi.hoisted(() => ({
+  todayIso: '2026-12-31', todo: [] as unknown[], todoReady: true, todoIncomplete: false,
+  ensureLoaded: vi.fn(), refreshHome: vi.fn(), snoozeTomorrow: vi.fn(),
+}));
+vi.mock('../contexts/HomeContext', () => ({ useHome: () => home }));
+
 function renderAt(path: string) {
   render(<MemoryRouter initialEntries={[path]}><MyWork /></MemoryRouter>);
 }
@@ -45,6 +54,7 @@ function renderAt(path: string) {
 describe('MyWork', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isMobile = false;
     roles = ['Scientist'];
     requests = [
       base,
@@ -129,7 +139,7 @@ describe('MyWork', () => {
   });
 
   it('hides the Unowned tab for a plain scientist', () => {
-    renderAt('/work');
+    renderAt('/work?tab=todo');
     expect(screen.queryByRole('tab', { name: /unowned/i })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /to do/i })).toBeInTheDocument();
   });
@@ -144,5 +154,105 @@ describe('MyWork', () => {
   it('shows not-found for an unknown id', () => {
     renderAt('/work?r=nope');
     expect(screen.getByText('Request not found or not shared with you')).toBeInTheDocument();
+  });
+});
+
+describe('MyWork: the to-do list', () => {
+  const task = (id: string, label: string, due: string | null, late = false) => {
+    const action = { id, kind: 'ticket', label, detail: '', due, link: `/helpdesk/${id}`, group: 'admin', minutes: 5, consequence: '' };
+    return { id, group: 'task', label, detail: '', due, late, link: action.link, action };
+  };
+  const senior = { id: 'priority:p1', group: 'senior', label: 'Send the budget', detail: 'The Director asks', due: '2027-01-02', late: false, link: '/' };
+  const decision = { id: 'decision:project_leave:l1', group: 'decision', label: 'Leave: Ps One', detail: '', due: null, late: true, link: '/desk?tab=leave', daysWaiting: 9 };
+  const names = () => screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+  const rowOf = (label: string) => within(screen.getByText(label).closest('li')!);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isMobile = false;
+    requests = [base];
+    Object.assign(home, { todo: [senior, decision, task('t1', 'Late task', '2026-12-20', true), task('t2', 'Next month', '2027-01-20')], todoReady: true, todoIncomplete: false });
+  });
+
+  it('opens with the count, the three groups in order, and loads the list', () => {
+    renderAt('/work');
+    expect(screen.getByRole('tab', { name: 'To do 4' })).toHaveAttribute('aria-selected', 'true');
+    expect(names()).toEqual(['Asked by my seniors 1', 'Waits for my decision 1', 'My own tasks 2']);
+    expect(home.ensureLoaded).toHaveBeenCalled();
+    expect(screen.queryByText('Confirm SEM status')).not.toBeInTheDocument();
+  });
+
+  it('has no heading for an empty group', () => {
+    home.todo = [decision];
+    renderAt('/work');
+    expect(names()).toEqual(['Waits for my decision 1']);
+  });
+
+  it('shows why each row is urgent and opens its page', () => {
+    renderAt('/work');
+    expect(rowOf('Send the budget').getByText('by 2 Jan')).toBeInTheDocument();
+    expect(rowOf('Leave: Ps One').getByText('9 days')).toBeInTheDocument();
+    expect(rowOf('Late task').getByText(/late/)).toBeInTheDocument();
+    expect(rowOf('Leave: Ps One').getByRole('link', { name: 'Open Leave: Ps One' })).toHaveAttribute('href', '/desk?tab=leave');
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+  });
+
+  it('adds the year to a date of a past year', () => {
+    home.todo = [task('t3', 'Very late', '2025-10-15', true), task('t4', 'This year', '2026-10-15', true)];
+    renderAt('/work');
+    expect(rowOf('Very late').getByText('by 15 Oct 2025 · late')).toBeInTheDocument();
+    expect(rowOf('This year').getByText('by 15 Oct · late')).toBeInTheDocument();
+  });
+
+  it('offers "Tomorrow" only for a task that can wait', () => {
+    renderAt('/work');
+    const buttons = screen.getAllByRole('button', { name: /^Tomorrow/ });
+    expect(buttons).toHaveLength(1);
+    expect(rowOf('Next month').getByRole('button', { name: /^Tomorrow/ })).toBe(buttons[0]);
+    fireEvent.click(buttons[0]);
+    expect(home.snoozeTomorrow).toHaveBeenCalledWith(expect.objectContaining({ id: 't2', kind: 'ticket' }));
+  });
+
+  it('says that nothing waits only when all items loaded', () => {
+    home.todo = [];
+    renderAt('/work');
+    expect(screen.getByText('Nothing waits for you')).toBeInTheDocument();
+    cleanup();
+    home.todoIncomplete = true;
+    renderAt('/work');
+    expect(screen.queryByText('Nothing waits for you')).not.toBeInTheDocument();
+    expect(screen.getByText('Some items did not load')).toBeInTheDocument();
+    cleanup();
+    Object.assign(home, { todoReady: false, todoIncomplete: false });
+    renderAt('/work');
+    expect(screen.queryByText('Nothing waits for you')).not.toBeInTheDocument();
+    expect(screen.queryByText('Some items did not load')).not.toBeInTheDocument();
+  });
+
+  it('opens "Data requests" for its links, and "To do" goes back', () => {
+    for (const path of ['/work?r=r1', '/work?tab=unowned']) {
+      renderAt(path);
+      expect(screen.getByRole('tab', { name: 'Data requests' })).toHaveAttribute('aria-selected', 'true');
+      cleanup();
+    }
+    renderAt('/work?r=r1');
+    fireEvent.click(screen.getByRole('tab', { name: 'To do 4' }));
+    expect(screen.getByText('Late task')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Data requests' }));
+    expect(screen.getByText('Confirm SEM status')).toBeInTheDocument();
+    expect(screen.queryByText('Late task')).not.toBeInTheDocument();
+  });
+
+  it('on a phone keeps the buttons, and Tomorrow only on a task that can wait', () => {
+    isMobile = true;
+    renderAt('/work');
+    expect(screen.getAllByTestId('swipe-row')).toHaveLength(4);
+    expect(screen.getAllByRole('link', { name: /^Open / })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Tomorrow/ })).toHaveLength(1);
+  });
+
+  it('has no swipe rows on a computer', () => {
+    renderAt('/work');
+    expect(screen.queryByTestId('swipe-row')).not.toBeInTheDocument();
   });
 });

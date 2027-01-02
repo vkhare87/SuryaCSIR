@@ -40,6 +40,8 @@ describe('home/division (HH1 / DH1 / SH2)', () => {
 
   it('builds HoD and Director Fraunces greeting sentences', () => {
     const morning = new Date(2026, 10, 22, 9, 0, 0);
+    expect(divisionGreeting('Dr. Mehta', 'MSE', 0, null, morning)).toBe('Good morning, Dr. Mehta.');
+    expect(directorGreeting('Dr. Srivastava', 0, null, morning)).toBe('Good morning, Dr. Srivastava.');
     expect(divisionGreeting('Dr. Mehta', 'MSE', 2, 3, morning))
       .toBe('Good morning, Dr. Mehta. 3 items waiting and 2 division exceptions in MSE.');
     expect(directorGreeting('Dr. Srivastava', 0, 0, morning))

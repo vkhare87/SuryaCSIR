@@ -211,11 +211,6 @@
   }
 }
 
-@keyframes amber-glow-breathe {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 0.55; transform: scale(1.08); }
-}
-
 @keyframes shimmer {
   100% { transform: translateX(100%); }
 }
@@ -226,9 +221,6 @@
 }
 
 @layer utilities {
-  .animate-amber-glow {
-    animation: amber-glow-breathe 7s ease-in-out infinite;
-  }
   .animate-slide-in {
     animation: slide-in-right 0.5s ease-out;
   }
@@ -289,7 +281,7 @@
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
   }
   @media (prefers-reduced-motion: reduce) {
-    .shimmer::after, .animate-amber-glow, .animate-slide-in { animation: none; }
+    .shimmer::after, .animate-slide-in { animation: none; }
   }
   .glass-dark {
     @apply bg-background/80 backdrop-blur-md border border-border;

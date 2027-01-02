@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { DataTable } from '../components/ui/DataTable';
+import { FilterSheet } from '../components/ui/FilterSheet';
 import { Card, Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
 import { InsightsStrip } from '../components/viz/InsightsStrip';
@@ -14,7 +15,7 @@ import { useChartFilter } from '../utils/useChartFilter';
 import { applyChartFilter } from '../utils/applyChartFilter';
 import { useUrlTab } from '../utils/useUrlTab';
 import { PHD_DIMS } from '../lib/analytics/chartDims';
-import { Search, Filter, GraduationCap, Users, FileCheck, Award, BarChart3, Plus, Edit } from 'lucide-react';
+import { Search, GraduationCap, Users, FileCheck, Award, BarChart3, Plus, Edit } from 'lucide-react';
 
 const PhDAnalytics = lazy(() => import('./PhDAnalytics'));
 
@@ -246,19 +247,24 @@ export default function PhDTracker() {
             />
           </div>
           
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-            <select aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="Ongoing">Ongoing</option>
-              <option value="Thesis Submitted">Thesis Submitted</option>
-              <option value="Awarded">Awarded</option>
-            </select>
-          </div>
+          <FilterSheet
+            filters={[
+              {
+                id: 'status',
+                label: 'status',
+                value: statusFilter,
+                options: [
+                  { value: 'ALL', label: 'All Statuses' },
+                  { value: 'Ongoing', label: 'Ongoing' },
+                  { value: 'Thesis Submitted', label: 'Thesis Submitted' },
+                  { value: 'Awarded', label: 'Awarded' },
+                ],
+                onChange: setStatusFilter,
+              },
+            ]}
+            resultCount={filteredStudents.length}
+            noun={{ one: 'student', many: 'students' }}
+          />
         </div>
       </div>
 

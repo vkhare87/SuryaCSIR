@@ -54,6 +54,7 @@ AUTHZ_MARKERS = (
     "proposals_caller_",
     "proposal_caller_may_act",
     "project_change_caller_may_act",
+    "project_leave_caller_heads",
 )
 
 # Functions that legitimately need no caller check. Every entry states why —

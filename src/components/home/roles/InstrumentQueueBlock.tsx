@@ -13,8 +13,14 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', {
   day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata',
 });
 
-export function InstrumentQueueBlock({ instruments }: { instruments: Equipment[] }) {
-  const { todayIso } = useHome();
+interface InstrumentQueueBlockProps {
+  instruments: Equipment[];
+  /** Ids of the pending bookings on screen, so that the page can claim them. */
+  onPending?: (ids: string[]) => void;
+}
+
+export function InstrumentQueueBlock({ instruments, onPending }: InstrumentQueueBlockProps) {
+  const { todayIso, refreshHome } = useHome();
   const [bookings, setBookings] = useState<QueueBooking[]>([]);
   const [calibrations, setCalibrations] = useState<CalibrationRow[]>([]);
   const [faultEq, setFaultEq] = useState('');
@@ -35,6 +41,10 @@ export function InstrumentQueueBlock({ instruments }: { instruments: Equipment[]
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the instrument list changes
   useEffect(() => { void load(); }, [idsKey]);
 
+  useEffect(() => {
+    onPending?.(bookings.filter((b) => b.status === 'PENDING').map((b) => b.id));
+  }, [bookings, onPending]);
+
   const nextDue = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of calibrations) if (!m.has(c.equipment_id)) m.set(c.equipment_id, c.due_on);
@@ -44,7 +54,7 @@ export function InstrumentQueueBlock({ instruments }: { instruments: Equipment[]
 
   const act = async (fn: () => Promise<void>, done: string) => {
     setMsg('');
-    try { await fn(); setMsg(done); await load(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Action failed'); }
+    try { await fn(); setMsg(done); await Promise.all([load(), refreshHome()]); } catch (e) { setMsg(e instanceof Error ? e.message : 'Action failed'); }
   };
 
   if (instruments.length === 0) return null;

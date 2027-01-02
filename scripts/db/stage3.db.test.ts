@@ -221,6 +221,9 @@ describe('Stage 3 database layer', () => {
     expect(snoozed.rows).toEqual([{ back: true }]);
     expect((await q(U.sci2, `SELECT 1 FROM public.home_snoozes WHERE item_key = 'task:1'`)).rows).toHaveLength(0);
 
+    expect((await q(U.sci2, `DELETE FROM public.home_snoozes WHERE item_key = 'task:1' RETURNING item_key`)).rows).toHaveLength(0);
+    expect((await q(U.sci1, `DELETE FROM public.home_snoozes WHERE item_key = 'task:1' RETURNING item_key`)).rows).toHaveLength(1);
+
     // Report slot seeded in beforeAll is 7 days overdue -> sweep escalates to HoD1
     const sweep = await q(U.dir, `SELECT * FROM public.report_nudge_sweep(CURRENT_DATE)`);
     expect(sweep.rows.length).toBeGreaterThanOrEqual(1);

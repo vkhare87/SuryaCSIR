@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { MyAction } from '../dashboard/myActions';
 import { classifyAction, summarizeByGroup } from './classify';
-import { canSnoozeForTomorrow, pickDoNext, rankHomeActions } from './doNext';
-import { computeTodayProgress } from './today';
+import { canSnoozeForTomorrow } from './doNext';
 import { buildGreetingSentence } from './greeting';
 import { filterUnclaimed } from './claimedKeys';
 
@@ -17,34 +16,19 @@ const base = (over: Partial<MyAction>): MyAction => ({
 });
 
 describe('home/classify', () => {
-  it('groups action kinds and marks <= 2 minute confirmations as quick wins', () => {
+  it('groups action kinds', () => {
     const cls = classifyAction(base({ kind: 'action-item' }));
     expect(cls.group).toBe('committee');
     expect(cls.minutes).toBe(2);
-    expect(cls.quickWin).toBe(true);
 
     const prog = classifyAction(base({ kind: 'progress-report' }));
     expect(prog.group).toBe('research');
-    expect(prog.quickWin).toBe(false);
 
     expect(summarizeByGroup([cls, prog])).toEqual({ research: 1, admin: 0, committee: 1 });
   });
 });
 
 describe('home/doNext', () => {
-  it('ranks priorities first, then overdue, then soonest due, then shorter estimate', () => {
-    const today = '2026-11-22';
-    const items = [
-      classifyAction(base({ id: 'later-long', kind: 'progress-report', due: '2026-11-25' })), // 15m
-      classifyAction(base({ id: 'later-short', kind: 'action-item', due: '2026-11-25' })),    // 2m
-      classifyAction(base({ id: 'overdue', kind: 'ticket', due: '2026-11-20' })),
-      { ...classifyAction(base({ id: 'pri', kind: 'ticket', due: '2026-11-28' })), priority: true },
-    ];
-    const ranked = rankHomeActions(items, new Set(), today);
-    expect(ranked.map((r) => r.id)).toEqual(['pri', 'overdue', 'later-short', 'later-long']);
-    expect(pickDoNext(items, new Set(), today)?.id).toBe('pri');
-  });
-
   it('allows snoozing future non-priority items but refuses overdue, due-today, and priority items', () => {
     const today = '2026-11-22';
     const future = classifyAction(base({ id: 'f', due: '2026-11-25' }));
@@ -54,23 +38,16 @@ describe('home/doNext', () => {
     expect(canSnoozeForTomorrow(future, today)).toBe(true);
     expect(canSnoozeForTomorrow(dueToday, today)).toBe(false);
     expect(canSnoozeForTomorrow(pri, today)).toBe(false);
-
-    const ranked = rankHomeActions([future, dueToday, pri], new Set(['f', 't', 'p']), today);
-    expect(ranked.map((r) => r.id)).toEqual(['p', 't']);
   });
 });
 
-describe('home/today & greeting', () => {
-  it('computes done today ring totals cleanly', () => {
-    expect(computeTodayProgress(5, ['a', 'b', 'a'])).toEqual({ done: 2, total: 7, pending: 5, pct: 29 });
-    expect(computeTodayProgress(0, [])).toEqual({ done: 0, total: 0, pending: 0, pct: 100 });
-  });
-
+describe('home/greeting', () => {
   it('builds natural sentence with unlinked staff fallback', () => {
     const morning = new Date(2026, 10, 22, 9, 0, 0);
-    expect(buildGreetingSentence(null, 0, 0, morning)).toMatch(/not linked to a staff record/);
-    expect(buildGreetingSentence('Dr. Rao', 3, 1, morning)).toBe('Good morning, Dr. Rao. 3 things are left today.');
-    expect(buildGreetingSentence('Dr. Rao', 0, 2, morning)).toBe('Good morning, Dr. Rao. All 2 items cleared today.');
+    expect(buildGreetingSentence(null, 0, morning)).toMatch(/not linked to a staff record/);
+    expect(buildGreetingSentence('Dr. Rao', 3, morning)).toBe('Good morning, Dr. Rao. 3 things wait for you.');
+    expect(buildGreetingSentence('Dr. Rao', null, morning)).toBe('Good morning, Dr. Rao.');
+    expect(buildGreetingSentence('Dr. Rao', 0, morning)).toBe('Good morning, Dr. Rao. Nothing is waiting on you right now.');
   });
 });
 

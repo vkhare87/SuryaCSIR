@@ -184,6 +184,13 @@ export async function homeSnoozeTomorrow(itemKey: string, dueDate?: string | nul
   return String(data);
 }
 
+export async function homeUndoSnooze(itemKey: string): Promise<void> {
+  const sb = requireSb();
+  const { data, error } = await sb.from('home_snoozes').delete().eq('item_key', itemKey).select('item_key');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Nothing to undo');
+}
+
 export async function noticeIssue(params: {
   noticeNo: string;
   kind: 'OFFICE_ORDER' | 'CIRCULAR' | 'NOTICE' | 'EVENT';

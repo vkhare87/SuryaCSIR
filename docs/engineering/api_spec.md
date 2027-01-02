@@ -755,6 +755,7 @@ Note the field rename at the boundary: the HTTP service returns `text`, while `A
 ### Stage 3 RPCs (`20261121000012_stage3_priorities_decisions_notices_meetings.sql`)
 - **Priorities:** `can_pin_priority`, `priority_pin`, `priority_seen`, `priority_push_back`, `priority_answer`, `priority_done`, `priority_withdraw`
 - **Decisions & Clarification:** `my_decisions()`, `my_answer_time()`, `decision_ask`, `decision_answer`
+  - `my_decisions()` (latest: `20261231000001`) returns every item that waits for the caller. A review step shows only at its turn. New kinds: `WORK_PLAN_RO`, `WORK_PLAN_RVO`, `WORK_PLAN_DIRECTOR`, `WORK_PLAN_CHANGE`, `PAPER_CLEARANCE`, `PAPER_CONSENT`, `STAFF_LEAVE` (project leader and division head only), `INSTRUMENT_BOOKING` (person in charge only). PME does not get `PROGRESS_REPORT`, because `project_reports_can_review()` does not let PME decide it.
 - **Nudges & Snooze:** `home_snooze_tomorrow`, `report_nudge_sweep`, `my_on_time_record`
 - **Notices:** `notice_matches_caller`, `notice_issue`, `notice_mark_read`
 - **Committee Agenda & Attendance:** `agenda_circulate`, `agenda_receipt_ack`, `meeting_attendance_set`, `meeting_quorum_status`, `meeting_mark_held`, `meeting_adjourn`

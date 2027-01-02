@@ -11,6 +11,7 @@ import { LivingBriefHeader } from '../../components/dashboard/LivingBriefHeader'
 import { InstituteSummaryStrip } from '../../components/dashboard/InstituteSummaryStrip';
 import { Sparkline } from '../../components/viz/Sparkline';
 import { DoFirstStrip } from '../../components/home/common/DoFirstStrip';
+import { TodoIncomplete } from '../../components/home/common/TodoIncomplete';
 import { DelegationDialCard } from '../../components/home/director/DelegationDialCard';
 import { DirectorWatchCard } from '../../components/home/stage5/Stage5Cards';
 import { HqLettersBlock } from '../../components/home/leaders/HqLettersBlock';
@@ -34,7 +35,7 @@ export function DirectorView() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { divisions, staff, projects, equipment, meetings } = useData();
-  const { ownStaff, todayIso, rankedActions, registerClaimedKeys } = useHome();
+  const { ownStaff, todayIso, todo, todoReady, todoIncomplete, registerClaimedKeys } = useHome();
   const [query, setQuery] = useState('');
   const [rollup, setRollup] = useState<DivisionRollupRow[] | null>(null);
 
@@ -77,10 +78,12 @@ export function DirectorView() {
     [computedRollup],
   );
 
-  const topDecision = rankedActions[0] ?? null;
+  // Priorities have their own strip above.
+  const waiting = useMemo(() => todo.filter((i) => i.group !== 'senior'), [todo]);
+  const decisions = usePager(waiting, 5);
   useEffect(() => {
-    registerClaimedKeys(topDecision ? [topDecision.id] : []);
-  }, [topDecision, registerClaimedKeys]);
+    registerClaimedKeys(decisions.rows.map((i) => i.id));
+  }, [decisions.rows, registerClaimedKeys]);
 
   const activeProjects = useMemo(() => projects.filter((p) => p.ProjectStatus === 'Active'), [projects]);
   const projectSeries = useMemo(() => {
@@ -121,12 +124,10 @@ export function DirectorView() {
     [meetings, todayIso],
   );
 
-  const decisions = usePager(rankedActions, 5);
-
   const greeting = directorGreeting(
     ownStaff?.Name ?? user?.email,
     exceptionDivisions.length,
-    rankedActions.length,
+    waiting.length || (todoReady && !todoIncomplete ? 0 : null),
   );
 
   const onSearchSubmit = (e: FormEvent) => {
@@ -144,9 +145,9 @@ export function DirectorView() {
           { label: `${computedRollup.length} divisions`, tone: 'neutral', to: '/divisions' },
           { label: `${money.active ?? activeProjects.length} active projects`, tone: 'accent', to: '/projects' },
           {
-            label: rankedActions.length > 0 ? `${rankedActions.length} awaiting decision` : 'No pending decisions',
-            tone: rankedActions.length > 0 ? 'warning' : 'positive',
-            to: '/portfolio',
+            label: waiting.length > 0 ? `${waiting.length} waiting on you` : todoReady && !todoIncomplete ? 'Nothing waits for you' : 'Loading your list',
+            tone: waiting.length > 0 ? 'warning' : 'neutral',
+            to: '/work',
           },
         ]}
       />
@@ -190,9 +191,15 @@ export function DirectorView() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Waiting on your decision
           </h2>
-          <span className="font-mono tabular-nums text-xs text-text-muted">{rankedActions.length}</span>
+          <span className="flex items-center gap-3 text-xs text-text-muted">
+            <span className="font-mono tabular-nums">{waiting.length}</span>
+            <Link to="/work" className="hover:text-text hover:underline">See all</Link>
+          </span>
         </div>
-        {rankedActions.length === 0 ? (
+        <TodoIncomplete />
+        {waiting.length === 0 && todoIncomplete ? null : waiting.length === 0 && !todoReady ? (
+          <p className="text-xs text-text-muted">Loading your list…</p>
+        ) : waiting.length === 0 ? (
           <div className="flex items-center gap-2 text-xs text-text-muted">
             <CheckCircle2 size={16} className="text-archive-green shrink-0" />
             <span>No decisions awaiting Director sign-off right now.</span>
@@ -204,7 +211,7 @@ export function DirectorView() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-text truncate">{item.label}</p>
                   <p className="text-xs text-text-muted truncate">
-                    {item.detail}{item.due ? ` · due ${item.due}` : ''}
+                    {[item.detail, item.due && `due ${item.due}`, item.daysWaiting !== undefined && `${item.daysWaiting}d waiting`].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <Link

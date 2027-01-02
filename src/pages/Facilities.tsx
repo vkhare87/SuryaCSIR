@@ -4,6 +4,7 @@ import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, Badge } from '../components/ui/Cards';
 import { DataTable } from '../components/ui/DataTable';
+import { FilterSheet } from '../components/ui/FilterSheet';
 import { InstrumentForm } from '../components/InstrumentForm';
 import { QuickInspectorSheet, type InspectTarget } from '../components/QuickInspectorSheet';
 import { EntityLink } from '../components/EntityLink';
@@ -33,7 +34,6 @@ import {
   MapPin,
   Wrench,
   Search,
-  Filter,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -331,45 +331,49 @@ export default function Facilities() {
             className="pl-9 pr-4 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm w-full sm:w-64"
           />
         </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by status"
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="ALL">All Status</option>
-            <option value="Working">Working</option>
-            <option value="Under Maintenance">Under Maintenance</option>
-            <option value="Not Working">Not Working</option>
-            <option value="Unknown">Unknown</option>
-          </select>
-        </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by division"
-            value={divisionFilter}
-            onChange={e => setDivisionFilter(e.target.value)}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="ALL">All Divisions</option>
-            {divisions.map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-        </div>
-        <div className="relative">
-          <CalendarClock className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by AMC status"
-            value={amcFilter}
-            onChange={e => setAmcFilter(e.target.value)}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="ALL">All AMC</option>
-            <option value="expired">Expired</option>
-            <option value="expiring">Expiring (90d)</option>
-            <option value="ok">Valid</option>
-            <option value="none">No AMC</option>
-          </select>
-        </div>
+        <FilterSheet
+          filters={[
+            {
+              id: 'status',
+              label: 'status',
+              value: statusFilter,
+              options: [
+                { value: 'ALL', label: 'All Status' },
+                { value: 'Working', label: 'Working' },
+                { value: 'Under Maintenance', label: 'Under Maintenance' },
+                { value: 'Not Working', label: 'Not Working' },
+                { value: 'Unknown', label: 'Unknown' },
+              ],
+              onChange: setStatusFilter,
+            },
+            {
+              id: 'division',
+              label: 'division',
+              value: divisionFilter,
+              options: [
+                { value: 'ALL', label: 'All Divisions' },
+                ...divisions.map(d => ({ value: d, label: d })),
+              ],
+              onChange: setDivisionFilter,
+            },
+            {
+              id: 'amc',
+              label: 'AMC status',
+              value: amcFilter,
+              icon: CalendarClock,
+              options: [
+                { value: 'ALL', label: 'All AMC' },
+                { value: 'expired', label: 'Expired' },
+                { value: 'expiring', label: 'Expiring (90d)' },
+                { value: 'ok', label: 'Valid' },
+                { value: 'none', label: 'No AMC' },
+              ],
+              onChange: setAmcFilter,
+            },
+          ]}
+          resultCount={filteredEquipment.length}
+          noun={{ one: 'instrument', many: 'instruments' }}
+        />
       </div>
 
       {/* Tabs */}
