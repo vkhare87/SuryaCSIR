@@ -31,7 +31,7 @@ const DESIGN_TOKEN_RULES = [
 export default tseslint.config(
   {
     // Python trees are not JS; their caches are unreadable on Windows (EPERM).
-    ignores: ['dist/**', 'node_modules/**', 'rag/**', 'ingest/**', '**/__pycache__/**', '**/.pytest_cache/**', 'public/tesseract/**'],
+    ignores: ['dist/**', 'dist-practice/**', '.claude/worktrees/**', 'supabase/.temp/**', 'node_modules/**', 'rag/**', 'ingest/**', '**/__pycache__/**', '**/.pytest_cache/**', 'public/tesseract/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
