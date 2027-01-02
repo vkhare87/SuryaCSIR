@@ -1,12 +1,14 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { CheckCircle2 } from 'lucide-react';
 import { useHome } from '../../contexts/HomeContext';
+import { useUI } from '../../contexts/UIContext';
 import { canSnoozeForTomorrow } from '../../lib/home/doNext';
 import type { TodoGroup, TodoItem } from '../../lib/home/todoList';
 import { TodoIncomplete } from '../home/common/TodoIncomplete';
 import { Card } from '../ui/Cards';
 import { Pager, usePager } from '../ui/Pager';
+import { SwipeRow } from './SwipeRow';
 
 const GROUPS: { id: TodoGroup; label: string }[] = [
   { id: 'senior', label: 'Asked by my seniors' },
@@ -26,9 +28,61 @@ function whenText(i: TodoItem, todayIso: string): string {
   return `by ${shortDay(i.due, todayIso)}${i.late ? ' · late' : ''}`;
 }
 
+interface TodoRowBodyProps {
+  item: TodoItem;
+  isFirst: boolean;
+  canLater: boolean;
+  todayIso: string;
+  isMobile: boolean;
+  onLater: () => void;
+}
+
+function TodoRowBody({ item, isFirst, canLater, todayIso, isMobile, onLater }: TodoRowBodyProps) {
+  const when = whenText(item, todayIso);
+  const targetClass = isMobile ? 'min-h-11 px-4 inline-flex items-center justify-center' : 'px-3 py-1.5';
+
+  return (
+    <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="text-sm font-medium text-text break-words">{item.label}</p>
+        {item.detail && <p className="text-xs text-text-muted break-words">{item.detail}</p>}
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        {when && (
+          <span className={clsx('font-mono tabular-nums text-xs', item.late ? 'text-danger font-semibold' : 'text-text-muted')}>
+            {when}
+          </span>
+        )}
+        {canLater && (
+          <button
+            type="button"
+            aria-label={`Tomorrow: ${item.label}`}
+            onClick={onLater}
+            className={clsx(targetClass, 'rounded-lg border border-border text-xs font-medium text-text-muted hover:text-text hover:bg-surface-hover')}
+          >
+            Tomorrow
+          </button>
+        )}
+        <Link
+          to={item.link}
+          aria-label={`Open ${item.label}`}
+          draggable={isMobile ? false : undefined}
+          className={clsx(targetClass, 'rounded-lg text-xs', isFirst
+            ? 'bg-terracotta hover:bg-terracotta-hover text-ivory font-semibold'
+            : 'border border-border font-medium text-text hover:bg-surface-hover')}
+        >
+          Open
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 /** Everything that waits for the user: the same list as on the home pages. */
 export function TodoList() {
   const { todo, todoReady, todoIncomplete, todayIso, snoozeTomorrow } = useHome();
+  const { isMobile } = useUI();
+  const navigate = useNavigate();
   const { rows, pager } = usePager(todo, 12);
 
   return (
@@ -49,44 +103,51 @@ export function TodoList() {
             <h2 id={`todo-${g.id}`} className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               {g.label} <span className="font-mono tabular-nums">{todo.filter((i) => i.group === g.id).length}</span>
             </h2>
-            <Card className="p-0 overflow-hidden">
-              <ul className="divide-y divide-border">
-                {shown.map((i) => (
-                  <li key={i.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <div className="min-w-0 flex-1 basis-60">
-                      <p className="text-sm font-medium text-text break-words">{i.label}</p>
-                      {i.detail && <p className="text-xs text-text-muted break-words">{i.detail}</p>}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {whenText(i, todayIso) && (
-                        <span className={clsx('font-mono tabular-nums text-xs', i.late ? 'text-danger font-semibold' : 'text-text-muted')}>
-                          {whenText(i, todayIso)}
-                        </span>
-                      )}
-                      {i.action && canSnoozeForTomorrow(i.action, todayIso) && (
-                        <button
-                          type="button"
-                          aria-label={`Tomorrow: ${i.label}`}
-                          onClick={() => i.action && snoozeTomorrow(i.action)}
-                          className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-text-muted hover:text-text hover:bg-surface-hover"
-                        >
-                          Tomorrow
-                        </button>
-                      )}
-                      <Link
-                        to={i.link}
-                        aria-label={`Open ${i.label}`}
-                        className={clsx('px-3 py-1.5 rounded-lg text-xs', i === todo[0]
-                          ? 'bg-terracotta hover:bg-terracotta-hover text-ivory font-semibold'
-                          : 'border border-border font-medium text-text hover:bg-surface-hover')}
+            {isMobile ? (
+              <ul className="space-y-2.5">
+                {shown.map((i) => {
+                  const canLater = !!(i.action && canSnoozeForTomorrow(i.action, todayIso));
+                  const handleLater = () => { if (i.action) snoozeTomorrow(i.action); };
+                  return (
+                    <li key={i.id}>
+                      <SwipeRow
+                        onOpen={() => navigate(i.link)}
+                        onLater={canLater ? handleLater : undefined}
                       >
-                        Open
-                      </Link>
-                    </div>
-                  </li>
-                ))}
+                        <TodoRowBody
+                          item={i}
+                          isFirst={i === todo[0]}
+                          canLater={canLater}
+                          todayIso={todayIso}
+                          isMobile
+                          onLater={handleLater}
+                        />
+                      </SwipeRow>
+                    </li>
+                  );
+                })}
               </ul>
-            </Card>
+            ) : (
+              <Card className="p-0 overflow-hidden">
+                <ul className="divide-y divide-border">
+                  {shown.map((i) => {
+                    const canLater = !!(i.action && canSnoozeForTomorrow(i.action, todayIso));
+                    return (
+                      <li key={i.id}>
+                        <TodoRowBody
+                          item={i}
+                          isFirst={i === todo[0]}
+                          canLater={canLater}
+                          todayIso={todayIso}
+                          isMobile={false}
+                          onLater={() => { if (i.action) snoozeTomorrow(i.action); }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            )}
           </section>
         );
       })}
