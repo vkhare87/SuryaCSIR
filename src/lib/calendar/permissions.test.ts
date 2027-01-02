@@ -52,8 +52,8 @@ describe('canManageHolidays', () => {
   it('allows MasterAdmin', () => {
     expect(canManageHolidays('MasterAdmin')).toBe(true);
   });
-  it('denies HRAdmin', () => {
-    expect(canManageHolidays('HRAdmin')).toBe(false);
+  it('allows HRAdmin', () => {
+    expect(canManageHolidays('HRAdmin')).toBe(true);
   });
   it('denies Director', () => {
     expect(canManageHolidays('Director')).toBe(false);

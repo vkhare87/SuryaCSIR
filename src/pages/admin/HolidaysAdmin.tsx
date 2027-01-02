@@ -165,7 +165,7 @@ export default function HolidaysAdmin() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-[500] text-text font-serif">Holidays Admin</h1>
-        <p className="text-text-muted mt-1">Manage the institute holiday list. SystemAdmin only.</p>
+        <p className="text-text-muted mt-1">Manage the institute holiday list. HR Admin and IT Admin can change it.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

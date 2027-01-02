@@ -183,7 +183,7 @@ MasterAdmin grants and Feature Controls switches change it per user.
 - Helpdesk `/helpdesk`
 - Staff APAR (Grp I–III) `/apar`
 
-## HRAdmin — 36 of 61
+## HRAdmin — 37 of 61
 
 - Dashboard `/`
 - Ask SURYA `/ask`
@@ -220,6 +220,7 @@ MasterAdmin grants and Feature Controls switches change it per user.
 - AWP Register `/pms/awp/register`
 - Data Management `/data`
 - People Links `/data/links`
+- Holidays `/admin/holidays`
 - Desks & Setup `/admin/setup`
 
 ## FinanceAdmin — 19 of 61

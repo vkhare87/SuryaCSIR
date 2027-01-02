@@ -75,7 +75,7 @@ export default function Dashboard() {
       return (
         <div className="flex flex-col items-center justify-center h-64 gap-4 text-stone-gray">
           <p className="text-sm font-medium">No dashboard assigned for this account.</p>
-          <p className="text-xs">Contact your System Admin to assign a role.</p>
+          <p className="text-xs">Contact your IT Admin to assign a role.</p>
         </div>
       );
   }

@@ -36,7 +36,7 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 | Technician | Instrument operator | Instruments, publication files, committees, lessons learned, helpdesk |
 | HRAdmin | HR office | Staff, sanctioned posts, workforce planning, recruitment, data, PMS/AWP administration, proposal/report review |
 | FinanceAdmin | Finance office | Projects, proposals, partnerships, portfolio, lessons learned, R&D monitor |
-| SystemAdmin | Platform operator | Accounts, access requests, data imports, people links, IRINS sync, RAG, holidays |
+| SystemAdmin (shown as **IT Admin**) | Platform operator | Accounts, access requests, data imports, people links, IRINS sync, RAG, holidays |
 | MasterAdmin | Superuser | Every feature (48 of 48), whatever the switches; Feature Controls & CSIR Rules |
 | Student / ProjectStaff | Scholar / project hire | Own dashboard, Ask SURYA, My Work, calendar, helpdesk |
 | EmpoweredCommittee | PMS final scoring | PMS + committee queue, My Work, My Profile |
@@ -49,66 +49,69 @@ Source of truth: `ACCESS_MAP` in `src/constants/access.ts`. This table is genera
 
 > **Note on `MasterAdmin`:** In raw `ACCESS_MAP` arrays, `MasterAdmin` is omitted from 4 author/committee-specific entries (`/reports/new`, `/pms/reports/new`, `/pms/committee`, `/pms/awp`), so `scripts/access_matrix.mts` prints `·` on those rows. At runtime, `featureAccessible()` grants `MasterAdmin` access to all **48 of 48** `ACCESS_MAP` routes (matching [role_features.md](role_features.md)).
 
-| Feature | Path | Dir | DivH | HOD | Sci | Tech | HR | Fin | Sys | Mstr | Stu | PStf | Gst | Pend | EC | PME |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Dashboard | `/` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| Ask SURYA | `/ask` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| My Work | `/work` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| My Profile | `/me` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● |
-| Calendar | `/calendar` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| Features | `/features` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| Intelligence | `/intelligence` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · |
-| Explore Graph | `/explore` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · |
-| Human Capital | `/staff` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Staff Analytics | `/staff/analytics` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Project Staff | `/staff/project` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● |
-| Contract Staff | `/staff/contract` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Outside Experts | `/staff/outside` | ● | ● | ● | · | · | ● | ● | · | ● | · | · | · | · | · | · |
-| Sanctioned Posts | `/staff/posts` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Workforce Planning | `/staff/planning` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Expertise Finder | `/expertise` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● |
-| Publication Files | `/publication-files` | ● | ● | ● | ● | ● | · | · | · | ● | · | · | · | · | · | · |
-| Acting Charges | `/admin/acting` | ● | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| PhD Tracker | `/phd` | ● | ● | ● | ● | · | · | · | · | ● | · | · | · | · | · | · |
-| Divisions | `/divisions` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · |
-| Recruitment | `/recruitment` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Projects | `/projects` | ● | ● | ● | ● | · | · | ● | · | ● | · | · | · | · | · | ● |
-| Proposals | `/proposals` | ● | ● | ● | ● | · | ● | ● | · | ● | · | · | · | · | · | ● |
-| Progress Reports | `/reports` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | · | ● |
-| Progress Report Authoring | `/reports/new` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · |
-| Instruments | `/facilities` | ● | ● | ● | · | ● | · | · | · | ● | · | · | · | · | · | · |
-| Partnerships | `/partnerships` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● |
-| R&D Monitor | `/rnd-monitor` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● |
-| Project Portfolio | `/portfolio` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● |
-| Lessons Learned | `/lessons` | ● | ● | ● | ● | ● | · | ● | · | ● | · | · | · | · | · | ● |
-| Committees | `/committees` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● |
-| Committee Monitor | `/committees/monitor` | ● | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
-| Rooms & Bookings | `/rooms` | ● | ● | ● | ● | · | · | · | · | ● | · | · | · | · | · | · |
-| Operations Desk | `/desk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| Meetings | `/meetings` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| Verify Signature | `/verify` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● |
-| Helpdesk | `/helpdesk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| Performance Mgmt | `/pms` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | ● | · |
-| PMS Cycles | `/pms/cycles` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| PMS Evaluation Committees | `/pms/evaluation-committees` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| PMS Report Authoring | `/pms/reports/new` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · |
-| PMS Evaluator Assignment | `/pms/assign` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| PMS Committee Queue | `/pms/committee` | · | · | · | · | · | · | · | · | · | · | · | · | · | ● | · |
-| PMS Audit Log | `/pms/audit` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| My Annual Work Plan | `/pms/awp` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · |
-| AWP Inbox | `/pms/awp/inbox` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | · | · |
-| AWP Import | `/pms/awp/import` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| AWP Register | `/pms/awp/register` | ● | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · |
-| Access Requests | `/admin/access-requests` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
-| Feature Controls | `/admin/features` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
-| Data Management | `/data` | · | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · |
-| People Links | `/data/links` | ● | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · |
-| CSIR Rules | `/admin/rules` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · |
-| IRINS Sync | `/irins-sync` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
-| RAG Ingestion | `/admin/rag` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
-| Desks & Setup | `/admin/setup` | ● | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · |
-| Control Plane | `/admin/platform` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
-| Holidays | `/admin/holidays` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · |
+| Feature | Path | Dir | DivH | HOD | Sci | Tech | HR | Fin | IT | Mstr | Stu | PStf | Gst | Pend | EC | PME | BD |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Dashboard | `/` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| Ask SURYA | `/ask` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| My Work | `/work` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| My Profile | `/me` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● | ● |
+| Calendar | `/calendar` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| Features | `/features` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| Intelligence | `/intelligence` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · | ● |
+| Explore Graph | `/explore` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · | ● |
+| Human Capital | `/staff` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Staff Analytics | `/staff/analytics` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Project Staff | `/staff/project` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● | · |
+| Contract Staff | `/staff/contract` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Outside Experts | `/staff/outside` | ● | ● | ● | · | · | ● | ● | · | ● | · | · | · | · | · | · | · |
+| Sanctioned Posts | `/staff/posts` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Workforce Planning | `/staff/planning` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Expertise Finder | `/expertise` | ● | ● | ● | · | · | ● | · | · | ● | · | · | · | · | · | ● | ● |
+| Publication Files | `/publication-files` | ● | ● | ● | ● | ● | · | · | · | ● | · | · | · | · | · | · | · |
+| Acting Charges | `/admin/acting` | ● | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| PhD Tracker | `/phd` | ● | ● | ● | ● | · | · | · | · | ● | · | · | · | · | · | · | · |
+| Divisions | `/divisions` | ● | ● | ● | · | · | · | · | · | ● | · | · | · | · | · | · | · |
+| Recruitment | `/recruitment` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Projects | `/projects` | ● | ● | ● | ● | · | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| Proposals | `/proposals` | ● | ● | ● | ● | · | ● | ● | · | ● | · | · | · | · | · | ● | ● |
+| Progress Reports | `/reports` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | · | ● | ● |
+| Progress Report Authoring | `/reports/new` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · | · |
+| Instruments | `/facilities` | ● | ● | ● | · | ● | · | · | · | ● | · | · | · | · | · | · | ● |
+| Business Development | `/bd` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| Partnerships | `/partnerships` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| R&D Monitor | `/rnd-monitor` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| Project Portfolio | `/portfolio` | ● | ● | ● | · | · | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| Lessons Learned | `/lessons` | ● | ● | ● | ● | ● | · | ● | · | ● | · | · | · | · | · | ● | ● |
+| Committees | `/committees` | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | · | · | ● | ● | ● |
+| Committee Monitor | `/committees/monitor` | ● | · | · | · | · | · | · | · | ● | · | · | · | · | · | · | · |
+| Rooms & Bookings | `/rooms` | ● | ● | ● | ● | · | · | · | · | ● | · | · | · | · | · | · | · |
+| Operations Desk | `/desk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| Meetings | `/meetings` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| Verify Signature | `/verify` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · | · | ● | ● | ● |
+| Helpdesk | `/helpdesk` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| Performance Mgmt | `/pms` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | ● | · | · |
+| Staff APAR (Grp I–III) | `/apar` | ● | ● | ● | ● | ● | ● | · | · | ● | · | · | · | · | · | · | · |
+| HR APAR Register | `/apar/admin` | ● | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| PMS Cycles | `/pms/cycles` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| PMS Evaluation Committees | `/pms/evaluation-committees` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| PMS Report Authoring | `/pms/reports/new` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · | · |
+| PMS Evaluator Assignment | `/pms/assign` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| PMS Committee Queue | `/pms/committee` | · | · | · | · | · | · | · | · | · | · | · | · | · | ● | · | · |
+| PMS Audit Log | `/pms/audit` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| My Annual Work Plan | `/pms/awp` | ● | ● | ● | ● | · | · | · | · | · | · | · | · | · | · | · | · |
+| AWP Inbox | `/pms/awp/inbox` | ● | ● | ● | ● | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| AWP Import | `/pms/awp/import` | · | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| AWP Register | `/pms/awp/register` | ● | · | · | · | · | ● | · | · | ● | · | · | · | · | · | · | · |
+| Access Requests | `/admin/access-requests` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · | · |
+| Feature Controls | `/admin/features` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · | · |
+| Data Management | `/data` | · | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · | · |
+| People Links | `/data/links` | ● | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · | · |
+| CSIR Rules | `/admin/rules` | · | · | · | · | · | · | · | · | ● | · | · | · | · | · | · | · |
+| IRINS Sync | `/irins-sync` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · | · |
+| RAG Ingestion | `/admin/rag` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · | · |
+| Control Plane | `/admin/platform` | · | · | · | · | · | · | · | ● | ● | · | · | · | · | · | · | · |
+| Holidays | `/admin/holidays` | · | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · | · |
+| Desks & Setup | `/admin/setup` | ● | · | · | · | · | ● | · | ● | ● | · | · | · | · | · | · | · |
 
 ## What changed on 2026-10-20
 

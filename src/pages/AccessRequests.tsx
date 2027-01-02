@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { UserCheck, ShieldQuestion } from 'lucide-react';
 import { supabase } from '../utils/supabaseClient';
+import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { Card } from '../components/ui/Cards';
@@ -8,13 +10,14 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ManageUsersTab } from '../components/admin/ManageUsersTab';
 import type { AccessRequest, Role } from '../types';
 import { friendlyError } from '../lib/errors';
-
-type Tab = 'pending' | 'users';
+import { GUARDED_ROLES, ROLE_LABELS } from '../constants/access';
 
 export default function AccessRequests() {
   const { staff, divisions } = useData();
   const { push } = useToast();
-  const [tab, setTab] = useState<Tab>('pending');
+  const isMaster = useAuth().activeRole === 'MasterAdmin';
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'users' ? 'users' : 'pending';
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,14 +36,17 @@ export default function AccessRequests() {
       if (error) throw error;
       const rows = (data as AccessRequest[]) ?? [];
       setRequests(rows);
-      setDraft(Object.fromEntries(rows.map((r) => [r.id, { roles: r.requested_roles, division: r.requested_division ?? '' }])));
+      setDraft(Object.fromEntries(rows.map((r) => [r.id, {
+        roles: r.requested_roles.filter((x) => isMaster || !GUARDED_ROLES.includes(x)),
+        division: r.requested_division ?? '',
+      }])));
     } catch (e) {
       console.error('[access-requests] load failed', e);
       setLoadError(friendlyError(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isMaster]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -95,13 +101,13 @@ export default function AccessRequests() {
 
       <div className="inline-flex rounded-lg border border-border overflow-hidden text-sm">
         <button
-          onClick={() => setTab('pending')}
+          onClick={() => setParams({}, { replace: true })}
           className={`px-4 py-2 ${tab === 'pending' ? 'bg-surface-hover text-text font-medium' : 'bg-surface text-text-muted hover:text-text'}`}
         >
           Pending Requests
         </button>
         <button
-          onClick={() => setTab('users')}
+          onClick={() => setParams({ tab: 'users' }, { replace: true })}
           className={`px-4 py-2 border-l border-border ${tab === 'users' ? 'bg-surface-hover text-text font-medium' : 'bg-surface text-text-muted hover:text-text'}`}
         >
           Manage Users
@@ -139,7 +145,7 @@ export default function AccessRequests() {
 
                 <div className="text-sm text-text-muted">
                   <span className="text-text-muted">Requested: </span>
-                  <span className="text-text">{req.requested_roles.join(', ')}</span>
+                  <span className="text-text">{req.requested_roles.map((r) => ROLE_LABELS[r]).join(', ')}</span>
                   {req.requested_division && <span> · division {req.requested_division}</span>}
                 </div>
                 {req.justification && <div className="text-sm text-text bg-surface-hover rounded-lg px-3 py-2">{req.justification}</div>}
@@ -149,11 +155,14 @@ export default function AccessRequests() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {req.requested_roles.map((r) => (
                       <label key={r} className="flex items-center gap-2 text-sm text-text">
-                        <input type="checkbox" checked={d.roles.includes(r)} onChange={() => setDraftRoles(req.id, r)} />
-                        {r}
+                        <input type="checkbox" checked={d.roles.includes(r)} disabled={!isMaster && GUARDED_ROLES.includes(r)} onChange={() => setDraftRoles(req.id, r)} />
+                        {ROLE_LABELS[r]}
                       </label>
                     ))}
                   </div>
+                  {!isMaster && req.requested_roles.some((r) => GUARDED_ROLES.includes(r)) && (
+                    <p className="mt-2 text-xs text-text-muted">Only the Master Admin can give or remove these roles.</p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">

@@ -140,7 +140,8 @@ When you ship a new feature or modify an existing one, copy this block into the 
     - **Student / ProjectStaff / Technician:** Thesis milestone road + private grievance link (`StudentView`), two contract/CSIR-cap clocks via `my_engagement()` (`ProjectStaffView`), and `equipment_in_charge` + phone-first quick entry (`TechnicianView`).
     - **Finance Admin:** Project utilization, burn-rate outliers (underspend/overrun), sanctioned vs. utilized breakdown.
     - **HR Admin:** Workforce strength, retirements, recruitment funnel, PMS cycle health.
-    - **System Admin / Master Admin:** Platform health, access requests, RAG ingestion status, IRINS sync, and governance shortcuts.
+    - **IT Admin:** Platform health, access requests, RAG ingestion status and IRINS sync.
+    - **Master Admin:** Own tasks, the office roles that nobody covers, and "Work as" HR Admin / IT Admin / Everything. Work of a role reaches the Master Admin only while nobody else covers that role.
     - **Technician:** Division lab/instrument inventory and usage log status.
 
 ### PME Desk
