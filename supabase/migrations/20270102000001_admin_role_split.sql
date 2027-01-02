@@ -33,30 +33,72 @@ AS $$
      GROUP BY h.user_id;
 $$;
 
--- Who gets the work of these roles: the real holders, and every MasterAdmin while none of them is active.
-CREATE OR REPLACE FUNCTION public.duty_holders(p_roles text[])
+-- The people who take part in a proposal or project and so may not record its steps: the same
+-- people as proposal_caller_is_party() and project_caller_is_party(), for everybody at once.
+CREATE OR REPLACE FUNCTION public.step_parties(p_proposal uuid, p_project text)
 RETURNS TABLE(user_id uuid)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT h.user_id FROM public.role_real_holders(p_roles) h
+    SELECT x.user_id
+      FROM public.proposals p CROSS JOIN LATERAL (VALUES (p.pi_user_id), (p.created_by)) AS x(user_id)
+     WHERE p.id = p_proposal AND x.user_id IS NOT NULL
+    UNION
+    SELECT s.user_id
+      FROM public.proposal_copis c JOIN public.staff s ON s."ID" = c.staff_id
+     WHERE s.user_id IS NOT NULL
+       AND c.proposal_id IN (SELECT p_proposal UNION SELECT pr.proposal_id FROM public.projects pr WHERE pr."ProjectID" = p_project)
+    UNION
+    SELECT s.user_id
+      FROM public.projects pr JOIN public.staff s ON s."ID" = pr.pi_staff_id
+     WHERE pr."ProjectID" = p_project AND s.user_id IS NOT NULL
+    UNION
+    SELECT x.user_id
+      FROM public.projects pr
+      JOIN public.proposals p ON p.id = pr.proposal_id
+     CROSS JOIN LATERAL (VALUES (p.pi_user_id), (p.created_by)) AS x(user_id)
+     WHERE pr."ProjectID" = p_project AND x.user_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.staff s WHERE s.user_id = p.pi_user_id AND s."ID" <> pr.pi_staff_id)
+    UNION
+    SELECT s.user_id
+      FROM public.project_team_members tm JOIN public.staff s ON s."ID" = tm.staff_id
+     WHERE tm.project_id = p_project AND tm.active AND s.user_id IS NOT NULL;
+$$;
+
+-- Who gets the work of these roles: the real holders, and every MasterAdmin while none of them is
+-- active. For a step of a proposal or project, a person who takes part in it does not count.
+CREATE OR REPLACE FUNCTION public.duty_holders(p_roles text[], p_proposal uuid DEFAULT NULL, p_project text DEFAULT NULL)
+RETURNS TABLE(user_id uuid)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    WITH parties AS (
+        SELECT sp.user_id FROM public.step_parties(p_proposal, p_project) sp
+    ), real_holders AS (
+        SELECT h.user_id, h.active FROM public.role_real_holders(p_roles) h
+         WHERE NOT EXISTS (SELECT 1 FROM parties x WHERE x.user_id = h.user_id)
+    )
+    SELECT h.user_id FROM real_holders h
     UNION
     SELECT m.user_id
       FROM public.user_roles m
      WHERE m.role = 'MasterAdmin'
-       AND NOT EXISTS (SELECT 1 FROM public.role_real_holders(p_roles) a WHERE a.active);
+       AND NOT EXISTS (SELECT 1 FROM real_holders a WHERE a.active)
+       AND NOT EXISTS (SELECT 1 FROM parties x WHERE x.user_id = m.user_id);
 $$;
 
-CREATE OR REPLACE FUNCTION public.caller_on_duty(p_roles text[])
+CREATE OR REPLACE FUNCTION public.caller_on_duty(p_roles text[], p_proposal uuid DEFAULT NULL, p_project text DEFAULT NULL)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT EXISTS (SELECT 1 FROM public.duty_holders(p_roles) d WHERE d.user_id = (SELECT auth.uid()));
+    SELECT EXISTS (SELECT 1 FROM public.duty_holders(p_roles, p_proposal, p_project) d WHERE d.user_id = (SELECT auth.uid()));
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_role_cover()
@@ -79,11 +121,12 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.role_real_holders(text[]) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.duty_holders(text[]) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.caller_on_duty(text[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.step_parties(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.duty_holders(text[], uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.caller_on_duty(text[], uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.admin_role_cover() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.role_real_holders(text[]), public.duty_holders(text[]) TO service_role;
-GRANT EXECUTE ON FUNCTION public.caller_on_duty(text[]), public.admin_role_cover() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.role_real_holders(text[]), public.step_parties(uuid, text), public.duty_holders(text[], uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.caller_on_duty(text[], uuid, text), public.admin_role_cover() TO authenticated, service_role;
 
 -- --- 2. Who may give a role ---
 
@@ -191,6 +234,7 @@ DECLARE
     v_user uuid;
     v_role text;
     v_guarded text;
+    v_left text[] := '{}';
 BEGIN
     IF NOT (public.user_has_role('SystemAdmin') OR public.user_has_role('MasterAdmin')) THEN
         RAISE EXCEPTION 'not authorized';
@@ -226,6 +270,19 @@ BEGIN
 
     DELETE FROM public.user_roles WHERE user_id = v_user AND role = 'DefaultUser';
     UPDATE public.user_profiles SET active_role = p_roles[1] WHERE user_id = v_user;
+
+    -- An admin role that was asked for, and that this caller may not give, waits for a MasterAdmin.
+    IF NOT COALESCE(public.user_has_role('MasterAdmin'), false) THEN
+        SELECT COALESCE(array_agg(r), '{}') INTO v_left
+          FROM public.access_requests ar CROSS JOIN LATERAL unnest(ar.requested_roles) r
+         WHERE ar.id = p_request_id
+           AND r IN ('MasterAdmin', 'Director', 'HRAdmin', 'FinanceAdmin', 'SystemAdmin')
+           AND NOT EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = v_user AND ur.role = r);
+    END IF;
+    IF cardinality(v_left) > 0 THEN
+        UPDATE public.access_requests SET requested_roles = v_left WHERE id = p_request_id;
+        RETURN;
+    END IF;
 
     UPDATE public.access_requests
         SET status = 'APPROVED', review_note = NULL, reviewed_by = auth.uid(), reviewed_at = now()
@@ -294,10 +351,10 @@ AS $$
                             WHERE e.proposal_id = prs.proposal_id AND e.round = prs.round
                               AND e.seq < prs.seq AND e.status = 'PENDING')
            AND (
-               (prs.kind IN ('DIRECTOR_APPROVAL', 'DIRECTOR_FORWARD') AND (SELECT public.caller_on_duty(ARRAY['Director'])))
-               OR (prs.kind = 'PME_VETTING' AND (SELECT public.caller_on_duty(ARRAY['PME'])))
-               OR (prs.kind = 'FINANCE' AND (SELECT public.caller_on_duty(ARRAY['FinanceAdmin'])))
-               OR (prs.kind IN ('BD_VETTING', 'LEGAL_IP_CHECK') AND (SELECT public.caller_on_duty(ARRAY['BD'])))
+               (prs.kind IN ('DIRECTOR_APPROVAL', 'DIRECTOR_FORWARD') AND public.caller_on_duty(ARRAY['Director'], prs.proposal_id))
+               OR (prs.kind = 'PME_VETTING' AND public.caller_on_duty(ARRAY['PME'], prs.proposal_id))
+               OR (prs.kind = 'FINANCE' AND public.caller_on_duty(ARRAY['FinanceAdmin'], prs.proposal_id))
+               OR (prs.kind IN ('BD_VETTING', 'LEGAL_IP_CHECK') AND public.caller_on_duty(ARRAY['BD'], prs.proposal_id))
            )
 
         UNION ALL
@@ -341,9 +398,9 @@ AS $$
                             WHERE e.change_id = pcs.change_id AND e.round = pcs.round
                               AND e.seq < pcs.seq AND e.status = 'PENDING')
            AND (
-               (pcs.kind IN ('DIRECTOR_APPROVAL', 'DIRECTOR_FORWARD') AND (SELECT public.caller_on_duty(ARRAY['Director'])))
-               OR (pcs.kind = 'PME_VETTING' AND (SELECT public.caller_on_duty(ARRAY['PME'])))
-               OR (pcs.kind = 'FINANCE' AND (SELECT public.caller_on_duty(ARRAY['FinanceAdmin'])))
+               (pcs.kind IN ('DIRECTOR_APPROVAL', 'DIRECTOR_FORWARD') AND public.caller_on_duty(ARRAY['Director'], NULL, pcr.project_id))
+               OR (pcs.kind = 'PME_VETTING' AND public.caller_on_duty(ARRAY['PME'], NULL, pcr.project_id))
+               OR (pcs.kind = 'FINANCE' AND public.caller_on_duty(ARRAY['FinanceAdmin'], NULL, pcr.project_id))
            )
 
         UNION ALL
@@ -368,9 +425,9 @@ AS $$
                             WHERE e.report_id = pcomp.report_id AND e.round = pcomp.round
                               AND e.seq < pcomp.seq AND e.status = 'PENDING')
            AND (
-               (pcomp.kind = 'DIRECTOR_APPROVAL' AND (SELECT public.caller_on_duty(ARRAY['Director'])))
-               OR (pcomp.kind = 'PME_VETTING' AND (SELECT public.caller_on_duty(ARRAY['PME'])))
-               OR (pcomp.kind = 'FINANCE' AND (SELECT public.caller_on_duty(ARRAY['FinanceAdmin'])))
+               (pcomp.kind = 'DIRECTOR_APPROVAL' AND public.caller_on_duty(ARRAY['Director'], NULL, pcr.project_id))
+               OR (pcomp.kind = 'PME_VETTING' AND public.caller_on_duty(ARRAY['PME'], NULL, pcr.project_id))
+               OR (pcomp.kind = 'FINANCE' AND public.caller_on_duty(ARRAY['FinanceAdmin'], NULL, pcr.project_id))
            )
 
         UNION ALL
@@ -429,7 +486,7 @@ AS $$
             false AS quick,
             '/projects/' || u.project_id AS link
           FROM public.project_uc_se u
-         WHERE (u.status = 'DRAFT' AND (SELECT public.caller_on_duty(ARRAY['PME'])))
+         WHERE (u.status = 'DRAFT' AND public.caller_on_duty(ARRAY['PME'], NULL, u.project_id))
             OR (u.status = 'PME_VERIFIED' AND (SELECT public.caller_on_duty(ARRAY['FinanceAdmin'])))
             OR (u.status = 'FINANCE_VERIFIED' AND (SELECT public.caller_on_duty(ARRAY['Director'])))
 
@@ -715,7 +772,7 @@ AS $$
           OR public.caller_on_duty(CASE s.kind WHEN 'FINANCE' THEN ARRAY['FinanceAdmin']
                                                WHEN 'DIRECTOR_APPROVAL' THEN ARRAY['Director', 'PME']
                                                WHEN 'DIRECTOR_FORWARD' THEN ARRAY['Director', 'PME']
-                                               ELSE ARRAY['PME'] END))
+                                               ELSE ARRAY['PME'] END, NULL, r.project_id))
    ORDER BY r.submitted_at;
 $$;
 
@@ -738,7 +795,7 @@ AS $$
           OR public.caller_on_duty(CASE s.kind WHEN 'FINANCE' THEN ARRAY['FinanceAdmin']
                                                WHEN 'DIRECTOR_APPROVAL' THEN ARRAY['Director', 'PME']
                                                WHEN 'DIRECTOR_FORWARD' THEN ARRAY['Director', 'PME']
-                                               ELSE ARRAY['PME'] END))
+                                               ELSE ARRAY['PME'] END, NULL, r.project_id))
   UNION ALL
   -- The PI's: the end date has passed (or the project is closing) and no
   -- report has gone forward.
@@ -883,7 +940,7 @@ AS $$
          CROSS JOIN LATERAL public.duty_holders(ARRAY[CASE s.kind WHEN 'FINANCE' THEN 'FinanceAdmin'
                                                                   WHEN 'DIRECTOR_APPROVAL' THEN 'Director'
                                                                   WHEN 'DIRECTOR_FORWARD' THEN 'Director'
-                                                                  ELSE 'PME' END]) ur
+                                                                  ELSE 'PME' END], NULL, r.project_id) ur
          WHERE s.status = 'PENDING' AND r.status IN ('SUBMITTED', 'UNDER_REVIEW')
            AND NOT EXISTS (SELECT 1 FROM project_change_steps e
                             WHERE e.change_id = s.change_id AND e.round = s.round AND e.seq < s.seq AND e.status = 'PENDING')
@@ -901,7 +958,7 @@ AS $$
          CROSS JOIN LATERAL public.duty_holders(ARRAY[CASE s.kind WHEN 'FINANCE' THEN 'FinanceAdmin'
                                                                   WHEN 'DIRECTOR_APPROVAL' THEN 'Director'
                                                                   WHEN 'DIRECTOR_FORWARD' THEN 'Director'
-                                                                  ELSE 'PME' END]) ur
+                                                                  ELSE 'PME' END], NULL, r.project_id) ur
          WHERE s.status = 'PENDING' AND r.status IN ('SUBMITTED', 'UNDER_REVIEW')
            AND NOT EXISTS (SELECT 1 FROM project_completion_steps e
                             WHERE e.report_id = s.report_id AND e.round = s.round AND e.seq < s.seq AND e.status = 'PENDING')
@@ -934,7 +991,7 @@ AS $$
                'proposal-desk:' || p.id || ':' || p.status || ':'
                    || (SELECT count(*) FROM proposal_status_history h WHERE h.proposal_id = p.id)
           FROM proposals p
-         CROSS JOIN LATERAL public.duty_holders(ARRAY[CASE p.status WHEN 'RECOMMENDED' THEN 'Director' ELSE 'PME' END]) ur
+         CROSS JOIN LATERAL public.duty_holders(ARRAY[CASE p.status WHEN 'RECOMMENDED' THEN 'Director' ELSE 'PME' END], p.id) ur
          WHERE p.status IN ('SUBMITTED', 'APPROVED', 'OM_ISSUED')
             OR (p.status = 'RECOMMENDED' AND p.track = 'ULIP')
 
@@ -1378,7 +1435,8 @@ BEGIN
           FROM public.project_uc_se u
          CROSS JOIN LATERAL public.duty_holders(ARRAY[CASE u.status WHEN 'DRAFT' THEN 'PME'
                                                                     WHEN 'PME_VERIFIED' THEN 'FinanceAdmin'
-                                                                    ELSE 'Director' END]) ur
+                                                                    ELSE 'Director' END],
+                                                 NULL, CASE WHEN u.status = 'DRAFT' THEN u.project_id END) ur
          WHERE u.status IN ('DRAFT', 'PME_VERIFIED', 'FINANCE_VERIFIED')
            AND u.created_at::date <= p_today - 14
     )

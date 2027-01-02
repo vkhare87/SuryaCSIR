@@ -135,8 +135,14 @@ describe('giving roles', () => {
       as(db, U[who], (tx) => tx.query(`SELECT public.approve_access_request($1, $2::text[], NULL)`, [id, roles]));
     await expect(approve('it', ['HRAdmin'])).rejects.toThrow(/only a MasterAdmin .*: HRAdmin/);
     expect((await db.query(`SELECT status FROM public.access_requests WHERE id = '${id}'`)).rows).toEqual([{ status: 'PENDING' }]);
+    // The admin role that was asked for still waits for a MasterAdmin.
     await approve('it', ['Scientist']);
     expect(await rolesOf(U.sci)).toEqual(['Scientist']);
+    const request = async () => (await db.query(`SELECT status, requested_roles FROM public.access_requests WHERE id = '${id}'`)).rows;
+    expect(await request()).toEqual([{ status: 'PENDING', requested_roles: ['HRAdmin'] }]);
+    await approve('master', ['HRAdmin']);
+    expect(await rolesOf(U.sci)).toEqual(['HRAdmin', 'Scientist']);
+    expect(await request()).toEqual([{ status: 'APPROVED', requested_roles: ['HRAdmin'] }]);
   });
 
   it('a new MasterAdmin also gets HR Admin and IT Admin', async () => {
@@ -257,6 +263,31 @@ describe('work goes to the person who has the role', () => {
       `SELECT body FROM public.notifications WHERE kind = 'metric-digest' AND user_id = $1`, [U[who]])).rows[0].body;
     expect(await body('master')).toBe(await body('dir'));
     expect(await body('master')).not.toBe(await body('hr'));
+  });
+
+  it('a person who takes part does not cover the step, because they may not record it', async () => {
+    // The PME leads the proposal and the finance person is in the project team: both steps are for somebody else.
+    await people(everyone);
+    await db.exec(`UPDATE public.proposals SET pi_user_id = '${U.pme}' WHERE id = '${proposal}';
+      INSERT INTO public.staff ("ID", "Name", "Division", user_id) VALUES ('F8-FIN', 'Fin', 'D1', '${U.fin}');
+      INSERT INTO public.project_team_members (project_id, staff_id, role_in_project) VALUES ('F8-P', 'F8-FIN', 'CO_PI')`);
+    try {
+      expect([await decides('pme', proposal), await decides('master', proposal)]).toEqual([0, 1]);
+      expect([await decides('fin', change), await decides('master', change)]).toEqual([0, 1]);
+      expect([await steps('fin'), await steps('master')]).toEqual([0, 1]);
+      expect(await told('proposal-desk:', 'notifications_sweep')).toEqual(['master']);
+      expect(await told('change-step:', 'notifications_sweep')).toEqual(['master']);
+      await db.exec(`UPDATE public.proposals SET pi_user_id = '${U.dir}', status = 'RECOMMENDED', track = 'ULIP' WHERE id = '${proposal}';
+        UPDATE public.proposal_review_steps SET kind = 'DIRECTOR_APPROVAL' WHERE proposal_id = '${proposal}'`);
+      expect([await decides('dir', proposal), await decides('master', proposal)]).toEqual([0, 1]);
+      expect(await told('proposal-desk:', 'notifications_sweep')).toEqual(['master']);
+      await db.exec(`UPDATE public.proposals SET pi_user_id = '${U.sci}' WHERE id = '${proposal}'`);
+      expect([await decides('dir', proposal), await decides('master', proposal)]).toEqual([1, 0]);
+    } finally {
+      await db.exec(`UPDATE public.proposals SET pi_user_id = '${U.sci}', status = 'SUBMITTED', track = NULL WHERE id = '${proposal}';
+        UPDATE public.proposal_review_steps SET kind = 'PME_VETTING' WHERE proposal_id = '${proposal}';
+        DELETE FROM public.project_team_members WHERE project_id = 'F8-P'; DELETE FROM public.staff WHERE "ID" = 'F8-FIN'`);
+    }
   });
 
   it('BD reminders, outside experts and repeated Ask SURYA misuse follow the same rule', async () => {

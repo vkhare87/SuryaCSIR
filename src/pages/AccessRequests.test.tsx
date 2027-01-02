@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AccessRequests from './AccessRequests';
 
-const h = vi.hoisted(() => ({ activeRole: 'SystemAdmin', rpc: vi.fn() }));
+const h = vi.hoisted(() => ({ activeRole: 'SystemAdmin', rpc: vi.fn(), push: vi.fn() }));
 vi.mock('../utils/supabaseClient', () => {
   const row = {
     id: 'r1', email: 'new@x', created_at: '2027-01-01T05:00:00Z', requested_roles: ['Scientist', 'HRAdmin'],
@@ -20,7 +20,7 @@ vi.mock('../contexts/DataContext', () => {
   return { useData: () => data };
 });
 vi.mock('../contexts/ToastContext', () => {
-  const toast = { push: vi.fn() };
+  const toast = { push: h.push };
   return { useToast: () => toast };
 });
 vi.mock('../components/admin/ManageUsersTab', () => ({ ManageUsersTab: () => <p>the user list</p> }));
@@ -48,6 +48,7 @@ describe('AccessRequests', () => {
     expect(screen.getByText('Only the Master Admin can give or remove these roles.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Approve/ }));
     await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('approve_access_request', expect.objectContaining({ p_roles: ['Scientist'] })));
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith('Access granted. The other roles wait for the Master Admin.', 'success'));
   });
 
   it('Master Admin can grant all requested roles', async () => {

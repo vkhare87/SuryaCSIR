@@ -61,6 +61,7 @@ AUTHZ_MARKERS = (
 # an exemption without a reason is how the original bug would come back.
 EXEMPT: dict[str, str] = {
     "role_real_holders": "internal helper of duty_holders and admin_role_cover; EXECUTE revoked (20270102000001)",
+    "step_parties": "internal helper of duty_holders; EXECUTE revoked (20270102000001)",
     "duty_holders": "internal helper: who gets the work of a role; EXECUTE revoked (20270102000001)",
     "agenda_can_edit": "answers only through committee_can_run(), the one rule for who runs a committee",
     # Trigger functions: fire on a write the caller was already authorized to

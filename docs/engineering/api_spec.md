@@ -189,9 +189,11 @@ Called as `supabase.rpc('<name>', { ...params })`. Every `SECURITY DEFINER` func
 
 | Function | Parameters | Returns | Authorization + effect |
 |---|---|---|---|
-| `approve_access_request` | `p_request_id uuid, p_roles text[], p_division text` | `void` | SystemAdmin / MasterAdmin. Writes `user_roles`, marks request `APPROVED` |
+| `approve_access_request` | `p_request_id uuid, p_roles text[], p_division text` | `void` | SystemAdmin / MasterAdmin. Writes `user_roles`, marks request `APPROVED`. Roles in `GUARDED_ROLES` need a MasterAdmin; if an IT Admin approves the others, the request stays `PENDING` with the guarded ones |
+| `caller_on_duty` | `p_roles text[], p_proposal uuid = NULL, p_project text = NULL` | `boolean` | Any signed-in user. True when the work of one of these roles goes to the caller (`20270102000001`) |
+| `admin_role_cover` | — | `TABLE(role, holders, covered)` | MasterAdmin. Who covers each office role |
 | `reject_access_request` | `p_request_id uuid, p_note text` | `void` | SystemAdmin / MasterAdmin |
-| `admin_set_user_roles` | `p_user_id uuid, p_roles text[], p_active_role text, p_division text` | `void` | MasterAdmin. Only path that changes a user's assigned roles |
+| `admin_set_user_roles` | `p_user_id uuid, p_roles text[], p_active_role text, p_division text` | `void` | SystemAdmin / MasterAdmin. Only path that changes a user's assigned roles. Roles in `GUARDED_ROLES`: MasterAdmin only |
 | `admin_list_users` | — | `TABLE(user_id, email, active_role, roles, division_code, must_change_password, last_seen_at)` | Admins. Joins `auth.users` with roles and profiles |
 | `admin_force_password_reset` | `p_user_id uuid` | `void` | Admins. Sets `must_change_password = true` |
 | `admin_staff_link_gaps` | — | `TABLE(table_name, row_key, name_column, unresolved_name)` | Admins. Unlinked staff/user rows (data-quality report) |

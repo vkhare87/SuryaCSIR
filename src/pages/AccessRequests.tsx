@@ -70,7 +70,8 @@ export default function AccessRequests() {
         p_request_id: req.id, p_roles: d.roles, p_division: d.division || null,
       });
       if (error) { push(friendlyError(error), 'error'); return; }
-      push('Access granted', 'success');
+      const waits = !isMaster && req.requested_roles.some((r) => GUARDED_ROLES.includes(r));
+      push(waits ? 'Access granted. The other roles wait for the Master Admin.' : 'Access granted', 'success');
       void load();
     } finally {
       setBusyId(null);
