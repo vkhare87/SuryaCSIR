@@ -183,24 +183,24 @@ export default function HolidaysAdmin() {
             </select>
           </div>
 
-          <div className="grid grid-cols-12 gap-2 mb-4 items-end">
+          <div className="grid sm:grid-cols-12 gap-2 mb-4 items-end">
             <input
               type="date" aria-label="Holiday date" value={newDate} onChange={(e) => setNewDate(e.target.value)}
-              className="col-span-4 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
+              className="sm:col-span-4 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
             />
             <input
               type="text" aria-label="Holiday name" placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)}
-              className="col-span-4 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
+              className="sm:col-span-4 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
             />
             <select
               aria-label="Holiday type" value={newType} onChange={(e) => setNewType(e.target.value as HolidayType)}
-              className="col-span-3 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
+              className="sm:col-span-3 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text"
             >
               {HOLIDAY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <button
               onClick={addHoliday}
-              className="col-span-1 bg-terracotta text-ivory rounded-md py-1.5 hover:bg-terracotta-hover"
+              className="sm:col-span-1 flex justify-center bg-terracotta text-ivory rounded-md py-1.5 hover:bg-terracotta-hover"
               aria-label="Add holiday"
             >
               <Plus size={16} />

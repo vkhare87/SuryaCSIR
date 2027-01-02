@@ -82,30 +82,32 @@ export default function ActingCharges() {
       </Card>
 
       <Card className="p-0 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-text-muted"><tr>
-            <th className="text-left px-5 py-2">Charge</th><th className="text-left">Acting officer</th><th className="text-left">In place of</th>
-            <th className="text-left">Dates</th><th className="text-left">Order</th><th className="px-5" />
-          </tr></thead>
-          <tbody className="divide-y divide-border">
-            {rows.map(r => {
-              const live = r.from_on <= today() && today() <= r.to_on;
-              return (
-                <tr key={r.id}>
-                  <td className="px-5 py-2 text-text">{r.role}{r.division_code ? ` · ${r.division_code}` : ''} {live && <Badge variant="success">Now</Badge>}</td>
-                  <td className="text-text">{nameOf(r.acting_user_id)}</td>
-                  <td className="text-text-muted">{nameOf(r.principal_user_id)}</td>
-                  <td className="font-mono text-xs">{r.from_on} → {r.to_on}</td>
-                  <td className="text-xs text-text-muted">{r.order_ref}</td>
-                  <td className="px-5 text-right">{live && (
-                    <button className="text-xs text-terracotta hover:underline" disabled={busy} onClick={() => void run(() => endActing(r.id, today()), 'Charge ends today')}>End today</button>
-                  )}</td>
-                </tr>
-              );
-            })}
-            {rows.length === 0 && <tr><td colSpan={6} className="px-5 py-4 text-sm text-text-muted">No acting charges recorded.</td></tr>}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="text-xs text-text-muted"><tr>
+              <th className="text-left px-5 py-2">Charge</th><th className="text-left">Acting officer</th><th className="text-left">In place of</th>
+              <th className="text-left">Dates</th><th className="text-left">Order</th><th className="px-5" />
+            </tr></thead>
+            <tbody className="divide-y divide-border">
+              {rows.map(r => {
+                const live = r.from_on <= today() && today() <= r.to_on;
+                return (
+                  <tr key={r.id}>
+                    <td className="px-5 py-2 text-text">{r.role}{r.division_code ? ` · ${r.division_code}` : ''} {live && <Badge variant="success">Now</Badge>}</td>
+                    <td className="text-text">{nameOf(r.acting_user_id)}</td>
+                    <td className="text-text-muted">{nameOf(r.principal_user_id)}</td>
+                    <td className="font-mono text-xs">{r.from_on} → {r.to_on}</td>
+                    <td className="text-xs text-text-muted">{r.order_ref}</td>
+                    <td className="px-5 text-right">{live && (
+                      <button className="text-xs text-terracotta hover:underline" disabled={busy} onClick={() => void run(() => endActing(r.id, today()), 'Charge ends today')}>End today</button>
+                    )}</td>
+                  </tr>
+                );
+              })}
+              {rows.length === 0 && <tr><td colSpan={6} className="px-5 py-4 text-sm text-text-muted">No acting charges recorded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

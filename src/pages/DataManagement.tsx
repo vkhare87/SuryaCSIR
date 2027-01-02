@@ -253,7 +253,7 @@ export default function DataManagement() {
       )}
 
       {/* Tab bar */}
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex flex-wrap gap-1 border-b border-border">
         <button onClick={() => setActiveTab('build')}
           className={clsx('px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
             activeTab === 'build' ? 'border-terracotta text-terracotta' : 'border-transparent text-text-muted hover:text-text')}>

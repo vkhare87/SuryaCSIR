@@ -225,8 +225,7 @@ Three independent gates, applied in order:
 1. **Navigation** — `Sidebar` renders only entries whose `ACCESS_MAP` + per-user
    `feature_grants` + `feature_controls` check (`canAccess`) passes for the active role. Cosmetic.
 2. **Route guard** — `ProtectedRoute` in `App.tsx` checks, in order: loading → provisioned
-   → authenticated → `mustChangePassword` → `allowedRoles` → `accessPath` (`canAccess`)
-   → `desktopOnly` (renders an "Open this page on a computer" card on mobile).
+   → authenticated → `mustChangePassword` → `allowedRoles` → `accessPath` (`canAccess`).
    Failures redirect to `ROLE_ROUTES[activeRole]`. Client-side, therefore advisory.
 3. **RLS** — the actual gate. A user who forges their way past 1 and 2 receives an empty
    result set.

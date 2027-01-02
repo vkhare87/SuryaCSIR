@@ -55,9 +55,9 @@ export function AWPPanel({ awp, hideConfidential }: Props) {
       <Block title={`Activities · total ${total}%`}>
         <div className="divide-y divide-border border border-border rounded-xl">
           {awp.activitySplit.map((r, i) => (
-            <div key={i} className="grid grid-cols-[10rem_1fr_3rem] gap-3 px-3 py-2 text-sm">
+            <div key={i} className="grid grid-cols-[1fr_3rem] sm:grid-cols-[10rem_1fr_3rem] gap-3 px-3 py-2 text-sm">
               <span className="text-text">{r.label}</span>
-              <span className="text-text-muted whitespace-pre-line">{r.role || '—'}</span>
+              <span className="order-last col-span-2 sm:order-none sm:col-span-1 text-text-muted whitespace-pre-line">{r.role || '—'}</span>
               <span className="text-text tabular-nums text-right">{r.timePct}%</span>
             </div>
           ))}

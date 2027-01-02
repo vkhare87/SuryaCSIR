@@ -74,7 +74,7 @@ export function TabsList({ className, children }: TabsListProps) {
       role="tablist"
       onKeyDown={handleKeyDown}
       className={clsx(
-        'inline-flex items-center gap-1 rounded-[10px] bg-surface border border-border p-1',
+        'inline-flex flex-wrap items-center gap-1 rounded-[10px] bg-surface border border-border p-1',
         className,
       )}
     >

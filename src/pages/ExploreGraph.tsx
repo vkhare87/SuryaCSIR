@@ -42,7 +42,7 @@ export default function ExploreGraph() {
           <h1 className="text-2xl font-serif text-text">Explore</h1>
           <p className="text-sm text-text-muted">The institute as a connected graph — {graph.nodes.length} nodes, {graph.links.length} links.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(kinds) as EntityKind[]).map(k => {
             const on = kinds[k];
             return (

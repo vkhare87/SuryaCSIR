@@ -1,12 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, History, Monitor, Printer } from 'lucide-react';
+import { ArrowLeft, Check, History, Printer } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import { useProposals } from '../../contexts/ProposalsContext';
 import { useRules } from '../../contexts/RulesContext';
-import { useUI } from '../../contexts/UIContext';
 import { Card } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
 import { StageStepper, type StepperStep } from '../../components/ui/StageStepper';
@@ -96,7 +95,6 @@ function Workspace({ id }: { id: string }) {
   const { staff, divisions, mous } = useData();
   const { getProposal, saveFields, saveCoPIs } = useProposals();
   const { rules } = useRules();
-  const { isMobile } = useUI();
 
   const [schemeRows, setSchemeRows] = useState<ProjectSchemeRecord[]>([]);
   const [categoryRows, setCategoryRows] = useState<ProjectSchemeCategory[]>([]);
@@ -449,24 +447,9 @@ function Workspace({ id }: { id: string }) {
       onAdd={onAddNote}
       onUse={onUseNote}
       onDelete={onDeleteNote}
-      canUse={!isMobile}
       error={notesError}
     />
   );
-
-  // Phones are for jotting. The sections need a real keyboard and screen.
-  if (isMobile) {
-    return (
-      <div className="p-4 space-y-5">
-        {header}
-        <div className="flex items-start gap-2 text-xs text-text-muted border border-border rounded-lg bg-surface px-3 py-2">
-          <Monitor size={14} className="mt-0.5 shrink-0" />
-          <span>Add notes here. Open SURYA on a computer to write the proposal sections and submit.</span>
-        </div>
-        {notesPanel}
-      </div>
-    );
-  }
 
   return (
     <div className="p-6 space-y-5 max-w-7xl mx-auto">

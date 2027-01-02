@@ -149,7 +149,7 @@ Nine feature paths were added to `ACCESS_MAP` (bringing the total to **48**):
 | `/lessons` | Director, DivisionHead, HOD, Scientist, Technician, FinanceAdmin, PME, MasterAdmin | Institute-wide searchable lessons learned from completed projects |
 | `/admin/rules` | MasterAdmin | Versioned, effective-dated CSIR institutional rules engine |
 | `/data/links` | Director, HRAdmin, SystemAdmin, MasterAdmin | Author/inventor/PI/supervisor/login identity link resolution |
-| `/staff/posts` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | Sanctioned posts register (`desktopOnly`) |
+| `/staff/posts` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | Sanctioned posts register |
 | `/staff/planning` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | Retirement wave, vacancy & workload planning |
 | `/staff/contract` | Director, DivisionHead, HOD, HRAdmin, MasterAdmin | People supplied by a contractor, by division. HR and MasterAdmin add, edit, delete and see personal details; a head sees the own division |
 | `/staff/outside` | Director, DivisionHead, HOD, HRAdmin, FinanceAdmin, MasterAdmin | Outsourcing and retired-expert register (6-month orders, renewal alerts) |

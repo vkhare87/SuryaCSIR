@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePMS } from '../../contexts/PMSContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
+import { friendlyError } from '../../lib/errors';
 import { pmsTrack } from '../../lib/pms/permissions';
 import { Button } from '../../components/ui/Button';
 
@@ -33,7 +34,7 @@ export default function ReportNew() {
     // (pms_condone_delay), and pms_submit_report refuses it until then.
     createReport(openCycle.id)
       .then(report => navigate(`/pms/reports/${report.id}/edit`, { replace: true }))
-      .catch(() => navigate('/pms', { replace: true }));
+      .catch(e => setBlocked(friendlyError(e)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (blocked) {
