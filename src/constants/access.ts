@@ -217,7 +217,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   Technician:         'Technician',
   HRAdmin:            'HR Admin',
   FinanceAdmin:       'Finance Admin',
-  SystemAdmin:        'System Admin',
+  SystemAdmin:        'IT Admin',
   MasterAdmin:        'Master Admin',
   Student:            'Student',
   ProjectStaff:       'Project Staff',
