@@ -181,3 +181,93 @@ describe('holidays', () => {
     expect(d.rows).toHaveLength(1);
   });
 });
+
+describe('work goes to the person who has the role', () => {
+  const [proposal, change, task] = [u('a1'), u('a2'), u('a3')];
+  const everyone = { master: MASTER, hr: ['HRAdmin'], it: ['SystemAdmin'], dir: ['Director'], fin: ['FinanceAdmin'], pme: ['PME'], bd: ['BD'], sci: ['Scientist'] };
+  const without = (who: keyof typeof everyone) => Object.fromEntries(Object.entries(everyone).filter(([k]) => k !== who));
+  const name = Object.fromEntries(Object.entries(U).map(([k, v]) => [v, k]));
+
+  const decides = async (who: keyof typeof U, subject: string) =>
+    (await as(db, U[who], (tx) => tx.query(`SELECT 1 FROM public.my_decisions() WHERE subject_id = '${subject}'`))).rows.length;
+  const steps = async (who: keyof typeof U) =>
+    (await as(db, U[who], (tx) => tx.query(`SELECT 1 FROM public.my_change_steps()`))).rows.length;
+  /** Runs the reminders and says who got the ones with this key. */
+  const told = async (key: string, ...sweeps: string[]) => {
+    await db.exec(`DELETE FROM public.notifications`);
+    for (const s of sweeps) await db.exec(`SELECT public.${s}()`);
+    return (await db.query<{ user_id: string }>(
+      `SELECT DISTINCT user_id FROM public.notifications WHERE dedupe_key LIKE '${key}%'`)).rows.map((r) => name[r.user_id]).sort();
+  };
+  const ticketFor = async (category: string) =>
+    name[(await db.query<{ id: string }>(`SELECT public.route_ticket('${category}', '${U.bd}') AS id`)).rows[0].id];
+
+  beforeAll(async () => {
+    await db.exec(`
+      INSERT INTO public.projects ("ProjectID", "ProjectNo", "DivisionCode") VALUES ('F8-P', 'F8-P', 'D1');
+      INSERT INTO public.proposals (id, title, pi_user_id, pi_name, created_by, status, division_code)
+        VALUES ('${proposal}', 'P', '${U.sci}', 'Sci', '${U.sci}', 'SUBMITTED', 'D1');
+      INSERT INTO public.proposal_review_steps (proposal_id, round, seq, kind) VALUES ('${proposal}', 1, 1, 'PME_VETTING');
+      INSERT INTO public.project_change_requests (id, project_id, kind, status, round, created_by)
+        VALUES ('${change}', 'F8-P', 'REPHASING', 'UNDER_REVIEW', 1, '${U.sci}');
+      INSERT INTO public.project_change_steps (change_id, round, seq, kind) VALUES ('${change}', 1, 1, 'FINANCE');
+      INSERT INTO public.project_tasks (id, project_id, title, status, due_date) VALUES ('${task}', 'F8-P', 'T', 'TODO', public.ist_today() - 3);
+      INSERT INTO public.contract_staff (id, "Name", "Division", "ContractEndDate") VALUES
+        ('F8-C1', 'Soon', 'D1', to_char(public.ist_today() + 20, 'YYYY-MM-DD')),
+        ('F8-C2', 'Later', 'D1', to_char(public.ist_today() + 100, 'YYYY-MM-DD'));
+      INSERT INTO public.helpdesk_routing (category, target_type, target_id) VALUES ('Infrastructure', 'role', 'HRAdmin')`);
+  });
+
+  it('MasterAdmin gets nothing while every role is covered', async () => {
+    await people(everyone);
+    expect([await decides('pme', proposal), await decides('master', proposal)]).toEqual([1, 0]);
+    expect([await decides('fin', change), await decides('master', change)]).toEqual([1, 0]);
+    expect([await steps('fin'), await steps('master')]).toEqual([1, 0]);
+    expect(await told('contract-end:F8-C1', 'notifications_sweep')).toEqual(['hr']);
+    expect(await told('contract-notice:F8-C2', 'contract_notice_sweep')).toEqual(['hr']);
+    expect(await told('proposal-desk:', 'notifications_sweep')).toEqual(['pme']);
+    expect(await told('change-step:', 'notifications_sweep')).toEqual(['fin']);
+    expect(await told('pme-task-overdue:', 'pme_execution_sweep')).toEqual(['pme']);
+    expect(await ticketFor('Infrastructure')).toBe('hr');
+  });
+
+  it('MasterAdmin gets the work of a role that nobody has', async () => {
+    await people(without('fin'));
+    expect([await decides('master', change), await steps('master')]).toEqual([1, 1]);
+    expect(await told('change-step:', 'notifications_sweep')).toEqual(['master']);
+    await people(without('hr'));
+    expect(await told('contract-end:F8-C1', 'notifications_sweep')).toEqual(['master']);
+    expect(await told('contract-notice:F8-C2', 'contract_notice_sweep')).toEqual(['master']);
+    expect(await ticketFor('Infrastructure')).toBe('master');
+    await people(without('pme'));
+    expect(await decides('master', proposal)).toBe(1);
+    expect(await told('pme-task-overdue:', 'pme_execution_sweep')).toEqual(['master']);
+  });
+
+  it('a ticket does not wait with an HR Admin who never signed in', async () => {
+    await people(everyone, ['hr']);
+    expect(await ticketFor('Infrastructure')).toBe('master');
+    expect(await told('contract-end:F8-C1', 'notifications_sweep')).toEqual(['hr', 'master']);
+  });
+
+  it('MasterAdmin still gets every number in the weekly digest, as the Director does', async () => {
+    await people(everyone);
+    await db.exec(`DELETE FROM public.notifications; SELECT public.metric_digest_run()`);
+    const body = async (who: keyof typeof U) => (await db.query<{ body: string }>(
+      `SELECT body FROM public.notifications WHERE kind = 'metric-digest' AND user_id = $1`, [U[who]])).rows[0].body;
+    expect(await body('master')).toBe(await body('dir'));
+    expect(await body('master')).not.toBe(await body('hr'));
+  });
+
+  it('BD reminders, outside experts and repeated Ask SURYA misuse follow the same rule', async () => {
+    await db.exec(`INSERT INTO public.mous (id, partner_name, status, valid_until) VALUES ('${u('a5')}', 'M', 'Active', public.ist_today() + 20);
+      INSERT INTO public.query_log (user_id, question, answer, mode, refusal_reason, created_at)
+        SELECT '${U.sci}', 'q', 'a', 'ask', 'out_of_scope', now() - interval '1 day' FROM generate_series(1, 7)`);
+    await people(everyone);
+    expect(await told('bd-mou-exp:', 'bd_expiry_and_deadline_sweep')).toEqual(['bd', 'dir']);
+    expect(await told('mou-expiry:', 'notifications_sweep')).toEqual(['dir']);
+    expect(await told('ask-scope:', 'ask_scope_sweep')).toEqual(['hr']);
+    await people(without('hr'));
+    expect(await told('ask-scope:', 'ask_scope_sweep')).toEqual(['master']);
+  });
+});
