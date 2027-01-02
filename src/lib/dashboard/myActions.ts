@@ -5,6 +5,7 @@ import type { ProjectReport } from '../../types/projectReport';
 import type { ChangeStepKind, ClosureItem, DueSlot, MyChangeStep } from '../../types/projectFile';
 import { CLOSURE_STEP_LABELS } from '../projects/closure';
 import { STEP_LABELS, changeKindInfo } from '../projects/changes';
+import { DATA_ADMINS } from '../../constants/access';
 import { refersToStaff } from '../relations';
 import { retirementDate, yearsUntilRetirement } from '../staff/retirement';
 import { inboxBucket, isReviewer } from '../contributions/state';
@@ -26,15 +27,15 @@ export interface MyAction {
 
 // Who picks a proposal up at each stage (20261111000001). The step list on
 // the proposal page says exactly whose turn it is; this is the inbox nudge.
-const PROPOSAL_DESK: Role[] = ['PME', 'MasterAdmin'];
-const PROGRESS_REVIEWERS: Role[] = ['HOD', 'DivisionHead', 'Director', 'HRAdmin', 'MasterAdmin'];
+const PROPOSAL_DESK: Role[] = ['PME'];
+const PROGRESS_REVIEWERS: Role[] = ['HOD', 'DivisionHead', 'Director', 'HRAdmin'];
 // Roles that steward workforce continuity. Their `staff` list is already
 // division-scoped by RLS, so a DivisionHead only sees their own division's
 // retirees — no extra client filter needed here.
-const RETIREMENT_WATCHERS: Role[] = ['Director', 'DivisionHead', 'HOD', 'HRAdmin', 'MasterAdmin'];
+const RETIREMENT_WATCHERS: Role[] = ['Director', 'DivisionHead', 'HOD', 'HRAdmin'];
 const APPRAISED: Role[] = ['Scientist', 'HOD', 'DivisionHead'];
 const CLOSED_ACTION_ITEMS: ActionItem['status'][] = ['Completed', 'Verified', 'Dropped'];
-const CONTRACT_WATCHERS: Role[] = ['HRAdmin', 'MasterAdmin'];
+const CONTRACT_WATCHERS: Role[] = ['HRAdmin'];
 
 const RETIREMENT_HORIZON_YEARS = 0.5; // alert when superannuation is within 6 months
 const CONTRACT_HORIZON_DAYS = 60;
@@ -84,6 +85,8 @@ export interface MyActionsInput {
   ownStaffId?: string;
   /** Used to open a committee task at its meeting. */
   meetings?: Meeting[];
+  /** Roles that somebody else already covers. MasterAdmin gets the work of every other role. */
+  coveredRoles?: Role[];
 }
 
 /** Pending items requiring the current user's action, most urgent first (nulls-last by due date). */
@@ -91,8 +94,11 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
   const {
     userId, staffName, role, reports, evaluations, proposals, progressReports, actionItems, tickets, staff,
     contractStaff, roles, contributions, stewards, dueSlots = [], changeSteps = [], closureItems = [],
-    cycles = [], workPlans = [], ownStaffId = '', meetings = [],
+    cycles = [], workPlans = [], ownStaffId = '', meetings = [], coveredRoles = [],
   } = input;
+  // The same rule as caller_on_duty() in the database.
+  const onDuty = (desk: Role[]) =>
+    desk.includes(role) || (role === 'MasterAdmin' && !desk.some(r => coveredRoles.includes(r)));
   const actions: MyAction[] = [];
 
   for (const s of dueSlots) {
@@ -211,12 +217,12 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         due: null,
         link: `/proposals/${p.id}/edit`,
       });
-    } else if (PROPOSAL_DESK.includes(role) && p.status === 'SUBMITTED') {
+    } else if (onDuty(PROPOSAL_DESK) && p.status === 'SUBMITTED') {
       actions.push({
         id: `prop-review-${p.id}`, kind: 'proposal', label: 'Proposal awaiting vetting',
         detail: p.title, due: null, link: `/proposals/${p.id}`, subjectKey: `proposal:${p.id}`,
       });
-    } else if (PROPOSAL_DESK.includes(role) && (p.status === 'APPROVED' || p.status === 'OM_ISSUED')) {
+    } else if (onDuty(PROPOSAL_DESK) && (p.status === 'APPROVED' || p.status === 'OM_ISSUED')) {
       actions.push({
         id: `prop-sanction-${p.id}`, kind: 'proposal', label: 'Approved — record the sanction',
         detail: p.title, due: null, link: `/proposals/${p.id}`,
@@ -239,7 +245,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
         due: pr.dueDate,
         link: `/reports/${pr.id}`,
       });
-    } else if (PROGRESS_REVIEWERS.includes(role) && (pr.status === 'SUBMITTED' || pr.status === 'UNDER_REVIEW')) {
+    } else if (onDuty(PROGRESS_REVIEWERS) && (pr.status === 'SUBMITTED' || pr.status === 'UNDER_REVIEW')) {
       actions.push({
         id: `pr-review-${pr.id}`,
         kind: 'progress-report',
@@ -282,7 +288,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
 
   // Staff superannuating within the horizon — workforce-continuity alert for
   // stewards. `staff` is RLS-scoped, so managers only see their own division.
-  if (RETIREMENT_WATCHERS.includes(role)) {
+  if (onDuty(RETIREMENT_WATCHERS)) {
     for (const s of staff) {
       const yrs = yearsUntilRetirement(s.DOB, now);
       if (yrs === null || yrs < 0 || yrs > RETIREMENT_HORIZON_YEARS) continue;
@@ -306,7 +312,7 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     const days = (t - now.getTime()) / MS_PER_DAY;
     if (days < 0 || days > CONTRACT_HORIZON_DAYS) continue;
     const isSelf = refersToStaff(null, c.Name, me);
-    if (!CONTRACT_WATCHERS.includes(role) && !isSelf) continue;
+    if (!onDuty(CONTRACT_WATCHERS) && !isSelf) continue;
     actions.push({
       id: `contract-${c.id}`,
       kind: 'contract-end',
@@ -317,8 +323,10 @@ export function deriveMyActions(input: MyActionsInput): MyAction[] {
     });
   }
 
+  const reviewRoles = role === 'MasterAdmin' && DATA_ADMINS.some(r => coveredRoles.includes(r))
+    ? roles.filter(r => !DATA_ADMINS.includes(r)) : roles;
   for (const c of contributions) {
-    const bucket = inboxBucket(c, userId, isReviewer(c, userId, roles, stewards));
+    const bucket = inboxBucket(c, userId, isReviewer(c, userId, reviewRoles, stewards));
     const label = bucket === 'todo' ? 'Data request'
       : bucket === 'review' && c.status === 'submitted' ? 'Update awaiting your review'
       : null;

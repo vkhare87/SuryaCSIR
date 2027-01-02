@@ -116,6 +116,33 @@ describe('HomeContext: one to-do list', () => {
     expect(ids(result)).toContain('decision:work_plan:w1');
   });
 
+  it('asks for the cover of the roles only for an active MasterAdmin', async () => {
+    const { result, rerender } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoReady).toBe(true));
+    expect(h.s.calls).not.toContain('admin_role_cover');
+    expect(result.current.roleCover).toBeNull();
+
+    h.s.rpc.admin_role_cover = { data: [{ role: 'PME', holders: 1, covered: true }], error: null };
+    h.s.user = { ...h.s.user, roles: ['Scientist', 'MasterAdmin'], activeRole: 'MasterAdmin' };
+    rerender();
+    await waitFor(() => expect(result.current.roleCover).toEqual([{ role: 'PME', holders: 1, covered: true }]));
+
+    h.s.user = { ...h.s.user, activeRole: 'Scientist' };
+    rerender();
+    await waitFor(() => expect(result.current.roleCover).toBeNull());
+  });
+
+  it('keeps the tasks and says so when the cover cannot be read', async () => {
+    h.s.user = { id: 'u1', roles: ['MasterAdmin'], activeRole: 'MasterAdmin' };
+    h.s.rpc.admin_role_cover = failed;
+    const { result } = setup();
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.todoIncomplete).toBe(true));
+    expect(result.current.roleCover).toBeNull();
+    expect(ids(result)).toContain('tk-t1');
+  });
+
   it('loads again each time a page opens the list, so finished work leaves it', async () => {
     const { result } = setup();
     act(() => result.current.ensureLoaded());

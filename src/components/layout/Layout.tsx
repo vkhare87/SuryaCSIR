@@ -130,7 +130,7 @@ export function Layout() {
         {focusMode ? (
           <header className="h-11 glass-header flex items-center justify-between px-4 md:px-6 z-20 shrink-0">
             <div className="flex items-center gap-2 min-w-0 text-xs text-text-muted">
-              <SuryaMark className="h-7 w-7 rounded-md p-0.5" />
+              <SuryaMark className="h-7 w-7" />
               <span className="font-serif text-sm text-text truncate">{currentTitle}</span>
               <span className="hidden sm:inline text-text-muted">· Focus Mode</span>
             </div>
@@ -145,7 +145,7 @@ export function Layout() {
           </header>
         ) : (
           <header className="h-16 glass-header sticky top-0 flex items-center justify-between px-4 md:px-6 z-20 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-3 min-w-0">
               {isMobile && (
                 <button
                   type="button"
@@ -156,7 +156,13 @@ export function Layout() {
                   <Menu size={22} aria-hidden="true" />
                 </button>
               )}
-              <nav aria-label="Breadcrumb" className="min-w-0">
+              {/* A phone hides the sidebar, and its logo with it. */}
+              {isMobile && (
+                <Link to="/" aria-label="SURYA home" className="shrink-0">
+                  <SuryaMark alt="" className="h-8 w-8" />
+                </Link>
+              )}
+              <nav aria-label="Breadcrumb" className="min-w-0 hidden sm:block">
                 <ol className="flex items-center gap-1.5 min-w-0">
                   {trail.map((c, i) => {
                     const last = i === trail.length - 1;
@@ -179,7 +185,7 @@ export function Layout() {
               </nav>
             </div>
 
-            <div className="flex items-center gap-2 md:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 md:gap-2.5 shrink-0">
               {/* To-do list, once it has loaded */}
               {pendingCount > 0 && canAccess('/work') && (
                 <Link

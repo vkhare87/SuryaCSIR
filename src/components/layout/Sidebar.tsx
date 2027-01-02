@@ -156,7 +156,7 @@ export function Sidebar({
   const strip = (
     <div className="relative z-10 w-[68px] h-full shrink-0 flex flex-col bg-near-black border-r border-dark-surface">
       <div className="h-16 flex items-center justify-center shrink-0 border-b border-dark-surface">
-        <SuryaMark alt="" className="h-10 w-10 rounded-lg p-0.5" />
+        <SuryaMark alt="" className="h-10 w-10" />
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-hide py-2">
         {areas.map(area => {

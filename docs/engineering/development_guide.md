@@ -51,6 +51,20 @@ a deploy profile or the build machine's environment (SEC-07).
 **With no credentials the app still runs** — `isProvisioned()` returns false and
 `DataProvider` serves `src/utils/mockData.ts`. That is the intended path for UI work.
 
+**Practice site, also for a phone.** `npm run practice` builds the app and serves it on port 5181
+of every address of this PC, with the local Supabase (made-up people) behind the same address. On the
+same Wi-Fi open `https://<address of the PC>:5181` and accept the certificate warning. It needs Docker,
+the local Supabase containers, and `.env.practice.local` with `VITE_SUPABASE_URL=/` and the local anon
+key. Make the certificate one time, in Git Bash:
+
+```bash
+mkdir -p dist-practice-cert
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 800 -subj "/CN=SURYA practice" \
+  -keyout dist-practice-cert/surya.key -out dist-practice-cert/surya.crt
+```
+
+Use it on a home network only: the local Supabase has publicly known keys.
+
 ### 1.3 Database
 
 `supabase/migrations/` holds the consolidated 8-file 2026-11-21 domain baseline

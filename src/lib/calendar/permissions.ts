@@ -9,7 +9,7 @@ const CREATE_ROLES: readonly Role[] = [
   'DivisionHead',
 ];
 
-const HOLIDAYS_ADMIN_ROLES: readonly Role[] = ['SystemAdmin', 'MasterAdmin'];
+const HOLIDAYS_ADMIN_ROLES: readonly Role[] = ['HRAdmin', 'SystemAdmin', 'MasterAdmin'];
 const EVENT_ADMIN_ROLES: readonly Role[] = ['SystemAdmin', 'MasterAdmin'];
 
 export function canCreateEvent(activeRole: Role): boolean {

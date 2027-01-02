@@ -169,7 +169,7 @@ export function SystemAdminView() {
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
         <div>
           <h1 className="text-3xl font-[500] text-text uppercase tracking-tight font-serif">
-            System Administration
+            IT Administration
           </h1>
           <p className="text-text-muted mt-1 text-sm font-medium">
             Institute-wide health, user roles, and workflow status

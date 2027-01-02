@@ -38,7 +38,7 @@ export default function RoleGuide() {
         </Link>
 
         <header className="flex items-start gap-4">
-          <SuryaMark alt="" className="h-14 w-14 rounded-xl p-1" />
+          <SuryaMark alt="" className="h-14 w-14" />
           <div>
             <h1 className="text-2xl sm:text-3xl font-[500] font-serif text-text">What can I do in SURYA?</h1>
             <p className="text-text-muted mt-1">

@@ -85,23 +85,25 @@ export default function CsirRules() {
       </Card>
 
       <Card className="p-0 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-text-muted uppercase tracking-wide border-b border-border">
-            <tr><th className="text-left px-6 py-3">Rule</th><th className="text-left px-3 py-3">Value</th><th className="text-left px-3 py-3">In force</th><th className="text-left px-3 py-3">Source</th><th className="px-6 py-3" /></tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {page.flatMap(g => g.rows.map((r, i) => (
-              <tr key={r.id} className={i > 0 ? 'text-text-muted' : 'text-text'}>
-                <td className="px-6 py-2 font-mono text-xs">{i === 0 ? r.ruleKey : ''}</td>
-                <td className="px-3 py-2 font-mono tabular-nums">{shown(r.value)}{r.unit ? ` ${r.unit}` : ''}</td>
-                <td className="px-3 py-2 font-mono tabular-nums text-xs">{r.effectiveFrom} → {r.effectiveTo ?? 'now'}</td>
-                <td className="px-3 py-2 text-xs">{r.sourceRef}</td>
-                <td className="px-6 py-2 text-right">{r.verified ? <Badge variant="success">Checked</Badge> : <Badge variant="warning">Unverified</Badge>}</td>
-              </tr>
-            )))}
-            {groups.length === 0 && <tr><td colSpan={5} className="px-6 py-6 text-center text-text-muted">No rules loaded.</td></tr>}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="text-xs text-text-muted uppercase tracking-wide border-b border-border">
+              <tr><th className="text-left px-6 py-3">Rule</th><th className="text-left px-3 py-3">Value</th><th className="text-left px-3 py-3">In force</th><th className="text-left px-3 py-3">Source</th><th className="px-6 py-3" /></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {page.flatMap(g => g.rows.map((r, i) => (
+                <tr key={r.id} className={i > 0 ? 'text-text-muted' : 'text-text'}>
+                  <td className="px-6 py-2 font-mono text-xs">{i === 0 ? r.ruleKey : ''}</td>
+                  <td className="px-3 py-2 font-mono tabular-nums [overflow-wrap:anywhere]">{shown(r.value)}{r.unit ? ` ${r.unit}` : ''}</td>
+                  <td className="px-3 py-2 font-mono tabular-nums text-xs">{r.effectiveFrom} → {r.effectiveTo ?? 'now'}</td>
+                  <td className="px-3 py-2 text-xs">{r.sourceRef}</td>
+                  <td className="px-6 py-2 text-right">{r.verified ? <Badge variant="success">Checked</Badge> : <Badge variant="warning">Unverified</Badge>}</td>
+                </tr>
+              )))}
+              {groups.length === 0 && <tr><td colSpan={5} className="px-6 py-6 text-center text-text-muted">No rules loaded.</td></tr>}
+            </tbody>
+          </table>
+        </div>
         <Pager pager={pager} label="rules" className="px-6 py-2 border-t border-border" />
       </Card>
     </div>

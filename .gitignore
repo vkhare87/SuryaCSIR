@@ -42,3 +42,7 @@ public/tesseract/
 deploy/pilot/.env
 deploy/pilot/certs/
 deploy/pilot/backups/
+
+# Practice site build and its own certificate (npm run practice)
+dist-practice/
+dist-practice-cert/

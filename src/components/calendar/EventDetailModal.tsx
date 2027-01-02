@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { Link } from 'react-router-dom';
 import { EventForm, type EventFormValues } from './EventForm';
 import { EVENT_COLOR, EVENT_LABEL, type CalEvent } from '../../lib/calendar/types';
-import { canEditEvent } from '../../lib/calendar/permissions';
+import { canEditEvent, canManageHolidays } from '../../lib/calendar/permissions';
 import { formatDate } from '../../utils/dateUtils';
 import type { DivisionInfo, Role } from '../../types';
 import { useDialog } from '../../utils/useDialog';
@@ -49,7 +49,7 @@ export function EventDetailModal({
   const isAction = event.kind === 'action';
 
   const canEdit = isCalendarEvent && canEditEvent(event.source, userId, activeRole);
-  const canEditHoliday = isHoliday && (activeRole === 'SystemAdmin' || activeRole === 'MasterAdmin');
+  const canEditHoliday = isHoliday && canManageHolidays(activeRole);
 
   const sourceLabel = (() => {
     if (event.kind === 'birthday' || event.kind === 'retirement') return 'from Staff Master';

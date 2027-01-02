@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ACCESS_MAP, ALL_ROLES, VERIFIED } from './access';
+import { ACCESS_MAP, ALL_ROLES, PRIMARY_NAV, ROLE_LABELS, VERIFIED } from './access';
 
 // Guards against ACCESS_MAP/App.tsx drift — the "triple source of truth" problem
 // the overhaul's T0 collapsed. Every ACCESS_MAP path must be a registered route,
@@ -31,16 +31,8 @@ describe('ACCESS_MAP ↔ App.tsx route consistency', () => {
     expect(used.filter((p) => !(p in ACCESS_MAP))).toEqual([]);
   });
 
-  it('authoring and admin pages are desktop-only; review pages stay on phones', () => {
-    const line = (p: string) => appSource.split('\n').find((l) => l.includes(`path="${p}"`)) ?? '';
-    // The proposal workspace is deliberately not here: it handles phones itself
-    // (title and private notes only), so an idea can be jotted from anywhere.
-    for (const p of ['/data', '/pms/reports/:id/edit', '/reports/new', '/explore', '/irins-sync']) {
-      expect(line(p)).toContain('desktopOnly');
-    }
-    for (const p of ['/pms/reports/:id', '/proposals/:id', '/proposals/new', '/proposals/:id/edit', '/reports/:id', '/pms/evaluate/:evaluationId', '/admin/access-requests']) {
-      expect(line(p)).not.toContain('desktopOnly');
-    }
+  it('no page tells a phone user to go to a computer', () => {
+    expect(appSource).not.toMatch(/desktopOnly|on a computer/);
   });
 
   it('every page route has a guard, except the public auth pages', () => {
@@ -55,6 +47,19 @@ describe('ACCESS_MAP ↔ App.tsx route consistency', () => {
 describe('ACCESS_MAP role scoping decisions', () => {
   const can = (path: keyof typeof ACCESS_MAP, role: string) =>
     (ACCESS_MAP[path] as string[]).includes(role);
+
+  it('HR Admin and IT Admin keep the holiday list', () => {
+    expect(ALL_ROLES.filter((r) => can('/admin/holidays', r))).toEqual(['HRAdmin', 'SystemAdmin', 'MasterAdmin']);
+  });
+
+  it('MasterAdmin and HR Admin have a short menu of their own, and each page in a menu opens', () => {
+    expect(PRIMARY_NAV.MasterAdmin).toEqual(['/', '/admin/access-requests', '/admin/features', '/admin/rules', '/admin/platform']);
+    expect(PRIMARY_NAV.HRAdmin).toEqual(['/', '/staff', '/recruitment', '/pms', '/apar', '/admin/holidays']);
+    for (const role of ['MasterAdmin', 'HRAdmin'] as const) {
+      expect(PRIMARY_NAV[role].filter((p) => !can(p, role)), role).toEqual([]);
+    }
+    expect(ROLE_LABELS.SystemAdmin).toBe('IT Admin');
+  });
 
   it('unverified users cannot reach Ask SURYA', () => {
     expect(can('/ask', 'DefaultUser')).toBe(false);

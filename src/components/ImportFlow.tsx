@@ -305,7 +305,7 @@ export function ImportFlow({ type, showTypePicker = false, initialFile, onComple
       </div>
 
       {/* Step indicator */}
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex flex-wrap items-center gap-3 mb-6">
         {STEPS.map(({ num, label }) => (
           <div key={num} className="flex items-center gap-2">
             <div

@@ -112,51 +112,53 @@ export default function IdentityLinks() {
       )}
 
       <Card className="p-0 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-text-muted uppercase tracking-wide border-b border-border">
-            <tr><th className="text-left px-6 py-3">Where</th><th className="text-left px-3 py-3">Name</th><th className="text-left px-3 py-3">Record</th><th className="text-left px-6 py-3">Who is it?</th></tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((g, i) => {
-              const key = gapKey(g);
-              const matched = candidates.get(key) ?? [];
-              const isTableLink = LINKABLE_TABLE_KINDS.has(g.kind);
-              const canPick = g.pos !== null || isTableLink;
-              const matchedIds = new Set(matched.map(s => s.ID));
-              const otherStaff = isTableLink && openKey === key ? staff.filter(s => !matchedIds.has(s.ID)) : [];
-              return (
-                <tr key={`${key}:${i}`}>
-                  <td className="px-6 py-2"><Badge variant="neutral">{KIND_LABEL[g.kind] ?? g.kind}</Badge></td>
-                  <td className="px-3 py-2 text-text">{g.name}</td>
-                  <td className="px-3 py-2 text-xs text-text-muted">
-                    <span className="font-mono">{g.recordId}</span>{titles.get(`${g.kind}:${g.recordId}`) ? ` · ${titles.get(`${g.kind}:${g.recordId}`)}` : ''}
-                  </td>
-                  <td className="px-6 py-2">
-                    {!canPick ? (
-                      <span className="text-xs text-text-muted">Link login in Access Requests / Manage Users</span>
-                    ) : (
-                      <select aria-label={`Staff member for ${g.name}`} disabled={busy === key} defaultValue=""
-                        onPointerEnter={() => setOpenKey(key)} onFocus={() => setOpenKey(key)}
-                        onChange={e => void link(g, e.target.value)}
-                        className="w-64 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text">
-                        <option value="" disabled>Choose…</option>
-                        {matched.map(s => <option key={s.ID} value={s.ID}>{s.Name} · {s.ID}{s.Division ? ` · ${s.Division}` : ''}</option>)}
-                        {otherStaff.length > 0 && (
-                          <optgroup label="All staff">
-                            {otherStaff.map(s => <option key={s.ID} value={s.ID}>{s.Name} · {s.ID}{s.Division ? ` · ${s.Division}` : ''}</option>)}
-                          </optgroup>
-                        )}
-                      </select>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-            {!loading && gaps.length === 0 && !error && (
-              <tr><td colSpan={4} className="px-6 py-6 text-center text-text-muted">Nothing to decide. Every name is linked or external.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="text-xs text-text-muted uppercase tracking-wide border-b border-border">
+              <tr><th className="text-left px-6 py-3">Where</th><th className="text-left px-3 py-3">Name</th><th className="text-left px-3 py-3">Record</th><th className="text-left px-6 py-3">Who is it?</th></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((g, i) => {
+                const key = gapKey(g);
+                const matched = candidates.get(key) ?? [];
+                const isTableLink = LINKABLE_TABLE_KINDS.has(g.kind);
+                const canPick = g.pos !== null || isTableLink;
+                const matchedIds = new Set(matched.map(s => s.ID));
+                const otherStaff = isTableLink && openKey === key ? staff.filter(s => !matchedIds.has(s.ID)) : [];
+                return (
+                  <tr key={`${key}:${i}`}>
+                    <td className="px-6 py-2"><Badge variant="neutral">{KIND_LABEL[g.kind] ?? g.kind}</Badge></td>
+                    <td className="px-3 py-2 text-text">{g.name}</td>
+                    <td className="px-3 py-2 text-xs text-text-muted">
+                      <span className="font-mono">{g.recordId}</span>{titles.get(`${g.kind}:${g.recordId}`) ? ` · ${titles.get(`${g.kind}:${g.recordId}`)}` : ''}
+                    </td>
+                    <td className="px-6 py-2">
+                      {!canPick ? (
+                        <span className="text-xs text-text-muted">Link login in Access Requests / Manage Users</span>
+                      ) : (
+                        <select aria-label={`Staff member for ${g.name}`} disabled={busy === key} defaultValue=""
+                          onPointerEnter={() => setOpenKey(key)} onFocus={() => setOpenKey(key)}
+                          onChange={e => void link(g, e.target.value)}
+                          className="w-64 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text">
+                          <option value="" disabled>Choose…</option>
+                          {matched.map(s => <option key={s.ID} value={s.ID}>{s.Name} · {s.ID}{s.Division ? ` · ${s.Division}` : ''}</option>)}
+                          {otherStaff.length > 0 && (
+                            <optgroup label="All staff">
+                              {otherStaff.map(s => <option key={s.ID} value={s.ID}>{s.Name} · {s.ID}{s.Division ? ` · ${s.Division}` : ''}</option>)}
+                            </optgroup>
+                          )}
+                        </select>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!loading && gaps.length === 0 && !error && (
+                <tr><td colSpan={4} className="px-6 py-6 text-center text-text-muted">Nothing to decide. Every name is linked or external.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
         <Pager pager={pager} label="names" className="px-6 py-2 border-t border-border" />
       </Card>
     </div>

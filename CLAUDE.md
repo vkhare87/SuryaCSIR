@@ -17,6 +17,8 @@ Every staff member logs in and sees their role-scoped slice of the institute.
 **User roles** (composite — a user can hold multiple, with one `active_role` driving the current dashboard):
 `Director`, `DivisionHead`, `HOD`, `Scientist`, `Technician`, `HRAdmin`, `FinanceAdmin`, `SystemAdmin`, `MasterAdmin`, `Student`, `ProjectStaff`, `Guest`, `DefaultUser`, `EmpoweredCommittee`, `PME`.
 
+`SystemAdmin` shows as **IT Admin**. HR Admin and IT Admin do the daily work; `MasterAdmin` also holds both roles and gets a task only while nobody covers its role (`duty_holders` / `caller_on_duty`, `20270102000001`). Only a MasterAdmin gives the roles in `GUARDED_ROLES`.
+
 `PME` (project monitoring office) owns the project lifecycle but is **not an admin** — it has its own `caller_is_pme()` and must never be added to `proposals_caller_is_admin()`. Plan: `docs/history/plans/PROJECT-LIFECYCLE-PLAN.md`.
 
 ---

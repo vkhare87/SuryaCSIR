@@ -119,7 +119,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
     - Searches indexed **document titles** (via RLS-scoped lookup) and opens either the parent record (proposal, progress report, PMS report, meeting) or the document itself.
     - Hands deeper inside-document questions directly to Ask SURYA (`/ask?q=...`, prefilled without auto-sending).
   - **Theme & Density:** Light/dark theme and UI density toggles live in settings and persist per user.
-  - **Mobile vs. Desktop Guard:** Review/approval pages and proposal notes work on phones (with a mobile bottom quick-nav bar for Home, Work with pending count, Calendar, and Menu; the floating Ask button remains), while dense authoring/admin pages (`desktopOnly`) show a clean prompt to open on a computer. In **My Work** on phones, to-do cards support swipe-right to open and swipe-left for Tomorrow (own eligible tasks only, always paired with visible buttons and never deciding), postponing shows a 6-second **Undo** toast everywhere (with error messages if saving or undoing fails), and list filters on Projects, Human Capital, PhD Tracker, Facilities, Committees, and Help Desk open in a draggable bottom sheet (`FilterSheet`).
+  - **Phone use:** Every page opens and works on phones (with a mobile bottom quick-nav bar for Home, Work with pending count, Calendar, and Menu; the floating Ask button remains). On a phone, the table rows of the appraisal form become cards with full-width boxes. In **My Work** on phones, to-do cards support swipe-right to open and swipe-left for Tomorrow (own eligible tasks only, always paired with visible buttons and never deciding), postponing shows a 6-second **Undo** toast everywhere (with error messages if saving or undoing fails), and list filters on Projects, Human Capital, PhD Tracker, Facilities, Committees, and Help Desk open in a draggable bottom sheet (`FilterSheet`).
   - **Accessibility & Bundle Baseline:** Visible `:focus-visible` keyboard outlines, `MotionConfig reducedMotion="user"`, accessible modal management (`useDialog` Escape/focus return), consistent `<EmptyState variant="error">` load-failure states across data views, and lazy-loaded heavy routes/panels (`SetupWizard`, `ChangePassword`, `DataManagement` tabs, plus shared schema/table metadata isolated in `src/utils/fileTypes.ts` so `xlsx`/`papaparse`/`zod` stay out of non-admin chunks).
 
 ---
@@ -140,7 +140,8 @@ When you ship a new feature or modify an existing one, copy this block into the 
     - **Student / ProjectStaff / Technician:** Thesis milestone road + private grievance link (`StudentView`), two contract/CSIR-cap clocks via `my_engagement()` (`ProjectStaffView`), and `equipment_in_charge` + phone-first quick entry (`TechnicianView`).
     - **Finance Admin:** Project utilization, burn-rate outliers (underspend/overrun), sanctioned vs. utilized breakdown.
     - **HR Admin:** Workforce strength, retirements, recruitment funnel, PMS cycle health.
-    - **System Admin / Master Admin:** Platform health, access requests, RAG ingestion status, IRINS sync, and governance shortcuts.
+    - **IT Admin:** Platform health, access requests, RAG ingestion status and IRINS sync.
+    - **Master Admin:** Own tasks, the office roles that nobody covers, and "Work as" HR Admin / IT Admin / Everything. Work of a role reaches the Master Admin only while nobody else covers that role.
     - **Technician:** Division lab/instrument inventory and usage log status.
 
 ### PME Desk
@@ -217,7 +218,7 @@ When you ship a new feature or modify an existing one, copy this block into the 
 ### Sanctioned Posts & Career Events
 - **What it does:** Holds the sanctioned, filled and vacant numbers of each post (institute strength on other pages comes from here); HR adds and edits them on the page, plus official career events.
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `HRAdmin`, `MasterAdmin` (HR edits; managers view scoped division).
-- **Where to find it:** `/staff/posts` (`desktopOnly`)
+- **Where to find it:** `/staff/posts`
 - **How it works:**
   - One row per post name (`cadre_strength`): group, sanctioned, filled, remarks; vacant is worked out. **Add post** and **Edit** save to the database, and each change is kept in the audit log.
   - Posts with a named holder (`sanctioned_posts`) show in a second list when there are any; per-division strength still comes from those.
@@ -343,7 +344,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ### Project Progress Reports
 - **What it does:** Manages structured periodic project progress reports tied to monitoring slots.
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `Scientist` (create/submit); `PME`, `HRAdmin` (review/read).
-- **Where to find it:** `/reports`, `/reports/new`, `/reports/:id`, `/reports/:id/edit` (`desktopOnly` authoring).
+- **Where to find it:** `/reports`, `/reports/new`, `/reports/:id`, `/reports/:id/edit`.
 - **How it works:** Reports move through `DRAFT → SUBMITTED → REVIEWED`, link to project monitoring slots, and archive submitted PDFs into the unified document registry for Ask SURYA indexing.
 
 ### Publication Files (Manuscript Clearance)
@@ -395,7 +396,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ### Annual Work Plan (Part V AWP & Browser OCR Import)
 - **What it does:** Manages scientists' yearly Annual Work Plans independently and in advance of appraisal, including offline OCR import of legacy/scanned AWP PDFs.
 - **Who uses it:** `Scientist`, `HOD`, `DivisionHead`, `Director` (author & review), `HRAdmin`, `MasterAdmin` (import & register).
-- **Where to find it:** `/pms/awp`, `/pms/awp/inbox`, `/pms/awp/import` (`desktopOnly`), `/pms/awp/register`
+- **Where to find it:** `/pms/awp`, `/pms/awp/inbox`, `/pms/awp/import`, `/pms/awp/register`
 - **How it works:**
   - Scientists author and submit one Part V AWP per reporting year (due May 15) and download its PDF; approved AWPs appear alongside Standard-track PMS reports during committee evaluation.
   - **Approval Inbox (`/pms/awp/inbox`):** Flows Reporting Officer (HoD) → Reviewing Officer → Director (collapsed to a single Director action when the Director serves as RO/RvO). Revisions allowed until September 30 with Director approval.
@@ -447,7 +448,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ### Explore Graph
 - **What it does:** Lets leadership visually traverse relationships across staff, projects, and divisions.
 - **Who uses it:** `Director`, `DivisionHead`, `HOD`, `MasterAdmin`.
-- **Where to find it:** `/explore` (`desktopOnly`)
+- **Where to find it:** `/explore`
 - **How it works:** Interactive 2D force-directed relationship network built with `react-force-graph-2d` over RLS-scoped records.
 
 ### Metric Registry & Connected Analytics Pattern
@@ -481,7 +482,7 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ### Data Management & Import Pipeline
 - **What it does:** Serves as the central data ingestion, cleaning, stewardship, and record-management backbone for tabular institutional datasets.
 - **Who uses it:** `HRAdmin`, `SystemAdmin`, `MasterAdmin`.
-- **Where to find it:** `/data` (`desktopOnly`; `/db-wizard` redirects here).
+- **Where to find it:** `/data` (`/db-wizard` redirects here).
 - **How it works:**
   - **Excel / CSV Import Wizard:** Upload spreadsheets → auto-detect or AI-assist unrecognized column mappings (`/map-columns`, human-confirmed before saving and remembered by header fingerprint) → inspect and clean flagged validation rows → import into Supabase.
   - **Freshness Ledger & Data Stewards:** Shows when each domain was last updated (including per-division fan-out attribution via `import_events.division_code` computed from `resolveImportDivisions()`) and lets admins assign domain/division stewards with target refresh cadences (in days).
@@ -491,31 +492,31 @@ SURYA models the complete R&D project lifecycle (`PL0–PL7` + `P3`/`P9`) across
 ### People / Identity Links
 - **What it does:** Resolves free-text names in legacy records (paper authors, patent inventors, project PIs, PhD supervisors/co-supervisors, project staff, unlinked staff logins) to canonical `staff` IDs without risky guesswork; RLS policies key strictly off resolved staff IDs rather than display-name fallbacks.
 - **Who uses it:** `Director`, `HRAdmin`, `SystemAdmin`, `MasterAdmin`.
-- **Where to find it:** `/data/links` (`desktopOnly`)
+- **Where to find it:** `/data/links`
 - **How it works:** Lists unlinked name occurrences alongside candidate staff matches (`output_authors`, `ip_inventors`, `projects.PrincipalInvestigator`, `phd_students.SupervisorName`, `phd_students.CoSupervisorName`, `project_staff.StaffName`); admins link ambiguous names via dropdowns in `/data/links` (`identity_set_link`) or trigger the safe automatic linker (`identity_link_authors`, which also auto-links unique-email `staff.user_id` pairs and unambiguous keys).
 
 ### CSIR Rules Engine
 - **What it does:** Centralizes statutory CSIR thresholds and policy constants with effective dates so rule updates never rewrite historical decisions.
 - **Who uses it:** `MasterAdmin` (editable); read automatically by proposals, project changes, compliance, project-staff engagements, and committees.
-- **Where to find it:** `/admin/rules` (`desktopOnly`)
+- **Where to find it:** `/admin/rules`
 - **How it works:** Stores each rule as versioned effective-dated rows (e.g., ₹5 lakh major equipment limit, cost overrun DG limit %, project-staff tenure/age limits, CPD half-yearly dates) with Office Memorandum references and verification badges; past files continue using the value active on their date.
 
 ### Desks & Setup
 - **What it does:** One page for the setup lists the operations screens depend on: desk officers, meeting rooms, labs and scheme leaders.
 - **Who uses it:** `Director`, `HRAdmin`, `SystemAdmin`, `MasterAdmin`.
-- **Where to find it:** `/admin/setup` (`desktopOnly`)
+- **Where to find it:** `/admin/setup`
 - **How it works:** Writes `module_desks`, `rooms`, `labs` and scheme leaders through `src/lib/admin/setupApi.ts`. Only `SystemAdmin` and `MasterAdmin` add labs; only `MasterAdmin` names scheme leaders. Instrument in-charges are set on each instrument's own page.
 
 ### IRINS / Vidwan Sync
 - **What it does:** Brings each scientist's IRINS profile (posts, education, awards, projects, patents, theses, memberships, citations) into SURYA and keeps the paper list up to date.
 - **Who uses it:** `SystemAdmin`, `MasterAdmin`.
-- **Where to find it:** `/irins-sync` (`desktopOnly`)
+- **Where to find it:** `/irins-sync`
 - **How it works:** IRINS has a robot check (since 2026), so a program cannot read it. The admin opens a profile, saves it as "Webpage, Complete" and chooses the file here; a page of the Vidwan site (`vidwan.inflibnet.ac.in`) also works, but its projects, patents and memberships are not read yet and the result says so. SURYA matches it by `VidwanID`, checks the name, and stores it in `irins_profiles` (sex and home address are left out). Papers come from OpenAlex by ORCID iD, also on their own with **Get new papers**; when that list is far longer than IRINS states (two people mixed), only the papers written at AMPRI are kept. Runs are in `irins_sync_log`. The result is the **Research profile** tab on the staff page. `npm run sync:irins` (direct reading) works only if INFLIBNET lets the server in.
 
 ### Unified Document Registry & RAG Monitor Console
 - **What it does:** Registers every uploaded PDF/artifact across all SURYA modules in one RLS-protected queue and gives operators full observability over indexing and AI routing quality.
 - **Who uses it:** `SystemAdmin`, `MasterAdmin` (monitor console); all modules write documents transparently on workflow upload/submission.
-- **Where to find it:** `/admin/rag` (`desktopOnly`)
+- **Where to find it:** `/admin/rag`
 - **How it works:**
   - Every module stores uploaded artifacts in Supabase Storage (`documents`, `annexures`, `proposal-documents`, `committee-docs`, `project-documents`, `awp-pdfs`, `signatures`) and registers a row in `documents` tagged with one of four RLS-enforced access tiers: `institute`, `division`, `owner`, or `confidential`.
   - The background Python `rag/` worker polls `ingest_status = 'pending'`, extracts text via PyMuPDF (with per-page Tesseract or Ollama Vision OCR fallback), builds PageIndex trees into `doc_indexes`, and marks records `indexed` (or `failed` with a diagnostic message if empty/unreadable).

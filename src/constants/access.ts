@@ -6,6 +6,9 @@ export const ALL_ROLES: Role[] = [
   'Student', 'ProjectStaff', 'Guest', 'DefaultUser', 'EmpoweredCommittee', 'PME', 'BD',
 ];
 
+/** Only a MasterAdmin gives or removes these; the database refuses everybody else (20270102000001). */
+export const GUARDED_ROLES: Role[] = ['Director', 'HRAdmin', 'FinanceAdmin', 'SystemAdmin', 'MasterAdmin'];
+
 // MasterAdmin is the institute superuser and appears on every business page.
 const MASTER: Role[] = ['MasterAdmin'];
 // SystemAdmin runs the platform (accounts, imports, sync, ingestion). It holds
@@ -109,7 +112,7 @@ export const ACCESS_MAP = {
   '/irins-sync':              PLATFORM,
   '/admin/rag':               PLATFORM,
   '/admin/platform':          PLATFORM,
-  '/admin/holidays':          PLATFORM,
+  '/admin/holidays':          DATA_ADMINS,
   // Desk officers, rooms, labs, scheme leaders. RLS: caller_is_admin() or Director; labs and schemes are narrower.
   '/admin/setup':             ['Director', ...DATA_ADMINS] as Role[],
 } as const satisfies Record<string, Role[]>;
@@ -198,10 +201,10 @@ export const PRIMARY_NAV: Record<Role, AccessPath[]> = {
   DivisionHead:       MANAGER_NAV,
   Director:           LEADERSHIP_NAV,
   EmpoweredCommittee: LEADERSHIP_NAV,
-  HRAdmin:            ADMIN_NAV,
+  HRAdmin:            ['/', '/staff', '/recruitment', '/pms', '/apar', '/admin/holidays'],
   FinanceAdmin:       ADMIN_NAV,
   SystemAdmin:        ADMIN_NAV,
-  MasterAdmin:        ADMIN_NAV,
+  MasterAdmin:        ['/', '/admin/access-requests', '/admin/features', '/admin/rules', '/admin/platform'],
   PME:                ['/', '/portfolio', '/projects', '/proposals', '/reports', '/calendar'],
   BD:                 ['/', '/bd', '/partnerships', '/proposals', '/projects', '/portfolio'],
   Technician:         ['/', '/apar', '/facilities'],
@@ -217,7 +220,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   Technician:         'Technician',
   HRAdmin:            'HR Admin',
   FinanceAdmin:       'Finance Admin',
-  SystemAdmin:        'System Admin',
+  SystemAdmin:        'IT Admin',
   MasterAdmin:        'Master Admin',
   Student:            'Student',
   ProjectStaff:       'Project Staff',

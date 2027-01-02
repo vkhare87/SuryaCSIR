@@ -335,7 +335,7 @@ export default function Calendar() {
         <EmptyState
           icon={CalendarDays}
           title="No events yet"
-          description="Create a calendar event from the New Event button, or have a SystemAdmin add holidays."
+          description="Create a calendar event from the New Event button, or ask HR Admin to add the holidays."
         />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">

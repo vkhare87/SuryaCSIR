@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { MyActions } from '../components/MyActions';
 import { DataHealthDigest } from '../components/DataHealthDigest';
 import { StartIdeaCard } from '../components/proposals/StartIdeaCard';
+import { WorkAs } from '../components/home/WorkAs';
 import { HomeShell } from '../components/home/HomeShell';
 import { KpiSkeleton, TableSkeleton } from '../components/ui/Skeleton';
 
@@ -41,10 +42,12 @@ export default function Dashboard() {
   // all working roles share the two-half CommonDesk shell (CD0).
   const withActions = (view: ReactNode, includeLegacyActions = true) => (
     <HomeShell>
+      {/* Only a MasterAdmin sees it. */}
+      {(activeRole === 'MasterAdmin' || activeRole === 'HRAdmin' || activeRole === 'SystemAdmin') && <WorkAs />}
       {includeLegacyActions && <MyActions />}
       {/* Renders nothing for roles that cannot author a proposal. */}
       {includeLegacyActions && <StartIdeaCard />}
-      <DataHealthDigest />
+      {activeRole !== 'MasterAdmin' && <DataHealthDigest />}
       <Suspense fallback={<ViewFallback />}>
         {view}
       </Suspense>
@@ -72,7 +75,7 @@ export default function Dashboard() {
       return (
         <div className="flex flex-col items-center justify-center h-64 gap-4 text-stone-gray">
           <p className="text-sm font-medium">No dashboard assigned for this account.</p>
-          <p className="text-xs">Contact your System Admin to assign a role.</p>
+          <p className="text-xs">Contact your IT Admin to assign a role.</p>
         </div>
       );
   }

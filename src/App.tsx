@@ -6,9 +6,6 @@ import { IdleLogout } from './components/auth/IdleLogout';
 import Dashboard from './pages/Dashboard';
 import { useAuth } from './contexts/AuthContext';
 import { useFeatureControls } from './contexts/FeatureControlContext';
-import { useUI } from './contexts/UIContext';
-import { Monitor } from 'lucide-react';
-import { EmptyState } from './components/ui/EmptyState';
 import { isProvisioned } from './utils/supabaseClient';
 import type { Role } from './types';
 import { ROLE_ROUTES } from './constants/roleRoutes';
@@ -120,16 +117,13 @@ interface ProtectedRouteProps {
   accessPath?: string;
   /** Runtime feature-control kill switch path without narrowing allowedRoles (for detail routes). */
   featurePath?: string;
-  /** Heavy authoring / admin page: phones get an "open on desktop" card instead. */
-  desktopOnly?: boolean;
   children?: React.ReactNode;
 }
 
 // Route Guard component
-function ProtectedRoute({ allowedRoles, accessPath, featurePath, desktopOnly, children }: ProtectedRouteProps) {
+function ProtectedRoute({ allowedRoles, accessPath, featurePath, children }: ProtectedRouteProps) {
   const { user, isAuthenticated, isLoading, mustChangePassword } = useAuth();
   const { canAccess, isEnabled, controlsLoading } = useFeatureControls();
-  const { isMobile } = useUI();
   const provisioned = isProvisioned();
 
   if (isLoading || (isAuthenticated && (accessPath || featurePath) && controlsLoading)) {
@@ -161,18 +155,6 @@ function ProtectedRoute({ allowedRoles, accessPath, featurePath, desktopOnly, ch
 
   if (featurePath && user && !isEnabled(featurePath)) {
     return <Navigate to={ROLE_ROUTES[user.activeRole]} replace />;
-  }
-
-  // Phones are for checking and approving; authoring and admin stay on desktop.
-  if (desktopOnly && isMobile && user) {
-    return (
-      <EmptyState
-        icon={Monitor}
-        title="Open this page on a computer"
-        description="This page has large forms or tables. Use SURYA on a desktop or laptop to work on it."
-        action={{ label: 'Back to dashboard', to: ROLE_ROUTES[user.activeRole] }}
-      />
-    );
   }
 
   return children ? <>{children}</> : <Outlet />;
@@ -212,7 +194,7 @@ function App() {
             <Route path="/staff/project" element={<ProtectedRoute accessPath="/staff/project"><ProjectStaffRoster /></ProtectedRoute>} />
             <Route path="/staff/contract" element={<ProtectedRoute accessPath="/staff/contract"><ContractStaff /></ProtectedRoute>} />
             <Route path="/staff/outside" element={<ProtectedRoute accessPath="/staff/outside"><OutsideEngagements /></ProtectedRoute>} />
-            <Route path="/staff/posts" element={<ProtectedRoute desktopOnly accessPath="/staff/posts"><PostRegister /></ProtectedRoute>} />
+            <Route path="/staff/posts" element={<ProtectedRoute accessPath="/staff/posts"><PostRegister /></ProtectedRoute>} />
             <Route path="/staff/planning" element={<ProtectedRoute accessPath="/staff/planning"><WorkforcePlanning /></ProtectedRoute>} />
             <Route path="/expertise" element={<ProtectedRoute accessPath="/expertise"><Expertise /></ProtectedRoute>} />
             <Route path="/publication-files" element={<ProtectedRoute accessPath="/publication-files"><PublicationFiles /></ProtectedRoute>} />
@@ -224,7 +206,7 @@ function App() {
             <Route path="/phd" element={<ProtectedRoute accessPath="/phd"><PhDTracker /></ProtectedRoute>} />
             <Route path="/divisions" element={<ProtectedRoute accessPath="/divisions"><Divisions /></ProtectedRoute>} />
             <Route path="/intelligence" element={<ProtectedRoute accessPath="/intelligence"><Intelligence /></ProtectedRoute>} />
-            <Route path="/explore" element={<ProtectedRoute desktopOnly accessPath="/explore"><ExploreGraph /></ProtectedRoute>} />
+            <Route path="/explore" element={<ProtectedRoute accessPath="/explore"><ExploreGraph /></ProtectedRoute>} />
             <Route path="/facilities" element={<ProtectedRoute accessPath="/facilities"><Facilities /></ProtectedRoute>} />
             <Route path="/bd" element={<ProtectedRoute accessPath="/bd"><BDWorkspace /></ProtectedRoute>} />
             <Route path="/partnerships" element={<ProtectedRoute accessPath="/partnerships"><Partnerships /></ProtectedRoute>} />
@@ -259,25 +241,25 @@ function App() {
             <Route path="/work" element={<ProtectedRoute accessPath="/work"><MyWork /></ProtectedRoute>} />
             <Route path="/me" element={<ProtectedRoute accessPath="/me"><MyProfile /></ProtectedRoute>} />
             <Route path="/ask" element={<ProtectedRoute accessPath="/ask"><AskSurya /></ProtectedRoute>} />
-            <Route path="/data" element={<ProtectedRoute desktopOnly accessPath="/data"><DataManagement /></ProtectedRoute>} />
+            <Route path="/data" element={<ProtectedRoute accessPath="/data"><DataManagement /></ProtectedRoute>} />
             <Route path="/pms" element={<ProtectedRoute accessPath="/pms"><PMSIndex /></ProtectedRoute>} />
-            <Route path="/pms/cycles" element={<ProtectedRoute desktopOnly accessPath="/pms/cycles"><PMSCycles /></ProtectedRoute>} />
-            <Route path="/pms/evaluation-committees" element={<ProtectedRoute desktopOnly accessPath="/pms/evaluation-committees"><EvaluationCommittees /></ProtectedRoute>} />
+            <Route path="/pms/cycles" element={<ProtectedRoute accessPath="/pms/cycles"><PMSCycles /></ProtectedRoute>} />
+            <Route path="/pms/evaluation-committees" element={<ProtectedRoute accessPath="/pms/evaluation-committees"><EvaluationCommittees /></ProtectedRoute>} />
             <Route path="/pms/collegiums" element={<Navigate to="/pms/evaluation-committees" replace />} />
             <Route path="/pms/reports" element={<ProtectedRoute accessPath="/pms"><PMSReports /></ProtectedRoute>} />
-            <Route path="/pms/reports/new" element={<ProtectedRoute desktopOnly accessPath="/pms/reports/new"><ReportNew /></ProtectedRoute>} />
+            <Route path="/pms/reports/new" element={<ProtectedRoute accessPath="/pms/reports/new"><ReportNew /></ProtectedRoute>} />
             <Route path="/pms/reports/:id" element={<ProtectedRoute accessPath="/pms"><ReportView /></ProtectedRoute>} />
-            <Route path="/pms/reports/:id/edit" element={<ProtectedRoute desktopOnly accessPath="/pms/reports/new"><ReportEdit /></ProtectedRoute>} />
-            <Route path="/pms/assign" element={<ProtectedRoute desktopOnly accessPath="/pms/assign"><AssignEvaluators /></ProtectedRoute>} />
+            <Route path="/pms/reports/:id/edit" element={<ProtectedRoute accessPath="/pms/reports/new"><ReportEdit /></ProtectedRoute>} />
+            <Route path="/pms/assign" element={<ProtectedRoute accessPath="/pms/assign"><AssignEvaluators /></ProtectedRoute>} />
             <Route path="/pms/evaluate" element={<ProtectedRoute accessPath="/pms"><EvaluatorQueue /></ProtectedRoute>} />
             <Route path="/pms/evaluate/:evaluationId" element={<ProtectedRoute accessPath="/pms"><EvaluateReport /></ProtectedRoute>} />
             <Route path="/pms/grievance" element={<ProtectedRoute accessPath="/pms"><PMSGrievance /></ProtectedRoute>} />
             <Route path="/pms/committee" element={<ProtectedRoute accessPath="/pms/committee"><CommitteeQueue /></ProtectedRoute>} />
             <Route path="/pms/audit" element={<ProtectedRoute accessPath="/pms/audit"><PmsAuditLog /></ProtectedRoute>} />
             <Route path="/audit" element={<ProtectedRoute accessPath="/pms/audit"><PmsAuditLog /></ProtectedRoute>} />
-            <Route path="/pms/awp" element={<ProtectedRoute desktopOnly accessPath="/pms/awp"><AWPMine /></ProtectedRoute>} />
+            <Route path="/pms/awp" element={<ProtectedRoute accessPath="/pms/awp"><AWPMine /></ProtectedRoute>} />
             <Route path="/pms/awp/inbox" element={<ProtectedRoute accessPath="/pms/awp/inbox"><AWPInbox /></ProtectedRoute>} />
-            <Route path="/pms/awp/import" element={<ProtectedRoute desktopOnly accessPath="/pms/awp/import"><AWPImport /></ProtectedRoute>} />
+            <Route path="/pms/awp/import" element={<ProtectedRoute accessPath="/pms/awp/import"><AWPImport /></ProtectedRoute>} />
             <Route path="/pms/awp/register" element={<ProtectedRoute accessPath="/pms/awp/register"><AWPRegister /></ProtectedRoute>} />
             {/* Staff APAR (Group I–III) — specific routes first */}
             <Route path="/apar/admin" element={<ProtectedRoute accessPath="/apar/admin"><AparAdmin /></ProtectedRoute>} />
@@ -285,24 +267,23 @@ function App() {
             <Route path="/apar/:id" element={<ProtectedRoute accessPath="/apar"><AparView /></ProtectedRoute>} />
             <Route path="/apar" element={<ProtectedRoute accessPath="/apar"><AparHub /></ProtectedRoute>} />
             <Route path="/db-wizard" element={<Navigate to="/data" replace />} />
-            <Route path="/irins-sync" element={<ProtectedRoute desktopOnly accessPath="/irins-sync"><IrinsSync /></ProtectedRoute>} />
-            <Route path="/admin/rag" element={<ProtectedRoute desktopOnly accessPath="/admin/rag"><RagMonitor /></ProtectedRoute>} />
-            <Route path="/admin/holidays" element={<ProtectedRoute desktopOnly accessPath="/admin/holidays"><HolidaysAdmin /></ProtectedRoute>} />
-            <Route path="/admin/setup" element={<ProtectedRoute desktopOnly accessPath="/admin/setup"><InstituteSetup /></ProtectedRoute>} />
+            <Route path="/irins-sync" element={<ProtectedRoute accessPath="/irins-sync"><IrinsSync /></ProtectedRoute>} />
+            <Route path="/admin/rag" element={<ProtectedRoute accessPath="/admin/rag"><RagMonitor /></ProtectedRoute>} />
+            <Route path="/admin/holidays" element={<ProtectedRoute accessPath="/admin/holidays"><HolidaysAdmin /></ProtectedRoute>} />
+            <Route path="/admin/setup" element={<ProtectedRoute accessPath="/admin/setup"><InstituteSetup /></ProtectedRoute>} />
             <Route path="/admin/access-requests" element={<ProtectedRoute accessPath="/admin/access-requests"><AccessRequests /></ProtectedRoute>} />
-            <Route path="/admin/features" element={<ProtectedRoute desktopOnly accessPath="/admin/features"><FeatureControlsAdmin /></ProtectedRoute>} />
-            <Route path="/admin/rules" element={<ProtectedRoute desktopOnly accessPath="/admin/rules"><CsirRules /></ProtectedRoute>} />
-            <Route path="/admin/platform" element={<ProtectedRoute desktopOnly accessPath="/admin/platform"><ControlPlane /></ProtectedRoute>} />
-            <Route path="/data/links" element={<ProtectedRoute desktopOnly accessPath="/data/links"><IdentityLinks /></ProtectedRoute>} />
+            <Route path="/admin/features" element={<ProtectedRoute accessPath="/admin/features"><FeatureControlsAdmin /></ProtectedRoute>} />
+            <Route path="/admin/rules" element={<ProtectedRoute accessPath="/admin/rules"><CsirRules /></ProtectedRoute>} />
+            <Route path="/admin/platform" element={<ProtectedRoute accessPath="/admin/platform"><ControlPlane /></ProtectedRoute>} />
+            <Route path="/data/links" element={<ProtectedRoute accessPath="/data/links"><IdentityLinks /></ProtectedRoute>} />
             {/* Project Proposals — specific routes first */}
-            {/* Not desktopOnly: the workspace shows notes-only on a phone. */}
             <Route path="/proposals/new" element={<ProtectedRoute accessPath="/proposals" allowedRoles={['Scientist', 'HOD', 'DivisionHead', 'Director']}><ProposalWorkspace /></ProtectedRoute>} />
             <Route path="/proposals/:id/edit" element={<ProtectedRoute accessPath="/proposals"><ProposalWorkspace /></ProtectedRoute>} />
             <Route path="/proposals/:id" element={<ProtectedRoute accessPath="/proposals"><ProposalDetail /></ProtectedRoute>} />
             <Route path="/proposals" element={<ProtectedRoute accessPath="/proposals"><Proposals /></ProtectedRoute>} />
             {/* Project Progress Reports — specific routes first */}
-            <Route path="/reports/new" element={<ProtectedRoute desktopOnly accessPath="/reports/new"><ProjectReportForm /></ProtectedRoute>} />
-            <Route path="/reports/:id/edit" element={<ProtectedRoute desktopOnly accessPath="/reports/new"><ProjectReportForm /></ProtectedRoute>} />
+            <Route path="/reports/new" element={<ProtectedRoute accessPath="/reports/new"><ProjectReportForm /></ProtectedRoute>} />
+            <Route path="/reports/:id/edit" element={<ProtectedRoute accessPath="/reports/new"><ProjectReportForm /></ProtectedRoute>} />
             <Route path="/reports/:id" element={<ProtectedRoute accessPath="/reports"><ProjectReportDetail /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute accessPath="/reports"><ProjectReports /></ProtectedRoute>} />
             </Route>

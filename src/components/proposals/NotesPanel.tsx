@@ -19,12 +19,10 @@ interface NotesPanelProps {
   /** Append the note to a proposal field. `move` also marks the note as used. */
   onUse: (note: ProposalNote, target: NoteTarget, move: boolean) => Promise<void>;
   onDelete: (note: ProposalNote) => Promise<void>;
-  /** Phones can jot notes but not push them into the proposal. */
-  canUse?: boolean;
   error?: string;
 }
 
-export function NotesPanel({ notes, onAdd, onUse, onDelete, canUse = true, error }: NotesPanelProps) {
+export function NotesPanel({ notes, onAdd, onUse, onDelete, error }: NotesPanelProps) {
   const [body, setBody] = useState('');
   const [adding, setAdding] = useState(false);
   const [unusedOnly, setUnusedOnly] = useState(false);
@@ -105,25 +103,23 @@ export function NotesPanel({ notes, onAdd, onUse, onDelete, canUse = true, error
                 {note.usedIn && <span className="font-sans"> · used in {targetLabel(note.usedIn)}</span>}
               </span>
               <div className="flex items-center gap-1">
-                {canUse && (
-                  <select
-                    aria-label="Put this note into the proposal"
-                    value=""
-                    onChange={(e) => {
-                      const [mode, target] = e.target.value.split(':') as ['move' | 'copy', NoteTarget];
-                      if (target) void onUse(note, target, mode === 'move');
-                    }}
-                    className="text-xs bg-surface-hover border border-border rounded-md px-1.5 py-1 text-text max-w-[9.5rem]"
-                  >
-                    <option value="">Move into…</option>
-                    <optgroup label="Move into (marks the note used)">
-                      {NOTE_TARGETS.map(t => <option key={t.value} value={`move:${t.value}`}>{t.label}</option>)}
-                    </optgroup>
-                    <optgroup label="Copy into (note stays unused)">
-                      {NOTE_TARGETS.map(t => <option key={t.value} value={`copy:${t.value}`}>{t.label}</option>)}
-                    </optgroup>
-                  </select>
-                )}
+                <select
+                  aria-label="Put this note into the proposal"
+                  value=""
+                  onChange={(e) => {
+                    const [mode, target] = e.target.value.split(':') as ['move' | 'copy', NoteTarget];
+                    if (target) void onUse(note, target, mode === 'move');
+                  }}
+                  className="text-xs bg-surface-hover border border-border rounded-md px-1.5 py-1 text-text max-w-[9.5rem]"
+                >
+                  <option value="">Move into…</option>
+                  <optgroup label="Move into (marks the note used)">
+                    {NOTE_TARGETS.map(t => <option key={t.value} value={`move:${t.value}`}>{t.label}</option>)}
+                  </optgroup>
+                  <optgroup label="Copy into (note stays unused)">
+                    {NOTE_TARGETS.map(t => <option key={t.value} value={`copy:${t.value}`}>{t.label}</option>)}
+                  </optgroup>
+                </select>
                 <button
                   type="button"
                   aria-label="Delete note"

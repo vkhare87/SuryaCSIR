@@ -11,6 +11,7 @@ import { useProjectReports } from './ProjectReportsContext';
 import { useToast } from './ToastContext';
 import { supabase } from '../utils/supabaseClient';
 import { deriveMyActions } from '../lib/dashboard/myActions';
+import { fetchRoleCover, type RoleCover } from '../lib/access/roleCover';
 import { myChangeSteps, myClosureItems, myDueSlots } from '../lib/projects/projectFileApi';
 import { classifyAction, summarizeByGroup, type HomeAction, type HomeGroup } from '../lib/home/classify';
 import { canSnoozeForTomorrow } from '../lib/home/doNext';
@@ -110,6 +111,8 @@ interface HomeContextType {
   answerTime: AnswerTimeStat | null;
   onTimeRecord: OnTimeRecord | null;
   notices: NoticeItem[];
+  /** Who covers each office role; null when the user is not a MasterAdmin, or when it is not known. */
+  roleCover: RoleCover[] | null;
   ensureLoaded: () => void;
   refreshHome: () => Promise<void>;
 }
@@ -211,6 +214,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const [answerTime, setAnswerTime] = useState<AnswerTimeStat | null>(null);
   const [onTimeRecord, setOnTimeRecord] = useState<OnTimeRecord | null>(null);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
+  const [roleCover, setRoleCover] = useState<RoleCover[] | null>(null);
 
   const [snoozedIds, setSnoozedIds] = useState<Set<string>>(new Set());
   const [commonDeskCollapsed, setCommonDeskCollapsed] = useState<boolean>(
@@ -239,6 +243,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     setPriorities([]);
     setAskedPriorities([]);
     setDecisions([]);
+    setRoleCover(null);
   }, [userId]);
 
   // Sync per-user local preferences when switching accounts
@@ -284,10 +289,12 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     retryFailedRef.current();
     try {
-      const [slots, steps, closures] = await Promise.all([
+      const [slots, steps, closures, cover] = await Promise.all([
         orNull(myDueSlots()), orNull(myChangeSteps()), orNull(myClosureItems()),
+        activeRole === 'MasterAdmin' ? orNull(fetchRoleCover()) : null,
       ]);
       if (!isCurrent()) return;
+      setRoleCover(cover);
       if (slots) setDueSlots(slots);
       if (steps) setChangeSteps(steps);
       if (closures) setClosureItems(closures);
@@ -449,7 +456,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         setLoadedFor(user.id);
       }
     }
-  }, [user, ownStaffId]);
+  }, [user, activeRole, ownStaffId]);
 
   useEffect(() => {
     refreshRef.current = refreshHome;
@@ -476,11 +483,11 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!activated || !userId) return;
-    const key = `${userId}:${ownStaffId}`;
+    const key = `${userId}:${ownStaffId}:${activeRole === 'MasterAdmin'}`;
     if (loadedForUserRef.current === key) return;
     loadedForUserRef.current = key;
     void refreshHome();
-  }, [activated, userId, ownStaffId, refreshHome]);
+  }, [activated, userId, ownStaffId, activeRole, refreshHome]);
 
   const sourcesLoading = pms.isLoading || awp.isLoading || proposalsCtx.isLoading || reportsCtx.isLoading || data.isLoading;
   useEffect(() => {
@@ -517,11 +524,12 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       workPlans: awp.awps,
       ownStaffId,
       meetings,
+      coveredRoles: roleCover?.filter((r) => r.covered).map((r) => r.role),
     });
   }, [
     user, activeRole, ownStaffName, reports, evaluations, proposals, progressReports,
     actionItems, tickets, staff, contractStaff, dueSlots, changeSteps, closureItems,
-    contributionRequests, dataStewards, cycles, awp.awps, ownStaffId, meetings,
+    contributionRequests, dataStewards, cycles, awp.awps, ownStaffId, meetings, roleCover,
   ]);
 
   const actions = useMemo(() => rawActions.map(classifyAction), [rawActions]);
@@ -614,13 +622,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     answerTime,
     onTimeRecord,
     notices,
+    roleCover,
     ensureLoaded,
     refreshHome,
   }), [
     loading, ownStaff, ownStaffId, todayIso, actions, todo, todoReady, todoIncomplete, doNext, nextUp,
     groupCounts, greeting, snoozedIds, snoozeTomorrow, claimedKeys, registerClaimedKeys, commonDeskCollapsed, toggleCommonDesk,
     coPiProposalIds, milestonesByProject, reportTimers, myDayItems, myRequestsItems, requestCatalog,
-    priorities, askedPriorities, decisions, answerTime, onTimeRecord, notices,
+    priorities, askedPriorities, decisions, answerTime, onTimeRecord, notices, roleCover,
     ensureLoaded, refreshHome,
   ]);
 

@@ -10,6 +10,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "prepractice": "node scripts/copy-ocr-assets.mjs",
+    "practice": "docker desktop start && vite build --mode practice --outDir dist-practice && vite preview --mode practice --outDir dist-practice",
     "test": "vitest run",
     "test:watch": "vitest",
     "sync:irins": "tsx scripts/irins/sync.ts"

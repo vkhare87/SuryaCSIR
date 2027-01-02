@@ -151,7 +151,7 @@ Explicit, so nobody builds them by accident:
 - **No free-form SQL from the language model.** Structured questions may only invoke a function present in `analytics.CATALOG`; that membership check is the guarantee.
 - **No ungrounded answers.** If retrieval produces nothing, the system refuses. It does not fall back on the model's own knowledge.
 - **No anonymous or public access.** `anon` has been explicitly dropped from default ACLs and public signup is disabled.
-- **No native mobile app.** The SPA is responsive (mobile/tablet/desktop breakpoints in `UIContext` with `desktopOnly` guards on heavy authoring/admin routes); there is no separate mobile client.
+- **No native mobile app.** The SPA is responsive (mobile/tablet/desktop breakpoints in `UIContext`; every page opens on a phone); there is no separate mobile client.
 - **Not a general document management system.** The `documents` table is a registry and RAG ingest queue, not a versioned DMS.
 
 ## 9. Glossary

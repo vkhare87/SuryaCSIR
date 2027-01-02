@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .rays, .glow { transform-origin: 32px 32px; }
+    .rays { animation: turn 24s linear infinite; }
+    .glow { animation: breathe 3.2s ease-in-out infinite; }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @keyframes breathe { 0%, 100% { transform: scale(.78); opacity: .65; } 50% { transform: scale(1); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .rays, .glow { animation: none; } }
+  </style>
+  <defs>
+    <radialGradient id="glow">
+      <stop offset=".35" stop-color="#ffb627" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ffb627" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core">
+      <stop offset="0" stop-color="#ffd35c"/>
+      <stop offset="1" stop-color="#f58a1f"/>
+    </radialGradient>
+  </defs>
+  <circle class="glow" cx="32" cy="32" r="32" fill="url(#glow)"/>
+  <g class="rays" stroke="#f58a1f" stroke-width="4" stroke-linecap="round">
+    <path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M50.4 13.6l-5 5M18.6 45.4l-5 5"/>
+  </g>
+  <circle cx="32" cy="32" r="13" fill="url(#core)"/>
+</svg>

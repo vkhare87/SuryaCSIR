@@ -161,31 +161,33 @@ export default function PostRegister() {
             {strength.map(s => <option key={s.division_code} value={s.division_code}>{s.division_code} · {s.filled}/{s.sanctioned}</option>)}
           </select>
         </div>
-        <table className="w-full text-sm">
-          <thead className="text-xs text-text-muted"><tr>
-            <th className="text-left px-5 py-2">Post</th><th className="text-left">Designation</th><th className="text-left">Division</th>
-            <th className="text-left">State</th><th className="text-left">Holder / vacant since</th><th className="px-5" />
-          </tr></thead>
-          <tbody className="divide-y divide-border">
-            {postPage.rows.map(p => (
-              <tr key={p.id}>
-                <td className="px-5 py-2 font-mono text-xs">{p.post_code}</td>
-                <td className="text-text">{p.designation}{p.discipline ? <span className="text-text-muted"> · {p.discipline}</span> : null}</td>
-                <td className="text-text-muted">{p.division_code ?? '—'}</td>
-                <td><Badge variant={STATE_BADGE[p.state]}>{p.state.toLowerCase()}</Badge></td>
-                <td className="text-text-muted text-xs">{p.holder_staff_id ? staffName.get(p.holder_staff_id) ?? p.holder_staff_id : p.vacant_since ? `since ${p.vacant_since}` : '—'}</td>
-                <td className="px-5 text-right text-xs whitespace-nowrap">
-                  {canEdit && p.state !== 'ABOLISHED' && (p.state === 'FILLED'
-                    ? <button className="text-terracotta hover:underline" onClick={() => setAction({ id: p.id, kind: 'vacate', staffId: '', on: today(), text: '', state: 'VACANT' })}>Vacate</button>
-                    : <>
-                        <button className="text-terracotta hover:underline mr-3" onClick={() => setAction({ id: p.id, kind: 'fill', staffId: '', on: today(), text: '', state: 'VACANT' })}>Fill</button>
-                        <button className="text-text-muted hover:underline" onClick={() => setAction({ id: p.id, kind: 'state', staffId: '', on: today(), text: '', state: 'ADVERTISED' })}>Change state</button>
-                      </>)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="text-xs text-text-muted"><tr>
+              <th className="text-left px-5 py-2">Post</th><th className="text-left">Designation</th><th className="text-left">Division</th>
+              <th className="text-left">State</th><th className="text-left">Holder / vacant since</th><th className="px-5" />
+            </tr></thead>
+            <tbody className="divide-y divide-border">
+              {postPage.rows.map(p => (
+                <tr key={p.id}>
+                  <td className="px-5 py-2 font-mono text-xs">{p.post_code}</td>
+                  <td className="text-text">{p.designation}{p.discipline ? <span className="text-text-muted"> · {p.discipline}</span> : null}</td>
+                  <td className="text-text-muted">{p.division_code ?? '—'}</td>
+                  <td><Badge variant={STATE_BADGE[p.state]}>{p.state.toLowerCase()}</Badge></td>
+                  <td className="text-text-muted text-xs">{p.holder_staff_id ? staffName.get(p.holder_staff_id) ?? p.holder_staff_id : p.vacant_since ? `since ${p.vacant_since}` : '—'}</td>
+                  <td className="px-5 text-right text-xs whitespace-nowrap">
+                    {canEdit && p.state !== 'ABOLISHED' && (p.state === 'FILLED'
+                      ? <button className="text-terracotta hover:underline" onClick={() => setAction({ id: p.id, kind: 'vacate', staffId: '', on: today(), text: '', state: 'VACANT' })}>Vacate</button>
+                      : <>
+                          <button className="text-terracotta hover:underline mr-3" onClick={() => setAction({ id: p.id, kind: 'fill', staffId: '', on: today(), text: '', state: 'VACANT' })}>Fill</button>
+                          <button className="text-text-muted hover:underline" onClick={() => setAction({ id: p.id, kind: 'state', staffId: '', on: today(), text: '', state: 'ADVERTISED' })}>Change state</button>
+                        </>)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <Pager pager={postPage.pager} label="posts with a named holder" className="px-5 py-2 border-t border-border" />
       </Card>}
 

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import suryaMark from '../../assets/surya-mark.png';
+import suryaSun from '../../assets/surya-sun.svg';
 
 interface SuryaMarkProps {
   className?: string;
@@ -7,7 +7,7 @@ interface SuryaMarkProps {
   alt?: string;
 }
 
-/** SURYA symbol on an ivory tile: its navy ink disappears on dark surfaces. */
+/** SURYA sun. The glow, the turning rays and the reduced-motion rule are in the SVG file. */
 export function SuryaMark({ className, alt = 'SURYA' }: SuryaMarkProps) {
-  return <img src={suryaMark} alt={alt} className={clsx('bg-ivory object-contain shrink-0', className)} />;
+  return <img src={suryaSun} alt={alt} className={clsx('object-contain shrink-0', className)} />;
 }

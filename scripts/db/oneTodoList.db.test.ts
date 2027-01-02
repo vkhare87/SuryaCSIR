@@ -240,5 +240,7 @@ describe('my_decisions: every item that waits for the caller', () => {
     expect(await kinds(U.hodA, progressReport)).toEqual(['PROGRESS_REPORT']);
     expect(await kinds(U.dir, progressReport)).toEqual(['PROGRESS_REPORT']);
     expect(await kinds(U.pme, progressReport)).toEqual([]);
+    // The page with the review buttons; /edit is for the author only.
+    expect((await row(U.hodA, progressReport)).link).toBe(`/reports/${progressReport}`);
   });
 });
