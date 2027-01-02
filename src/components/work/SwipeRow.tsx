@@ -11,6 +11,7 @@ interface SwipeRowProps {
 export function SwipeRow({ onOpen, onLater, children }: SwipeRowProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
+  const sideways = useRef(false);
 
   return (
     <div data-testid="swipe-row" className="relative overflow-hidden rounded-xl">
@@ -32,8 +33,11 @@ export function SwipeRow({ onOpen, onLater, children }: SwipeRowProps) {
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={{ left: onLater ? 0.9 : 0, right: 0.9 }}
         onDragStart={() => { dragged.current = true; }}
+        onDirectionLock={(axis) => { sideways.current = axis === 'x'; }}
         onDragEnd={(_, info) => {
-          const result = swipeResult(info.offset.x, cardRef.current?.offsetWidth ?? 0, !!onLater);
+          // info.offset follows the finger, also when the lock kept the card still.
+          const offsetX = sideways.current ? info.offset.x : 0;
+          const result = swipeResult(offsetX, cardRef.current?.offsetWidth ?? 0, !!onLater);
           if (result === 'open') onOpen();
           if (result === 'later') onLater?.();
           window.setTimeout(() => { dragged.current = false; }, 0);
