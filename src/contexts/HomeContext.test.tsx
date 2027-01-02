@@ -210,7 +210,7 @@ describe('HomeContext: one to-do list', () => {
     const item = result.current.todo.find((i) => i.action)!;
     act(() => result.current.snoozeTomorrow(item.action!));
     expect(ids(result)).not.toContain(item.id);
-    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith('Moved to tomorrow', 'info', expect.objectContaining({ label: 'Undo' })));
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith(`Moved to tomorrow: ${item.action!.label} · ${item.action!.detail}`, 'info', expect.objectContaining({ label: 'Undo' })));
     const action = h.toast.push.mock.calls[0][2] as { label: string; onClick: () => void };
     h.s.tables.home_snoozes = { data: [{ item_key: item.id }], error: null };
     act(() => action.onClick());
@@ -226,7 +226,7 @@ describe('HomeContext: one to-do list', () => {
     act(() => result.current.snoozeTomorrow(item.action!));
     await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith('Could not move it to tomorrow. Try again.', 'error'));
     expect(ids(result)).toContain(item.id);
-    expect(h.toast.push).not.toHaveBeenCalledWith('Moved to tomorrow', 'info', expect.anything());
+    expect(h.toast.push).not.toHaveBeenCalledWith(expect.stringContaining('Moved to tomorrow'), 'info', expect.anything());
   });
 
   it('keeps the item hidden and says so when Undo fails', async () => {
@@ -236,7 +236,7 @@ describe('HomeContext: one to-do list', () => {
     await waitFor(() => expect(result.current.todoReady).toBe(true));
     const item = result.current.todo.find((i) => i.action)!;
     act(() => result.current.snoozeTomorrow(item.action!));
-    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith('Moved to tomorrow', 'info', expect.objectContaining({ label: 'Undo' })));
+    await waitFor(() => expect(h.toast.push).toHaveBeenCalledWith(`Moved to tomorrow: ${item.action!.label} · ${item.action!.detail}`, 'info', expect.objectContaining({ label: 'Undo' })));
     const action = h.toast.push.mock.calls[0][2] as { label: string; onClick: () => void };
     h.s.tables.home_snoozes = failed;
     act(() => action.onClick());

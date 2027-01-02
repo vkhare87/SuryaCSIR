@@ -542,7 +542,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     if (!userId || !canSnoozeForTomorrow(action, todayIso)) return;
     setSnoozedIds((prev) => new Set(prev).add(action.id));
     homeSnoozeTomorrow(action.id, action.due ?? null).then(() => {
-      pushToast('Moved to tomorrow', 'info', {
+      pushToast(`Moved to tomorrow: ${[action.label, action.detail].filter(Boolean).join(' · ')}`, 'info', {
         label: 'Undo',
         onClick: () => {
           homeUndoSnooze(action.id).then(() => {

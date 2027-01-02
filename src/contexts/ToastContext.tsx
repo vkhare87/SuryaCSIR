@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         aria-atomic="false"
         data-toast-region="true"
-        className="fixed top-4 right-4 z-[1000] flex flex-col gap-2 max-w-sm"
+        className="fixed top-4 right-4 max-md:left-4 z-[1000] flex flex-col gap-2 max-w-sm max-md:ml-auto"
       >
         {toasts.map((t) => {
           const { bg, icon: Icon } = KIND_STYLES[t.kind];

@@ -72,7 +72,7 @@ export function Sheet({ isOpen, onClose, title, children, side = 'right', classN
             )}
             <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
               <div id={titleId} className="text-lg font-[500] font-serif text-text">{title}</div>
-              <button onClick={onClose} aria-label="Close" className="p-1 rounded-lg hover:bg-surface-hover text-text-muted">
+              <button onClick={onClose} aria-label="Close" className="p-1 max-md:size-11 max-md:-my-2 max-md:-mr-3 inline-flex items-center justify-center shrink-0 rounded-lg hover:bg-surface-hover text-text-muted">
                 <X size={18} />
               </button>
             </div>
