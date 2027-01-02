@@ -1,13 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Search, Filter, Ticket as TicketIcon, AlertTriangle, CheckCircle2,
+  Search, Ticket as TicketIcon, AlertTriangle, CheckCircle2,
   Clock, RotateCcw, Inbox, Plus, BarChart3, Columns2, LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { Button } from '../../components/ui/Button';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { FilterSheet } from '../../components/ui/FilterSheet';
 import { CardSkeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { SplitQueueLayout } from '../../components/ui/SplitQueueLayout';
@@ -103,6 +104,14 @@ export default function TicketList() {
   const setUrgencyFilter = useCallback((v: TicketUrgency | 'All') => updateParam('urgency', v, 'All'), [updateParam]);
   const setCategoryFilter = useCallback((v: TicketCategory | 'All') => updateParam('category', v, 'All'), [updateParam]);
   const setScopeFilter = useCallback((v: 'all' | 'mine') => updateParam('scope', v, 'all'), [updateParam]);
+  const clearSheetFilters = useCallback(() => {
+    setPage(1);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const key of ['status', 'urgency', 'category']) next.delete(key);
+      return next;
+    });
+  }, [setSearchParams]);
   const { filter, clearFilter } = useChartFilter();
 
   const seesAll = user ? canViewAllTickets(user) : false;
@@ -435,39 +444,43 @@ export default function TicketList() {
             className="pl-9 pr-4 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm w-full sm:w-72"
           />
         </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as TicketStatus | 'All')}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="All">All Status</option>
-            {STATUS_SORT_ORDER.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by urgency"
-            value={urgencyFilter}
-            onChange={(e) => setUrgencyFilter(e.target.value as TicketUrgency | 'All')}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="All">All Urgency</option>
-            {URGENCY_SORT_ORDER.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
-        </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value as TicketCategory | 'All')}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="All">All Categories</option>
-            {CATEGORY_CONFIG.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
-        </div>
+        <FilterSheet
+          filters={[
+            {
+              id: 'status',
+              label: 'status',
+              value: statusFilter,
+              options: [
+                { value: 'All', label: 'All Status' },
+                ...STATUS_SORT_ORDER.map((s) => ({ value: s, label: s })),
+              ],
+              onChange: (v) => setStatusFilter(v as TicketStatus | 'All'),
+            },
+            {
+              id: 'urgency',
+              label: 'urgency',
+              value: urgencyFilter,
+              options: [
+                { value: 'All', label: 'All Urgency' },
+                ...URGENCY_SORT_ORDER.map((u) => ({ value: u, label: u })),
+              ],
+              onChange: (v) => setUrgencyFilter(v as TicketUrgency | 'All'),
+            },
+            {
+              id: 'category',
+              label: 'category',
+              value: categoryFilter,
+              options: [
+                { value: 'All', label: 'All Categories' },
+                ...CATEGORY_CONFIG.map((c) => ({ value: c.value, label: c.label })),
+              ],
+              onChange: (v) => setCategoryFilter(v as TicketCategory | 'All'),
+            },
+          ]}
+          resultCount={loadingPage ? undefined : totalCount}
+          noun={{ one: 'ticket', many: 'tickets' }}
+          onClearAll={clearSheetFilters}
+        />
         {seesAll && (
           <div className="inline-flex rounded-lg border border-border overflow-hidden text-sm">
             <button

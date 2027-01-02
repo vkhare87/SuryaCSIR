@@ -76,11 +76,12 @@ export function AWPProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const ensureLoaded = useCallback(() => {
-    if (!activatedRef.current) {
+    // Signed out, the effect below switches this off: to switch it on here would loop.
+    if (userId && !activatedRef.current) {
       activatedRef.current = true;
       setActivated(true);
     }
-  }, []);
+  }, [userId]);
 
   const refresh = useCallback(async () => {
     setIsLoading(true);

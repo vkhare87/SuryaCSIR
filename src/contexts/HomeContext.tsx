@@ -8,6 +8,7 @@ import { useData, useDataLoadFailed } from './DataContext';
 import { usePMS } from './PMSContext';
 import { useProposals } from './ProposalsContext';
 import { useProjectReports } from './ProjectReportsContext';
+import { useToast } from './ToastContext';
 import { supabase } from '../utils/supabaseClient';
 import { deriveMyActions } from '../lib/dashboard/myActions';
 import { myChangeSteps, myClosureItems, myDueSlots } from '../lib/projects/projectFileApi';
@@ -22,7 +23,7 @@ import type {
   OnTimeRecord,
   WorkPriority,
 } from '../lib/home/stage3Api';
-import { homeSnoozeTomorrow, listSnoozedKeys } from '../lib/home/stage3Api';
+import { homeSnoozeTomorrow, homeUndoSnooze, listSnoozedKeys } from '../lib/home/stage3Api';
 import type {
   ActionItem, ContributionRequest, ContractStaff, DataSteward, Meeting, StaffMember, Ticket,
 } from '../types';
@@ -155,6 +156,7 @@ const NO_STEWARDS: DataSteward[] = [];
 
 export function HomeProvider({ children }: { children: ReactNode }) {
   const { user, activeRole } = useAuth();
+  const { push: pushToast } = useToast();
   const data = useData();
   const dataLoadFailed = useDataLoadFailed();
   const pms = usePMS();
@@ -539,15 +541,32 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   const snoozeTomorrow = useCallback((action: HomeAction) => {
     if (!userId || !canSnoozeForTomorrow(action, todayIso)) return;
     setSnoozedIds((prev) => new Set(prev).add(action.id));
-    homeSnoozeTomorrow(action.id, action.due ?? null).catch((e) => {
+    homeSnoozeTomorrow(action.id, action.due ?? null).then(() => {
+      pushToast(`Moved to tomorrow: ${[action.label, action.detail].filter(Boolean).join(' · ')}`, 'info', {
+        label: 'Undo',
+        onClick: () => {
+          homeUndoSnooze(action.id).then(() => {
+            setSnoozedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(action.id);
+              return next;
+            });
+          }).catch((e) => {
+            console.error('Failed to undo snooze', e);
+            pushToast('Could not undo. The item comes back tomorrow.', 'error');
+          });
+        },
+      });
+    }).catch((e) => {
       console.error('Failed to snooze item', e);
       setSnoozedIds((prev) => {
         const next = new Set(prev);
         next.delete(action.id);
         return next;
       });
+      pushToast('Could not move it to tomorrow. Try again.', 'error');
     });
-  }, [userId, todayIso]);
+  }, [userId, todayIso, pushToast]);
 
   const registerClaimedKeys = useCallback((keys: string[]) => {
     setClaimedKeys((prev) => {
