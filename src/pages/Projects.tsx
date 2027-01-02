@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { DataTable } from '../components/ui/DataTable';
+import { FilterSheet } from '../components/ui/FilterSheet';
 import { Card, Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
 import { InsightsStrip } from '../components/viz/InsightsStrip';
@@ -12,7 +13,7 @@ import { MiniDonut } from '../components/viz/MiniDonut';
 import { FilterChip } from '../components/viz/FilterChip';
 import { useChartFilter } from '../utils/useChartFilter';
 import { matchesProjectFilter, PROJECT_DIM_LABELS } from '../lib/projects/projectFilter';
-import { Search, Filter, Briefcase, IndianRupee, PieChart, Users, CheckCircle2, BarChart3, Plus, ArrowRight } from 'lucide-react';
+import { Search, Briefcase, IndianRupee, PieChart, Users, CheckCircle2, BarChart3, Plus, ArrowRight } from 'lucide-react';
 
 const ProjectsAnalytics = lazy(() => import('./ProjectsAnalytics'));
 
@@ -297,17 +298,22 @@ export default function Projects() {
             />
           </div>
           
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-            <select aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-            >
-              <option value="ALL">All Statuses</option>
-              {PROJECT_STAGES.map(s => <option key={s} value={STAGE_LABELS[s]}>{STAGE_LABELS[s]}</option>)}
-            </select>
-          </div>
+          <FilterSheet
+            filters={[
+              {
+                id: 'status',
+                label: 'status',
+                value: statusFilter,
+                options: [
+                  { value: 'ALL', label: 'All Statuses' },
+                  ...PROJECT_STAGES.map(s => ({ value: STAGE_LABELS[s], label: STAGE_LABELS[s] })),
+                ],
+                onChange: setStatusFilter,
+              },
+            ]}
+            resultCount={filteredProjects.length}
+            noun={{ one: 'project', many: 'projects' }}
+          />
         </div>
       </div>
 

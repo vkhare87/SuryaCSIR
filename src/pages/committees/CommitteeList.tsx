@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Card, Badge } from '../../components/ui/Cards';
 import { CardSkeleton } from '../../components/ui/Skeleton';
 import { Button } from '../../components/ui/Button';
+import { FilterSheet } from '../../components/ui/FilterSheet';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { InsightsStrip } from '../../components/viz/InsightsStrip';
 import { KpiTile } from '../../components/viz/KpiTile';
@@ -23,7 +24,6 @@ const COMMITTEE_DIM_LABELS: Record<string, string> = {
 import {
   Building2,
   Search,
-  Filter,
   Users,
   Calendar,
   CheckCircle2,
@@ -155,32 +155,36 @@ export default function CommitteeList() {
             className="pl-9 pr-4 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm w-full sm:w-64"
           />
         </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by type"
-            value={typeFilter}
-            onChange={e => setTypeFilter(e.target.value)}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="All">All Types</option>
-            <option value="Standing">Standing</option>
-            <option value="AdHoc">Ad Hoc</option>
-            <option value="Review">Review</option>
-            <option value="Advisory">Advisory</option>
-          </select>
-        </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-          <select aria-label="Filter by status"
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-          >
-            <option value="All">All Status</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
-        </div>
+        <FilterSheet
+          filters={[
+            {
+              id: 'type',
+              label: 'type',
+              value: typeFilter,
+              options: [
+                { value: 'All', label: 'All Types' },
+                { value: 'Standing', label: 'Standing' },
+                { value: 'AdHoc', label: 'Ad Hoc' },
+                { value: 'Review', label: 'Review' },
+                { value: 'Advisory', label: 'Advisory' },
+              ],
+              onChange: setTypeFilter,
+            },
+            {
+              id: 'status',
+              label: 'status',
+              value: statusFilter,
+              options: [
+                { value: 'All', label: 'All Status' },
+                { value: 'Active', label: 'Active' },
+                { value: 'Inactive', label: 'Inactive' },
+              ],
+              onChange: setStatusFilter,
+            },
+          ]}
+          resultCount={filteredCommittees.length}
+          noun={{ one: 'committee', many: 'committees' }}
+        />
       </div>
 
       <Tabs defaultValue="table">

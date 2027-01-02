@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { DataTable } from '../components/ui/DataTable';
+import { FilterSheet } from '../components/ui/FilterSheet';
 import { Card } from '../components/ui/Cards';
 import { Badge } from '../components/ui/Cards';
 import { EmptyState } from '../components/ui/EmptyState';
 import { EntityLink } from '../components/EntityLink';
-import { Search, Filter, Users, Plus, BarChart3, History } from 'lucide-react';
+import { Search, Users, Plus, BarChart3, History } from 'lucide-react';
 import { useFeatureControls } from '../contexts/FeatureControlContext';
 import { FilterChip } from '../components/viz/FilterChip';
 import { useChartFilter } from '../utils/useChartFilter';
@@ -191,19 +192,22 @@ export default function HumanCapital() {
             />
           </div>
           
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
-            <select aria-label="Filter by division"
-              value={selectedDivision}
-              onChange={(e) => setSelectedDivision(e.target.value)}
-              className="w-full sm:w-auto sm:max-w-xs max-w-full pl-9 pr-8 py-2 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-focus-blue outline-none text-sm appearance-none cursor-pointer"
-            >
-              <option value="ALL">All Divisions</option>
-              {divisions.map(d => (
-                <option key={d.divCode} value={d.divCode}>{d.divCode} - {d.divName}</option>
-              ))}
-            </select>
-          </div>
+          <FilterSheet
+            filters={[
+              {
+                id: 'division',
+                label: 'division',
+                value: selectedDivision,
+                options: [
+                  { value: 'ALL', label: 'All Divisions' },
+                  ...divisions.map(d => ({ value: d.divCode, label: `${d.divCode} - ${d.divName}` })),
+                ],
+                onChange: setSelectedDivision,
+              },
+            ]}
+            resultCount={filteredStaff.length}
+            noun={{ one: 'person', many: 'people' }}
+          />
           </>}
         </div>
       </div>

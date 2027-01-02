@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilterSheet, type FilterDef } from './FilterSheet';
 
@@ -212,5 +213,82 @@ describe('FilterSheet', () => {
     render(<StatefulSheet />);
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
     expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+  });
+
+  it('clears all URL filter params in one update while keeping scope', () => {
+    isMobile = true;
+    function HelpdeskFilterHarness() {
+      const [searchParams, setSearchParams] = useSearchParams();
+      const location = useLocation();
+      const status = searchParams.get('status') ?? 'All';
+      const urgency = searchParams.get('urgency') ?? 'All';
+      const category = searchParams.get('category') ?? 'All';
+      const setParam = (key: string, val: string) => {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (val === 'All') next.delete(key);
+          else next.set(key, val);
+          return next;
+        });
+      };
+      const clearFilters = useCallback(() => {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          for (const key of ['status', 'urgency', 'category']) next.delete(key);
+          return next;
+        });
+      }, [setSearchParams]);
+      return (
+        <>
+          <span data-testid="search">{location.search}</span>
+          <FilterSheet
+            filters={[
+              {
+                id: 'status',
+                label: 'status',
+                value: status,
+                options: [
+                  { value: 'All', label: 'All Status' },
+                  { value: 'Open', label: 'Open' },
+                ],
+                onChange: (v) => setParam('status', v),
+              },
+              {
+                id: 'urgency',
+                label: 'urgency',
+                value: urgency,
+                options: [
+                  { value: 'All', label: 'All Urgency' },
+                  { value: 'High', label: 'High' },
+                ],
+                onChange: (v) => setParam('urgency', v),
+              },
+              {
+                id: 'category',
+                label: 'category',
+                value: category,
+                options: [
+                  { value: 'All', label: 'All Categories' },
+                  { value: 'IT', label: 'IT' },
+                ],
+                onChange: (v) => setParam('category', v),
+              },
+            ]}
+            resultCount={4}
+            noun={{ one: 'ticket', many: 'tickets' }}
+            onClearAll={clearFilters}
+          />
+        </>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/?status=Open&urgency=High&scope=mine']}>
+        <HelpdeskFilterHarness />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Filter, 2 active' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByTestId('search')).toHaveTextContent('?scope=mine');
   });
 });
